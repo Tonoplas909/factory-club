@@ -91,9 +91,12 @@
     m.appendChild(item('Nouveautés et historique', function () { UI.showChangelog(null); }));
     m.appendChild(item('Exporter la partie (fichier)', function () { CO.save.save(); CO.save.exportFile(); CO.emit('toast', 'Partie exportée.', 'good'); }));
     m.appendChild(item('Importer une partie…', function () { $('file-import').click(); }));
+    m.appendChild(item('Sauvegardes de secours…', showBackups));
     m.appendChild(item('Nouvelle partie', function () {
-      openModal('Nouvelle partie ?', h('p', { text: 'Ta usine actuelle sera remplacée. Pense à exporter ta partie si tu veux la garder.' }),
-        [{ label: 'Annuler' }, { label: 'Recommencer', primary: true, run: function () { CO.save.newGame(); CO.save.save(); CO.emit('toast', 'Nouvelle partie : bonne construction !', 'good'); } }]);
+      openModal('Nouvelle partie ?', h('div', null,
+        h('p', { text: 'Toute ta partie sera remplacée : toutes les planètes, l’argent, les recherches. On repart de zéro sur la Terre.' }),
+        h('p', { class: 'small', text: 'Une copie de la partie actuelle est gardée : menu ☰ → Sauvegardes de secours pour la récupérer. Pour plus de sûreté, exporte-la dans un fichier.' })),
+        [{ label: 'Annuler' }, { label: 'Recommencer de zéro', primary: true, run: function () { CO.save.save(); CO.save.keepCopy('new'); CO.save.newGame(); CO.save.save(); CO.emit('toast', 'Nouvelle partie : bonne construction ! (l’ancienne est dans Sauvegardes de secours)', 'good'); } }]);
     }));
     $('btn-menu').addEventListener('click', function (e) { e.stopPropagation(); m.hidden = !m.hidden; });
     document.addEventListener('click', function (e) { if (!m.contains(e.target)) m.hidden = true; });
@@ -107,6 +110,26 @@
       };
       rd.readAsText(f);
     });
+  }
+
+  /** Backups kept in the browser, each with a button to put it back. */
+  function showBackups() {
+    const list = CO.save.backups(), WHY = { new: 'avant une nouvelle partie', import: 'avant un import', restore: 'avant une restauration', update: 'avant une mise à jour du jeu', copy: 'copie' };
+    const box = h('div', null, h('p', { class: 'small', text: 'Le jeu garde une copie de ta partie avant une nouvelle partie, un import, une restauration, et avant chaque mise à jour qui change le format des sauvegardes. Restaurer remplace la partie actuelle (elle est gardée en copie à son tour).' }));
+    if (!list.length) box.appendChild(h('p', { text: 'Aucune sauvegarde de secours dans ce navigateur.' }));
+    list.forEach(function (bk) {
+      const P = CO.PLANETS[bk.planet] || CO.PLANETS[0], R = CO.PLANETS[bk.reached] || P;
+      const date = bk.savedAt ? new Date(bk.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'date inconnue';
+      box.appendChild(h('div', { class: 'icard flat' },
+        h('div', { class: 'need-top' }, h('b', { text: date }), h('span', { class: 'small', text: WHY[bk.why] || bk.why })),
+        h('div', { class: 'small', text: 'Monde : ' + P.name + ' (étape ' + (bk.phase + 1) + ')' + (bk.reached > bk.planet ? ' · atteint : ' + R.name : '') + ' · ' + CO.fmt(bk.money) + ' ¢ · ' + bk.buildings + ' bâtiments' }),
+        h('div', { class: 'actions' }, h('button', { class: 'btn small primary', text: 'Restaurer cette partie', onclick: function () {
+          if (!window.confirm('Remplacer la partie actuelle par celle du ' + date + ' ? (la partie actuelle sera gardée en copie)')) return;
+          if (CO.save.restore(bk.key)) { UI.closeModal(); CO.emit('toast', 'Partie du ' + date + ' restaurée.', 'good'); }
+          else CO.emit('toast', 'Cette sauvegarde est illisible.', 'warn');
+        } }))));
+    });
+    openModal('Sauvegardes de secours', box, [{ label: 'Fermer' }]);
   }
 
   function showHelp() {
@@ -134,7 +157,7 @@
       row('Sélection → Infos', 'Une recette (ou un filtre) par type de bâtiment sélectionné, appliquée à tous d’un coup (une seule annulation)'),
       row('Catapulte magnétique', 'Inspecte la catapulte de départ, « Choisir la cible », puis clique sur celle d’arrivée (48 cases max)'),
       row('Recherche', '« + File d’attente » enchaîne les recherches ; les laboratoires mettent en réserve ce qui servira plus tard'),
-      row('Sylve', 'Le 3e monde : pas d’électricité ni de convoyeurs. Les habitants construisent, produisent et portent tout ; nourris-les (eau et nourriture dans leurs maisons). 4 dockers restent toujours au Port. Ordres : ⚑ Prioritaire (P) et habitants attitrés, dans Infos. Onglet Colonie pour les métiers, Chemins pour marcher plus vite, Entrepôts pour les surplus'),
+      row('Sylve', 'Le 3e monde : pas d’électricité ni de convoyeurs. Les habitants construisent, produisent et portent tout ; nourris-les (eau et nourriture dans leurs maisons). 4 dockers du Port, hommes à tout faire, construisent et portent. Ordres : ⚑ Prioritaire (P) et habitants attitrés, dans Infos. Onglet Colonie pour les métiers, Chemins pour marcher plus vite, Entrepôts pour les surplus'),
       row('Programme orbital', 'Recherche Astronautique : le Pas de tir reçoit 10 Modules de fusée et un Satellite ou une Sonde profonde, assemble la fusée et la lance. Les missions (onglet Station) donnent des bonus permanents : machines, foreuses, terrains moins chers, générateurs'),
       row('Drones', 'Recherche Drones logistiques : un Port de drones (portée 24 cases) envoie ses 4 drones chercher les objets des Coffres d’envoi (remplis par convoyeur) pour les porter aux Coffres de demande (objet choisi dans Infos, jusqu’à 40), qui les sortent par leur flèche'),
       row('Planètes', 'Les 8 extensions de la station terminées, la flèche ▶ au-dessus de l’image (onglet Station) emmène sur Kéora, où rien de la Terre n’existe : autre carte, autres minerais, liquides en cartouches, autres machines et recherches, et un portail stellaire à construire. La flèche ◀ ramène sur la Terre ; la planète quittée est en pause. Argent et ouvriers suivent'),
@@ -561,7 +584,7 @@
       h('p', { class: 'small', text: 'Clique sur une parcelle assombrie qui touche ton terrain pour l’acheter. Chaque achat coûte 25 % de plus que le précédent. ' + P.far }))));
     const wp = CO.workerPrice();
     if (CO.colony.active()) body.appendChild(section('Habitants', h('div', null,
-      h('p', { class: 'small', text: 'Sur Sylve, pas d’ouvriers volants : ce sont les habitants qui construisent, portent et produisent, plus les 4 dockers du Port. Métiers et ordres : onglet Colonie.' }),
+      h('p', { class: 'small', text: 'Sur Sylve, pas d’ouvriers volants : ce sont les habitants qui construisent, portent et produisent, plus les 4 dockers du Port, des hommes à tout faire qui construisent et portent. Métiers et ordres : onglet Colonie.' }),
       ghostLine())));
     else body.appendChild(section('Ouvriers', h('div', null,
       h('div', { class: 'need-top' }, h('span', { text: st.workers + ' ouvrier(s) sur ' + CO.WORKERS.max }), h('b', { text: wp == null ? 'Équipe au complet' : 'Recrue : ' + CO.fmt(wp) + ' ¢' })),
@@ -644,7 +667,7 @@
           h('p', { text: Q.desc }),
           h('p', { class: 'small', text: 'Ni convoyeurs, ni électricité, ni ouvriers volants : six colons arrivent avec toi, dans deux huttes près du Port. Ce sont eux qui construisent, qui produisent et qui portent tout, à pied.' }),
           h('p', { class: 'small', text: 'Chaque habitant boit et mange une fois par minute, dans le stock de sa maison. Le bien-être (en haut) accélère ou ralentit tout le travail ; trop bas trop longtemps, des habitants s’en vont. Avec des lits libres et la colonie nourrie, il en arrive de nouveaux.' }),
-          h('p', { class: 'small', text: 'Onglet Colonie : constructeurs, transporteurs et producteurs, répartis automatiquement (ou à la main). Chaque bâtiment a besoin de son équipe et d’outils. Les transporteurs choisissent seuls quoi porter : les maisons d’abord, puis les chantiers (dans l’ordre où tu les poses : ils sont finis l’un après l’autre), les machines, le Port. 4 dockers restent toujours au Port. Les Chemins les font marcher deux fois plus vite, les Entrepôts gardent les surplus.' }),
+          h('p', { class: 'small', text: 'Onglet Colonie : constructeurs, transporteurs et producteurs, répartis automatiquement (ou à la main). Chaque bâtiment a besoin de son équipe et d’outils. Les transporteurs choisissent seuls quoi porter : les maisons d’abord, puis les chantiers (dans l’ordre où tu les poses : ils sont finis l’un après l’autre), les machines, le Port. 4 dockers, des hommes à tout faire, restent toujours au Port : ils construisent et portent. Les Chemins les font marcher deux fois plus vite, les Entrepôts gardent les surplus.' }),
           h('p', { class: 'small', text: 'Tu peux donner des ordres (panneau Infos) : ⚑ Prioritaire (touche P) fait passer un chantier ou un bâtiment avant tout le reste, et tu peux lui attitrer des constructeurs ou des transporteurs qui ne travaillent que pour lui.' }),
           h('p', { class: 'small', text: 'Pour commencer : un Cueilleur et un Puits près des huttes, une Cabane de bûcheron sur une forêt, une Scierie, puis des Huttes. Objectif : ' + Q.phases.length + ' étapes ' + Q.goalOf + '.' })),
           [{ label: 'C’est parti !', primary: true }]);
@@ -1525,7 +1548,7 @@
     }
     box.appendChild(h('p', { class: 'small', text: b.site
       ? 'Prioritaire : ses matériaux arrivent avant ceux des autres chantiers et un constructeur le prend en premier. Constructeurs attitrés : ils ne travaillent que là, vont chercher eux-mêmes ce qui manque, et sont libérés une fois le bâtiment fini.'
-      : b.kind === 'port' ? 'Les 4 dockers ne vivent pas dans les maisons : ils distribuent le stock du Port et lui apportent ce que l’étape et les contrats demandent, puis aident ailleurs. Tu peux lui attitrer des transporteurs en plus.'
+      : b.kind === 'port' ? 'Les 4 dockers sont des hommes à tout faire, en plus des habitants (ils ne vivent pas dans les maisons) : ils bâtissent d’abord les chantiers, puis distribuent le stock du Port et lui apportent ce que l’étape et les contrats demandent, puis aident à porter ailleurs. Tu peux lui attitrer des transporteurs en plus.'
       : 'Prioritaire : on lui apporte en premier ce qu’il demande, on emporte tout de suite ce qu’il produit, et son équipe passe avant les autres. Transporteurs attitrés : ils ne portent que pour lui (ses matières, ses produits, ' + (b.kind === 's_house' ? 'son eau et sa nourriture' : 'ses outils') + ').' }));
     if (n0(b) > here0(b)) box.appendChild(h('div', { class: 'small warn-text', text: 'Pas assez de ' + (b.site ? 'constructeurs' : 'transporteurs') + ' libres pour tous : les autres viendront quand il y en aura (onglet Colonie).' }));
     body.appendChild(section('Ordres', box));
@@ -1553,7 +1576,7 @@
       row('builder', 'Constructeurs', 'Vont bâtir les chantiers dont les matériaux sont arrivés. En attendant, ils vont chercher eux-mêmes ce qui manque aux chantiers, ou aident les transporteurs.'),
       row('porter', 'Transporteurs', 'Portent tout : eau et nourriture des maisons, matériaux des chantiers, entrées des machines, livraisons au Port.'),
       row('producer', 'Producteurs', 'Travaillent dans les bâtiments qui ont du travail (équipe présente / voulue). Un bâtiment sans matières ou plein ne garde personne. Ils prennent ceux qui restent.'),
-      h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: 'Dockers du Port', 'data-tip': 'Dockers du Port|Toujours 4, en plus des habitants (ils ne mangent pas dans les maisons) : ils distribuent le stock du Port et lui apportent ce que l’étape demande, puis aident ailleurs.' }),
+      h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: 'Dockers du Port', 'data-tip': 'Dockers du Port|Toujours 4, en plus des habitants (ils ne mangent pas dans les maisons). Hommes à tout faire : ils bâtissent les chantiers, distribuent le stock du Port et lui apportent ce que l’étape demande, puis aident à porter.' }),
         h('b', { text: String(CO.porters.count('docker')) })),
       j.idleBuildings ? h('div', { class: 'small', text: j.idleBuildings + ' bâtiment(s) sans travail en ce moment (sans matières ou pleins) : ils ne retiennent aucun producteur.' }) : null,
       j.idle ? h('div', { class: 'small', text: j.idle + ' habitant(s) sans travail.' }) : null,

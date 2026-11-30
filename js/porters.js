@@ -1,6 +1,6 @@
 /*
  * porters.js — Sylve's walking colonists: porters carry everything, builders build the sites, and the
- * Port's own dockers (DOCKERS of them, always there, on top of the population) work for the Port.
+ * Port's own dockers (DOCKERS of them, always there, on top of the population) are handymen who do both.
  * The numbers of porters and builders come from the colony's jobs (colony.js). Each colonist is simulated:
  * position, task, load.
  *
@@ -23,8 +23,10 @@
  * (priority sites first, paying a ghost when credits allow), works BUILD_TIME seconds in all (× colony rate,
  * several builders add up) and, when it has caught up with the deliveries, fetches what its site still
  * lacks itself. With no site to work on it brings what the sites lack, or else helps the porters.
- * Dockers: like porters attached to the Port (they hand out its stock and bring it what the goal and the
- * contracts want); with nothing to do for the Port, they help anywhere. They do not live in the houses.
+ * Dockers: handymen. They build first (any site worth working on that nobody builds, like a builder), then
+ * work for the Port like porters attached to it (they hand out its stock and bring it what the goal and the
+ * contracts want), then help carrying anywhere; with nothing at all to do they keep busy around the quay.
+ * They do not live in the houses.
  * Orders, set by the player on a building or a site (b.prio, b.assign, saved with it):
  *   priority — see PRIORITY above; builders take the site first; colony.js fills its crew first.
  *   assign   — colonists attached to it: builders on a site (they work only there and fetch its missing
@@ -83,8 +85,8 @@
   function workLeft(b) { return Math.max(0, allowed(b) - b.site.p); }
   P.workLeft = function (b) { return b.site ? workLeft(b) : 0; };
   /** Worth walking to: with what is there and on its way, at least a quarter of its work (or all that is left). */
-  function worthIt(b) {
-    const s = b.site, f = delivered(b, true), w = (f >= 1 ? s.t : s.t * f) - s.p;
+  function worthIt(b, now) {
+    const s = b.site, f = delivered(b, !now), w = (f >= 1 ? s.t : s.t * f) - s.p;
     return w > 1e-3 && (f >= 1 || w >= Math.min(s.t - s.p, s.t * 0.25));
   }
   function affordable(b) { return b.site.paid || CO.state.money >= CO.fullCost(b.type, b.lvl); }
@@ -390,18 +392,17 @@
     if (a.role === 'docker') a.pin = world.port;
     else if (a.pin && (a.pin.dead || a.pin.site)) a.pin = null;
     if (a.state === 'idle') {
+      // a docker is a handyman: a site to build first (stepBuilder takes over), then the Port's work, then any carrying
+      if (a.role === 'docker' && world.sites.length) {
+        const s = claimSite(a, ctx);
+        if (s) { a.task = s; a.state = 'build'; a.spot = null; a.idleT = 0; return; }
+      }
       if (ctx.n > 0) {
         ctx.n--;
-        // a docker works for the Port first, and helps anywhere when the Port has nothing for it
         const t = findTask(a, a.pin ? { pin: a.pin } : null) || (a.role === 'docker' ? findTask(a) : null);
         if (t) { a.task = t; a.state = 'fetch'; a.spot = null; a.idleT = 0; return; }
       }
-      if (a.role === 'docker') {
-        // with nobody left in the colony (no house standing), the dockers build the sites themselves
-        if (CO.colony.pop() === 0 && world.sites.length) { const s = claimSite(a, ctx); if (s) { a.task = s; a.state = 'build'; return; } }
-        dockIdle(a, dt);
-        return;
-      }
+      if (a.role === 'docker') { dockIdle(a, dt); return; }
       if (a.pin) { waitBy(a, a.pin, dt); return; }
       // nothing to do: wait near the nearest warehouse (or the Port)
       const w = world.list.filter(function (b) { return b.kind === 's_store' && !b.site; }).concat([world.port]);
@@ -445,7 +446,8 @@
     let best = null, bd = Infinity;
     for (let i = 0; i < sites.length; i++) {
       const b = sites[i];
-      if (ctx.taken.has(b) || ctx.pinned.has(b) || !worthIt(b) || !affordable(b)) continue;
+      // a docker only takes a site it can work on right away: it has the Port to serve meanwhile
+      if (ctx.taken.has(b) || ctx.pinned.has(b) || !worthIt(b, a.role === 'docker') || !affordable(b)) continue;
       const d = dist(a, centre(b)) + (b.site.paid ? 0 : 0.5) - (b.prio ? 1e4 : 0);
       if (d < bd) { bd = d; best = b; }
     }
@@ -456,7 +458,7 @@
   function stepBuilder(a, dt, ctx) {
     a.working = false;
     if (a.state === 'fetch' || a.state === 'deliver') { carry(a, dt); return; }
-    if (a.role === 'docker') a.pin = null;           // a docker helping on a site (no builder left): back to the Port after
+    if (a.role === 'docker') a.pin = null;           // a docker on a site: attached to the Port again once it is done
     if (a.pin && (a.pin.dead || !a.pin.site)) a.pin = null;
     let s = a.state === 'build' ? a.task : null;
     if (s && (s.dead || !s.site || (a.pin && s !== a.pin))) { leave(a, s); s = null; }
@@ -464,7 +466,7 @@
       // caught up with the deliveries: fetch what the site still lacks, wait for what is on its way, or go
       const t = ctx.n > 0 ? (ctx.n--, findTask(a, { dst: s })) : null;
       if (t) { leave(a, s); a.task = t; a.state = 'fetch'; return; }
-      if (a.pin || comingAll(s) > 0) { waitBy(a, s, dt); return; }
+      if (a.pin || (comingAll(s) > 0 && a.role !== 'docker')) { waitBy(a, s, dt); return; }
       leave(a, s); s = null;
     }
     if (!s) {

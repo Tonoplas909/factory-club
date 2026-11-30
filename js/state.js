@@ -532,8 +532,51 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     },
     importText: function (text) {
-      try { applySnapshot(JSON.parse(text)); CO.save.save(); return true; }
+      try { const data = JSON.parse(text); CO.save.save(); CO.save.keepCopy('import'); applySnapshot(data); CO.save.save(); return true; }
       catch (e) { return false; }
+    },
+    /**
+     * Keep a copy of the saved game before it is replaced (new game, import, restore): key
+     * SAVE_KEY-copy-<time>-<why>. Only the COPIES most recent copies are kept (browser storage is small).
+     */
+    COPIES: 4,
+    keepCopy: function (why) {
+      try {
+        const raw = localStorage.getItem(CO.SAVE_KEY);
+        if (!raw) return false;
+        localStorage.setItem(CO.SAVE_KEY + '-copy-' + Date.now() + '-' + (why || 'copy'), raw);
+        const copies = Object.keys(localStorage).filter(function (k) { return k.indexOf(CO.SAVE_KEY + '-copy-') === 0; }).sort();
+        while (copies.length > CO.save.COPIES) localStorage.removeItem(copies.shift());
+        return true;
+      } catch (e) { return false; }
+    },
+    /** Every backup in the browser: copies kept before a replacement, and the untouched saves kept before a format update. */
+    backups: function () {
+      const out = [];
+      try {
+        Object.keys(localStorage).forEach(function (k) {
+          if (k.indexOf(CO.SAVE_KEY + '-') !== 0) return;
+          try {
+            const d = JSON.parse(localStorage.getItem(k)), s = d && d.state;
+            if (!s) return;
+            const m = /-copy-\d+-(\w+)$/.exec(k);
+            out.push({ key: k, savedAt: d.savedAt || 0, why: m ? m[1] : 'update', planet: s.planet || 0, reached: s.reached || s.planet || 0,
+              phase: s.phase || 0, money: s.money || 0, buildings: (d.buildings || []).length });
+          } catch (e) { /* unreadable: skipped */ }
+        });
+      } catch (e) { /* no storage */ }
+      return out.sort(function (a, b) { return b.savedAt - a.savedAt; });
+    },
+    /** Put a backup back as the current game (the current one is kept as a copy first). */
+    restore: function (key) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        CO.save.save(); CO.save.keepCopy('restore');
+        applySnapshot(data); CO.save.save();
+        return true;
+      } catch (e) { console.warn('Backup unreadable', e); return false; }
     }
   };
 })(window.CO = window.CO || {});

@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 18, date: '30 novembre 2026', title: 'Sauvegardes de secours, et les dockers construisent', items: [
+      'Menu ☰ → Sauvegardes de secours : le jeu garde une copie de ta partie avant une nouvelle partie, un import ou une restauration (et, comme avant, avant chaque mise à jour du format des sauvegardes). Un clic la remet en place.',
+      'Nouvelle partie dit maintenant clairement qu’elle repart de zéro sur toutes les planètes.',
+      'Les 4 dockers du Port sont des hommes à tout faire : ils bâtissent d’abord les chantiers libres, puis font le travail du Port (distribuer son stock, lui apporter ce que l’étape demande), puis aident à porter ailleurs.',
+      'Comme ils construisent, la colonie garde moins d’habitants comme constructeurs (les deux premiers chantiers leur reviennent) : plus de monde pour produire et porter.'
+    ] },
     { v: 17, date: '30 novembre 2026', title: 'Sylve : des habitants plus malins, et des ordres', items: [
       'Les chantiers sont servis dans l’ordre où tu les poses : au lieu de donner quelques planches à chacun, les transporteurs finissent les matériaux du premier, puis du suivant.',
       'Un constructeur avance au fil des livraisons (la moitié des matériaux = la moitié du travail) et part dès que les matériaux sont en route ; quand il a rattrapé les livraisons, il va chercher lui-même ce qui manque à son chantier. À plusieurs sur un chantier, ils vont plus vite. Une barre pâle montre les matériaux livrés.',

@@ -10,7 +10,8 @@
  *   that need a crew (def.crew, more with the upgrade levels) and have work to do right now (an idle
  *   workshop without inputs, or one whose outputs are full, keeps nobody), priority buildings first,
  *   then food and water. The player's orders (colonists attached to a building, porters.js) are always
- *   covered by the automatic split. The Port's dockers (porters.js) are on top of the population.
+ *   covered by the automatic split. The Port's dockers (porters.js), handymen who also build, are on top of
+ *   the population.
  * - The work factor of each building goes into b.pw, which the machines and extractors already use
  *   (speed × pw, status 'nopower' when it is 0): crew present / crew needed × rate × tools.
  * - Tools: each crewed building keeps up to TOOLS_MAX tools and wears one every TOOL_WEAR seconds of
@@ -90,10 +91,11 @@
     const ord = CO.porters ? CO.porters.ordered() : { builder: 0, porter: 0, sites: 0 };
     let B, T, P;
     if (s.auto) {
-      // builders: one per site that can move forward (not stuck on a material nowhere in stock), at most 30 %
+      // builders: one per site that can move forward (not stuck on a material nowhere in stock), at most 30 %;
+      // the Port's dockers build too, so the first two sites need no resident; and always enough for the orders
       const sites = world.sites.length, live = CO.porters ? CO.porters.activeSites() : sites;
-      B = sites && pop > 0 ? Math.max(1, Math.min(live, Math.ceil(pop * 0.3))) : 0;
-      B = Math.min(pop, Math.max(B, ord.builder + (live > ord.sites ? 1 : 0)));   // the orders, plus one free builder for the other sites
+      B = sites && pop > 0 ? Math.min(Math.max(0, live - 2), Math.ceil(pop * 0.3)) : 0;
+      B = Math.min(pop, Math.max(B, ord.builder));
       const R = Math.max(0, pop - B);
       const reserve = Math.min(R, Math.max(1, ord.porter + (ord.porter ? 1 : 0), Math.ceil(R * 0.3)));
       P = Math.min(active, R - reserve);
