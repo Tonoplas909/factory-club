@@ -6,6 +6,10 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 13, date: '30 novembre 2026', title: 'Sélection plus pratique', items: [
+      'Dans la liste des éléments sélectionnés, un clic sur un type de bâtiment ne garde que ce type dans la sélection.',
+      'Les cadences du cadre Production ne débordent plus du panneau : le temps par objet passe sous la cadence. Sur Sylve, les six onglets tiennent dans le panneau.'
+    ] },
     { v: 12, date: '30 novembre 2026', title: 'Le temps par objet', items: [
       'À côté de chaque cadence de production, l’interface indique aussi le temps pour un objet : « 0,5/s (1 en 2 s) ». Foreuses, machines, infobulles et liste des recettes.'
     ] },

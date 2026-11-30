@@ -320,6 +320,13 @@
     selection = { rect: null, blds: [] }; inspected = null;
     CO.emit('selection'); CO.emit('inspect');
   };
+  /** Keep only the buildings of one type in the selection (click on that type in the selection panel). */
+  I.keepType = function (type) {
+    const blds = selection.blds.filter(function (b) { return b.type === type && !b.dead; });
+    if (!blds.length || blds.length === selection.blds.length) return;
+    selection = { rect: null, blds: blds };      // the drawn rectangle no longer matches: drop it
+    CO.emit('selection'); CO.emit('inspect');
+  };
   I.undo = function () { if (H.undo()) afterHistory(); };
   I.redo = function () { if (H.redo()) afterHistory(); };
   function afterHistory() {

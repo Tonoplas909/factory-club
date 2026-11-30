@@ -841,7 +841,8 @@
   function fmtNum(x, digits) { return x.toLocaleString('fr-FR', { maximumFractionDigits: digits }); }
   // rates are binary fractions (n/128 at worst): 7 decimals are exact. Production rates also show the
   // time one item takes ("0,75/s (1 en 1,33 s)"); `plain` leaves it out for throughputs (catapults).
-  function fmtRate(x, plain) { return fmtNum(x, 7) + '/s' + (plain || !(x > 0) ? '' : ' (1 en ' + fmtTime(1 / x) + ')'); }
+  // Non-breaking spaces inside the brackets: a narrow box wraps the time as a whole onto the next line.
+  function fmtRate(x, plain) { return fmtNum(x, 7) + '/s' + (plain || !(x > 0) ? '' : ' (1 en ' + fmtNum(1 / x, 2) + ' s)'); }
   function fmtTime(t) { return fmtNum(t, 2) + ' s'; }
   function oreLabel(ore) {
     const id = CO.ORE_IDS[ore];
@@ -1010,7 +1011,11 @@
     const t = CO.craftTime(rec);
     const side = function (map) {
       const col = h('div', { class: 'flow-col' });
-      for (const k in map) col.appendChild(h('div', { class: 'flow-item', 'data-item': k }, itemIcon(k, 3), h('b', { text: '×' + map[k] }), h('small', { text: fmtRate(map[k] * CO.machineMult(rec) / t) })));
+      for (const k in map) {
+        const r = map[k] * CO.machineMult(rec) / t;   // the rate, and under it the time per item (the column is narrow)
+        col.appendChild(h('div', { class: 'flow-item', 'data-item': k }, itemIcon(k, 3), h('b', { text: '×' + map[k] }),
+          h('small', null, h('span', { text: fmtRate(r, true) }), h('span', { class: 'per', text: '1 en ' + fmtTime(1 / r) }))));
+      }
       return col;
     };
     const note = CO.machineNote(rec);
@@ -1084,7 +1089,10 @@
         const counts = {};
         sel.selection.forEach(function (x) { counts[x.type] = (counts[x.type] || 0) + 1; });
         const grid = h('div', { class: 'sel-grid' });
-        for (const t in counts) grid.appendChild(h('div', { class: 'sel-item', 'data-bld': t }, thumb(t), h('b', { text: '×' + counts[t] })));
+        const several = Object.keys(counts).length > 1;   // a click on a type keeps only that type selected
+        for (const t in counts) grid.appendChild(h(several ? 'button' : 'div', { class: 'sel-item' + (several ? ' pick' : ''), 'data-bld': t,
+          onclick: several ? function () { CO.input.keepType(t); } : null }, thumb(t), h('b', { text: '×' + counts[t] })));
+        if (several) grid.appendChild(h('div', { class: 'sel-help small', text: 'Clique sur un type pour ne garder que lui.' }));
         body.appendChild(h('div', { class: 'icard' },
           h('div', { class: 'ititle', text: sel.selection.length + ' élément(s) sélectionné(s)' }), grid,
           h('div', { class: 'actions' },
