@@ -839,7 +839,9 @@
 
   // Exact-looking numbers: research bonuses give values like 0,3125/s or 4,57 s, so keep a few decimals.
   function fmtNum(x, digits) { return x.toLocaleString('fr-FR', { maximumFractionDigits: digits }); }
-  function fmtRate(x) { return fmtNum(x, 7) + '/s'; }   // rates are binary fractions (n/128 at worst): 7 decimals are exact
+  // rates are binary fractions (n/128 at worst): 7 decimals are exact. Production rates also show the
+  // time one item takes ("0,75/s (1 en 1,33 s)"); `plain` leaves it out for throughputs (catapults).
+  function fmtRate(x, plain) { return fmtNum(x, 7) + '/s' + (plain || !(x > 0) ? '' : ' (1 en ' + fmtTime(1 / x) + ')'); }
   function fmtTime(t) { return fmtNum(t, 2) + ' s'; }
   function oreLabel(ore) {
     const id = CO.ORE_IDS[ore];
@@ -1188,7 +1190,7 @@
         : 'Aucune cible : cette catapulte reçoit les salves et sort les objets par sa flèche jaune.';
       body.appendChild(section('Liaison', h('div', { class: 'icard flat' },
         h('div', { class: 'small', text: linkTxt }),
-        kv('Cadence max', fmtRate(def.volley / def.reload) + ' (salves de ' + def.volley + ')'),
+        kv('Cadence max', fmtRate(def.volley / def.reload, true) +' (salves de ' + def.volley + ')'),
         kv('Portée', def.range + ' cases'),
         h('div', { class: 'actions' },
           h('button', { class: 'btn primary', text: '⌖ Choisir la cible', onclick: function () { CO.input.startLink(b); } }),
@@ -1640,7 +1642,7 @@
       case 'chest':
         out.push('Capacité : ' + CO.chestCap(def) + ' objets · sortie ' + approx(1 / K.chestDelay, 'objets/s')); break;
       case 'driver':
-        out.push('Débit : ' + fmtRate(def.volley / def.reload) + ' (salves de ' + def.volley + ' toutes les ' + fmtTime(def.reload) + ')');
+        out.push('Débit : ' + fmtRate(def.volley / def.reload, true) +' (salves de ' + def.volley + ' toutes les ' + fmtTime(def.reload) + ')');
         out.push('Portée : ' + def.range + ' cases · réserve ' + def.capacity + ' objets'); break;
       case 'drill': {
         const r = def.rate * CO.mods.drill;

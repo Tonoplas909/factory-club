@@ -6,6 +6,9 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 12, date: '30 novembre 2026', title: 'Le temps par objet', items: [
+      'À côté de chaque cadence de production, l’interface indique aussi le temps pour un objet : « 0,5/s (1 en 2 s) ». Foreuses, machines, infobulles et liste des recettes.'
+    ] },
     { v: 11, date: '30 novembre 2026', title: 'Un troisième monde : Sylve', items: [
       'Le portail de Kéora terminé (8 extensions), la flèche ▶ emmène sur Sylve, un monde vert et sauvage : forêts, lacs, pierre, argile, cuivre, fer des marais et or.',
       'Ici, tout se fait par les habitants : pas de convoyeurs, pas d’électricité, pas d’ouvriers volants. Ils vivent dans des huttes, des maisons et des longères, et doivent boire et manger chaque minute.',
