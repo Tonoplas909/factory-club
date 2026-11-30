@@ -1,0 +1,198 @@
+/*
+ * colony.js — Sylve's population. No electricity there: the residents of the houses do all the work.
+ *
+ * - Houses hold residents (def.beds) and a small stock of food and water, filled by the porters. Every
+ *   MEAL seconds each resident takes 1 water and 1 food; a house's satisfaction is the average of its
+ *   residents (1 fed and watered, 0.5 one of the two, 0.2 neither). The global RATE, weighted by
+ *   residents (+10 % for those whose house has two kinds of food), speeds up or slows down every job.
+ * - Residents come while there are free beds and the rate is high; they leave if the rate stays too low.
+ * - Jobs: builders and porters walk (porters.js); producers are only counted, given to the buildings
+ *   that need a crew (def.crew, more with the upgrade levels), food and water first.
+ * - The work factor of each building goes into b.pw, which the machines and extractors already use
+ *   (speed × pw, status 'nopower' when it is 0): crew present / crew needed × rate × tools.
+ * - Tools: each crewed building keeps up to TOOLS_MAX tools and wears one every TOOL_WEAR seconds of
+ *   work; without a tool it works at half speed.
+ */
+(function (CO) {
+  'use strict';
+  const world = CO.world;
+  const C = CO.colony = {
+    MEAL: 60, STOCK: 12, ARRIVE: 30, LEAVE_AFTER: 90, LEAVE_EVERY: 30, TOOLS_MAX: 2, TOOL_WEAR: 600,
+    CREW_LVL: [1, 1.5, 2]
+  };
+  let rate = 1, jobs = { builder: 0, porter: 0, producer: 0, idle: 0, need: 0 }, jobT = 0, cache = { pop: 0, beds: 0 };
+
+  C.active = function () { return CO.planet(world.planet).grid === 'crew'; };
+  C.fresh = function () { return { auto: true, want: { builder: 1, porter: 2 }, arrT: 0, lowT: 0, leaveT: 0, warned: false, arrived: 0, left: 0 }; };
+  function S() { return CO.state.colony || (CO.state.colony = C.fresh()); }
+
+  function houses() { return world.list.filter(function (b) { return b.kind === 's_house' && !b.site; }); }
+  /** Crew a building needs at its level (0: no crew needed). */
+  C.crewNeed = function (b) { return b.def.crew ? Math.ceil(b.def.crew * C.CREW_LVL[(b.lvl || 1) - 1]) : 0; };
+  C.pop = function () { return cache.pop; };
+  C.beds = function () { return cache.beds; };
+  C.rate = function () { return rate; };
+  C.jobs = function () { return jobs; };
+  C.auto = function () { return S().auto; };
+  C.setAuto = function (on) { S().auto = !!on; jobT = 99; };
+  /** Manual job count (builders or porters); producers take the rest. */
+  C.setJob = function (role, n) { const s = S(); s.auto = false; s.want[role] = Math.max(0, Math.floor(n)); jobT = 99; };
+
+  /** Food items in a house (kinds with stock > 0). */
+  function foodKinds(h) { let n = 0; for (const k in h.food) if (h.food[k] > 0) n++; return n; }
+  C.foodTotal = function (h) { let n = 0; for (const k in h.food) n += h.food[k]; return n; };
+  /** What a house still wants: {food: n, water: n} up to STOCK each (porters.js). */
+  C.houseNeed = function (h) { return { food: Math.max(0, C.STOCK - C.foodTotal(h)), water: Math.max(0, C.STOCK - h.water) }; };
+
+  function meal(h) {
+    let s = 0;
+    for (let r = 0; r < h.res; r++) {
+      let ok = 0;
+      if (h.water > 0) { h.water--; ok++; CO.sim.countUsed('water_pail', 1); }
+      let best = null;                               // eat what the house has most of
+      for (const k in h.food) if (h.food[k] > 0 && (!best || h.food[k] > h.food[best])) best = k;
+      if (best) { h.food[best]--; ok++; CO.sim.countUsed(best, 1); }
+      s += ok === 2 ? 1 : ok === 1 ? 0.5 : 0.2;
+    }
+    h.sat = h.res ? s / h.res : 1;
+  }
+
+  /** Is building `b` part of the food and water supply? (its crew comes first) */
+  function vital(b) {
+    if (b.kind === 'drill') return b.def.yields === 'water_pail' || (b.def.yields && CO.ITEMS[b.def.yields].food) || b.def.yields === 'fish';
+    if (b.kind === 'machine' && b.recipe) { const out = Object.keys(CO.RECIPES[b.recipe].out)[0]; return !!CO.ITEMS[out].food || out === 'flour' || out === 'wheat'; }
+    return false;
+  }
+
+  function allocate() {
+    const s = S(), pop = cache.pop;
+    const crewed = world.list.filter(function (b) { return !b.site && b.def.crew; });
+    crewed.sort(function (a, b) { return (vital(b) ? 1 : 0) - (vital(a) ? 1 : 0) || a.id - b.id; });
+    let need = 0;
+    for (let i = 0; i < crewed.length; i++) if (!crewed[i].paused) need += C.crewNeed(crewed[i]);
+    let B, T, P;
+    if (s.auto) {
+      const sites = world.sites.length;
+      B = pop <= 0 ? 0 : Math.max(1, Math.min(sites, Math.ceil(pop * 0.25)));
+      if (!sites) B = Math.min(B, 1);
+      const R = Math.max(0, pop - B);
+      P = Math.min(need, Math.max(0, R - Math.max(1, Math.ceil(R * 0.3))));
+      T = R - P;
+    } else {
+      B = Math.min(pop, s.want.builder); T = Math.min(pop - B, s.want.porter);
+      P = Math.min(need, pop - B - T);
+    }
+    jobs = { builder: B, porter: T, producer: P, idle: Math.max(0, pop - B - T - P), need: need };
+    let left = P;
+    for (let i = 0; i < crewed.length; i++) {
+      const b = crewed[i], n = b.paused ? 0 : C.crewNeed(b);
+      b.crew = Math.min(n, left); left -= b.crew;
+    }
+  }
+
+  C.update = function (dt) {
+    if (!C.active()) return;
+    const s = S(), hs = houses();
+    let pop = 0, beds = 0, w = 0;
+    for (let i = 0; i < hs.length; i++) {
+      const h = hs[i];
+      h.age += dt; h.mealT += dt;
+      if (h.mealT >= C.MEAL) { h.mealT -= C.MEAL; meal(h); }
+      // a hungry house eats as soon as enough arrives, instead of waiting for the next meal time
+      else if (h.sat < 1 && h.res && h.water >= h.res && C.foodTotal(h) >= h.res) { h.mealT = 0; meal(h); }
+      if (h.age < C.MEAL) h.sat = 1;                 // a new house starts fed
+      pop += h.res; beds += h.def.beds;
+      w += h.res * (h.sat + (foodKinds(h) >= 2 ? 0.1 : 0));
+    }
+    cache.pop = pop; cache.beds = beds;
+    rate = pop ? w / pop : 1;
+
+    // arrivals and departures
+    s.arrT += dt;
+    if (s.arrT >= C.ARRIVE) {
+      s.arrT = 0;
+      if (pop < beds && rate >= 0.9) {
+        const port = world.port, px = port.x + port.w / 2, py = port.y + port.h / 2;
+        let best = null, bd = Infinity;
+        for (let i = 0; i < hs.length; i++) {
+          const h = hs[i];
+          if (h.res >= h.def.beds) continue;
+          const d = Math.hypot(h.x - px, h.y - py);
+          if (d < bd) { bd = d; best = h; }
+        }
+        if (best) { best.res++; s.arrived++; cache.pop++; CO.emit('colony'); }
+      }
+    }
+    if (rate < 0.4 && pop > 0) {
+      s.lowT += dt;
+      if (s.lowT > C.LEAVE_AFTER - 30 && !s.warned) {
+        s.warned = true;
+        CO.emit('toast', 'La colonie a faim et soif : si rien ne change, des habitants vont partir.', 'warn');
+      }
+      if (s.lowT >= C.LEAVE_AFTER) {
+        s.leaveT += dt;
+        if (s.leaveT >= C.LEAVE_EVERY) {
+          s.leaveT = 0;
+          const h = hs.filter(function (x) { return x.res > 0; }).sort(function (a, b) { return a.sat - b.sat; })[0];
+          if (h) { h.res--; s.left++; cache.pop--; CO.emit('toast', 'Un habitant a quitté la colonie (faim ou soif).', 'warn'); CO.emit('colony'); }
+        }
+      }
+    } else { s.lowT = 0; s.leaveT = 0; s.warned = false; }
+
+    // jobs, every 2 s (or at once after a change of settings)
+    jobT += dt;
+    if (jobT >= 2) { jobT = 0; allocate(); }
+
+    // work factor of each crewed building, and tool wear
+    const list = world.list;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.site || !b.def.crew) continue;
+      const n = C.crewNeed(b);
+      if (b.tools == null) b.tools = 1;                // a new building comes with one tool
+      if (b.paused) { b.pw = 0; continue; }
+      const tf = b.tools > 0 ? 1 : 0.5;
+      b.pw = n ? ((b.crew || 0) / n) * rate * tf : rate;
+      if (b.status === 'work' && b.pw > 0) {
+        b.toolT = (b.toolT || 0) + dt * b.pw;
+        if (b.toolT >= C.TOOL_WEAR && b.tools > 0) { b.toolT = 0; b.tools--; CO.sim.countUsed('tools', 1); }
+      }
+    }
+  };
+
+  /** First landing: residents in the two huts placed next to the Port, and the Port's starting stock. */
+  C.landing = function () {
+    const p = world.port, spots = [[p.x - 3, p.y], [p.x - 3, p.y + 2], [p.x + p.w + 1, p.y], [p.x, p.y + p.h + 1], [p.x, p.y - 3]];
+    let placed = 0;
+    for (let i = 0; i < spots.length && placed < 2; i++) {
+      const s = spots[i];
+      if (!world.check('s_hut', s[0], s[1], 0).ok) continue;
+      const h = world.create('s_hut', s[0], s[1], 0, null);
+      h.res = placed ? 2 : 4; h.water = 6; h.food = { berries: 6 }; placed++;
+    }
+    const q = p.q;
+    const add = function (item, n) { for (let i = 0; i < n; i++) q.push(item); };
+    add('berries', 40); add('water_pail', 40); add('planks', 30); add('tools', 10);
+    S().auto = true;
+  };
+
+  /** Plain data to save: settings, and the Port's stock plus what the porters are carrying. */
+  C.pack = function () {
+    const s = S(), port = world.port && world.port.q ? world.port.q.slice() : [];
+    return { s: s, port: CO.porters ? port.concat(CO.porters.carried()) : port };
+  };
+  C.unpack = function (o) {
+    const s = C.fresh();
+    if (o && o.s && typeof o.s === 'object') {
+      s.auto = o.s.auto !== false;
+      if (o.s.want) { s.want.builder = Math.max(0, o.s.want.builder | 0); s.want.porter = Math.max(0, o.s.want.porter | 0); }
+      s.arrived = o.s.arrived | 0; s.left = o.s.left | 0;
+    }
+    CO.state.colony = s;
+    if (world.port && world.port.q && o && Array.isArray(o.port)) {
+      world.port.q = o.port.filter(function (t) { return CO.ITEMS[t] && !CO.ITEMS[t].fluid; }).slice(0, world.port.def.capacity);
+    }
+    jobT = 99;
+  };
+  CO.on('loaded', function () { jobT = 99; });
+})(window.CO = window.CO || {});

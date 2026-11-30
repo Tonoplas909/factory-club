@@ -212,6 +212,10 @@
   }
 
   PW.update = function (dt) {
+    if (CO.planet(world.planet).grid === 'crew') {      // Sylve: no electricity, the colony sets b.pw (colony.js)
+      PW.nets = []; PW.links = []; PW.supply = 0; PW.demand = 0; PW.unpowered = 0; PW.ver = -1;
+      return;
+    }
     if (world.version !== PW.ver) rebuild();
     const research = !!CO.state.research;
     let ts = 0, td = 0, off = 0;

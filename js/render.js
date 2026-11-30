@@ -44,6 +44,7 @@
   const NOPOWER = '#8f7bff';
   /** Status light colour: green working, orange waiting, red blocked, violet without power. */
   Rn.ledColor = function (b) {
+    if (b.paused) return '#7a7a80';
     if (b.kind === 'lab') return !CO.state.research ? '#ffb347' : b.pw > 0 ? '#84f491' : NOPOWER;
     if (b.kind === 'generator') return b.status === 'work' ? '#84f491' : b.status === 'nofuel' ? '#e55454' : '#ffb347';
     return b.status === 'work' ? '#84f491' : b.status === 'blocked' ? '#e55454' : b.status === 'nopower' ? NOPOWER : '#ffb347';
@@ -201,6 +202,7 @@
   }
 
   function drawArrowOut(b) {          // yellow marker on the output edge of a machine
+    if (b.def && b.def.planet === 2) return;        // Sylve: porters take the goods, there is no output side
     const px = ox + b.x * ts, py = oy + b.y * ts, pw = b.w * ts, ph = b.h * ts, s = ts * 0.32;
     let cx, cy;
     switch (b.dir) {
@@ -524,6 +526,22 @@
       ctx.fillStyle = '#e55454'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.35, 0, Math.PI * 2); ctx.fill();
     }
   }
+  /** Sylve's colonists seen from above: a round head, a shirt in the colour of the job, the load carried. */
+  function drawColonistsTop(time) {
+    const as = CO.porters.all(), u = Math.max(1, ts / 22);
+    for (let i = 0; i < as.length; i++) {
+      const a = as[i], cx = ox + a.x * ts, cy = oy + a.y * ts;
+      if (cx < -ts || cy < -ts || cx > cw + ts || cy > ch + ts) continue;
+      const bob = a.moving ? Math.round(Math.sin(time * 12 + i) * u) : 0;
+      const shirt = a.role === 'builder' ? '#e8903a' : '#4a7ad8';
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(cx - u * 2, cy + u * 2, u * 4, u * 1.5);
+      ctx.fillStyle = OUT; ctx.fillRect(cx - u * 2.5, cy - u * 3 + bob, u * 5, u * 6);
+      ctx.fillStyle = shirt; ctx.fillRect(cx - u * 2, cy - u * 1 + bob, u * 4, u * 3.5);
+      ctx.fillStyle = '#e8c098'; ctx.fillRect(cx - u * 1.5, cy - u * 2.5 + bob, u * 3, u * 2);
+      if (a.load > 0 && a.task) drawIcon(a.task.item, cx, cy - u * 5 + bob, ts * 0.3);
+      if (a.working) { ctx.fillStyle = '#fff6d8'; ctx.fillRect(cx + u * 3, cy - u * 2 + (Math.floor(time * 10) % 2) * u, u, u); }
+    }
+  }
   /** Logistic drones: a small quadcopter, its cargo hanging below. */
   function drawDrones(time) {
     const ds = CO.drones.all();
@@ -554,6 +572,7 @@
   };
   function drawWorkers(time) {
     drawDrones(time);
+    drawColonistsTop(time);
     const ws = CO.sim.workers;
     if (!ws.length) return;
     const u = Math.max(1, ts / 22);                   // one "pixel" of the little guy

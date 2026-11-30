@@ -35,7 +35,7 @@
       this.cells.fill(null); this.list.length = 0; this.sites.length = 0; this.nextId = 1; this.version++;
       this.planet = planet || 0;
       this.seed = this.planet ? (seed * 31 + 7919 * this.planet) % 2147483647 : seed;
-      if (this.planet === 1) this.generateKeora(this.seed); else this.generateOre(seed);
+      if (this.planet === 1) this.generateKeora(this.seed); else if (this.planet === 2) this.generateSylve(this.seed); else this.generateOre(seed);
       this.port = this.create(CO.planet(this.planet).port, CO.MAP_CX - 2, CO.MAP_CY - 2, 0, null);
     },
 
@@ -58,6 +58,54 @@
       const spread = [['ammonia', 1, 3.2, 4, 18, 26], ['cobalt_ore', 60, 3.4, 7.5, 26, 9999], ['quartz', 50, 3.4, 7, 26, 9999],
         ['lithium_ore', 50, 3.4, 7, 26, 9999], ['sulfur', 48, 3.2, 6.5, 26, 9999], ['lava_rock', 40, 3.2, 6.5, 26, 9999],
         ['iridium_ore', 50, 3.6, 6.5, 60, 9999], ['ammonia', 44, 3.5, 7.5, 32, 9999], ['methane', 34, 2.6, 4.2, 70, 9999]];
+      for (let k = 0; k < spread.length; k++) {
+        const e = spread[k], ore = id(e[0]);
+        for (let n = 0; n < e[1]; n++) {
+          for (let tries = 0; tries < 300; tries++) {
+            const r = e[2] + rnd() * (e[3] - e[2]);
+            const cx = 8 + rnd() * (W - 16), cy = 8 + rnd() * (H - 16), d = Math.hypot(cx - CO.MAP_CX, cy - CO.MAP_CY);
+            if (d < e[4] || d > e[5]) continue;
+            let ok = true;
+            for (let q = 0; q < placed.length && ok; q++) if (Math.hypot(cx - placed[q][0], cy - placed[q][1]) < r + placed[q][2] + 3) ok = false;
+            if (!ok) continue;
+            placed.push([cx, cy, r]);
+            this.stamp(ore, cx, cy, r, Math.floor(rnd() * 1000), 0, 0);
+            break;
+          }
+        }
+      }
+      for (let y = CO.MAP_CY - 4; y < CO.MAP_CY + 4; y++) for (let x = CO.MAP_CX - 4; x < CO.MAP_CX + 4; x++) this.ore[y * W + x] = 0;
+    },
+
+    /**
+     * Sylve: a forest, stone, clay and a lake around the Port (inside the land owned at the start), then big
+     * forests, rivers and lakes everywhere; copper and bog iron further, gold far away.
+     */
+    generateSylve: function (seed) {
+      this.ore.fill(0); this.oreRev = (this.oreRev || 0) + 1;
+      const id = function (name) { return CO.ORE_IDS.indexOf(name); };
+      const rnd = CO.rng(seed * 6007 + 29), placed = [];
+      const start = [['wood', 4.6], ['stone_s', 3.6], ['clay', 3.4], ['fresh_water', 3.8], ['wood', 3.8]], a0 = rnd() * Math.PI * 2;
+      for (let i = 0; i < start.length; i++) {
+        const a = a0 + i / start.length * Math.PI * 2 + (rnd() - 0.5) * 0.4, d = 12 + rnd() * 5, r = start[i][1] + rnd() * 0.6;
+        const cx = CO.MAP_CX + Math.cos(a) * d, cy = CO.MAP_CY + Math.sin(a) * d;
+        placed.push([cx, cy, r]);
+        this.stamp(id(start[i][0]), cx, cy, r, Math.floor(rnd() * 1000), 0, 0);
+      }
+      // rivers: chains of small lakes along a wandering line
+      for (let n = 0; n < 7; n++) {
+        let x = 8 + rnd() * (W - 16), y = 8 + rnd() * (H - 16), a = rnd() * Math.PI * 2;
+        if (Math.hypot(x - CO.MAP_CX, y - CO.MAP_CY) < 40) continue;
+        const len = 30 + Math.floor(rnd() * 50);
+        for (let k = 0; k < len; k++) {
+          a += (rnd() - 0.5) * 0.5; x += Math.cos(a) * 1.5; y += Math.sin(a) * 1.5;
+          if (!this.inBounds(Math.floor(x), Math.floor(y)) || Math.hypot(x - CO.MAP_CX, y - CO.MAP_CY) < 30) break;
+          this.stamp(id('fresh_water'), x, y, 1.6 + rnd() * 0.8, Math.floor(rnd() * 1000), 0, 0);
+        }
+      }
+      // [ore, how many, min radius, max radius, min distance to the Port, max distance]
+      const spread = [['wood', 90, 4, 9, 26, 9999], ['stone_s', 50, 3.2, 6.5, 26, 9999], ['clay', 40, 3.2, 6, 26, 9999],
+        ['fresh_water', 40, 3, 7, 28, 9999], ['copper_s', 40, 3.2, 6, 36, 9999], ['bog_iron', 40, 3.2, 6, 40, 9999], ['gold', 30, 3, 5, 80, 9999]];
       for (let k = 0; k < spread.length; k++) {
         const e = spread[k], ore = id(e[0]);
         for (let n = 0; n < e[1]; n++) {
@@ -224,7 +272,10 @@
           }
         }
       }
-      if (def.kind === 'drill' && def.fluidOre) {
+      if (def.grass) {                                  // Sylve's fields: on plain grass only
+        for (let j = 0; j < def.h; j++) for (let i = 0; i < def.w; i++) if (this.oreAt(x + i, y + j)) return { ok: false, reason: 'Doit être posé sur de l’herbe' };
+      } else if (def.kind === 'drill' && def.anywhere) { /* gatherers and wells: anywhere */ }
+      else if (def.kind === 'drill' && def.fluidOre) {
         if (this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluidOre)).n === 0) return { ok: false, reason: 'Doit couvrir ' + CO.ITEMS[def.fluidOre].where };
       } else if (def.kind === 'drill' && this.countOre(x, y, def.w, def.h).n === 0) return { ok: false, reason: 'Doit couvrir un gisement' };
       if (def.kind === 'pump' && this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n === 0)
@@ -262,6 +313,7 @@
           b.q = []; b.incoming = 0; b.cd = 0; b.status = 'idle'; b.rr = 0; b.aim = null;
           this.setTarget(b, cfg && cfg.target); break;
         case 'drill': {                                // an extractor fills cartridges from the liquid it covers
+          if (def.anywhere) { b.ore = def.yields; b.n = def.w * def.h; b.acc = 0; b.out = []; b.status = 'idle'; b.rr = 0; break; }
           const oc = def.fluidOre ? this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluidOre)) : this.countOre(x, y, def.w, def.h);
           b.ore = def.yields ? (oc.n ? def.yields : null) : CO.ORE_IDS[oc.id] || null;
           b.n = oc.n; b.acc = 0; b.out = []; b.status = 'idle'; b.rr = 0; break;
@@ -286,12 +338,19 @@
         case 'generator':                              // fuel: items waiting, burn: seconds left on the one burning
           b.fuel = 0; b.burn = 0; b.status = 'idle'; break;
         case 'pole': break;
+        case 's_house':                                // Sylve: residents, their food (by kind) and water, satisfaction
+          b.res = 0; b.food = {}; b.water = 0; b.sat = 1; b.mealT = 0; b.age = 0; break;
+        case 's_store':
+          b.q = []; break;
+        case 's_road': break;
         case 'pump':
           b.n = this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n; b.status = 'idle'; break;
         case 'pipe': case 'fluid_tank':                // fa / ff: share of the network content kept by this piece
           b.fa = 0; b.ff = null; break;
         default:
-          b.pend = 0; b.pendT = 0; break;
+          b.pend = 0; b.pendT = 0;
+          if (def.kind === 'port' && def.capacity) b.q = [];   // Sylve's Port also stores, like a warehouse
+          break;
       }
       for (let j = 0; j < def.h; j++) for (let i = 0; i < def.w; i++) this.cells[(y + j) * W + x + i] = b;
       this.list.push(b);
@@ -318,6 +377,8 @@
     makeSite: function (b, done, paid) {
       const t = CO.BUILD_TIME[b.type] || 1;
       b.site = { t: t, p: Math.min(t * 0.999, Math.max(0, done || 0)), w: null, paid: paid !== false };
+      // Sylve: the materials of the building must be carried to the site before a builder can work on it.
+      if (CO.planet(this.planet).transport === 'walkers' && b.def.build) { b.site.need = Object.assign({}, b.def.build); b.site.got = {}; }
       this.sites.push(b);
       this.version++;
     },
@@ -359,6 +420,8 @@
       if (b.filter) o.f = b.filter;
       if (b.target) o.k = b.target;
       if (b.lvl > 1) o.l = b.lvl;
+      if (b.site && b.site.got && Object.keys(b.site.got).length) o.sg = b.site.got;
+      if (b.kind === 's_house') { o.hr = b.res; o.hf = b.food; o.hw = b.water; }
       if (b.kind === 'launch_pad' && (b.parts || b.payload)) { o.rp = b.parts; o.pl = b.payload; o.ph = b.phase; o.pt = Math.round(b.t * 100) / 100; }
       if (b.site) o.s = Math.round(b.site.p * 100) / 100;          // seconds of work already spent on the site
       if (b.site && !b.site.paid) o.g = 1;                          // ghost: not paid yet
@@ -402,6 +465,11 @@
         if (!this.check(o.t, o.x, o.y, o.d).ok) continue;
         const b = this.create(o.t, o.x, o.y, o.d, { recipe: o.r, filter: o.f, target: o.k, lvl: o.l });
         if (o.s != null) this.makeSite(b, Number(o.s) || 0, !o.g);
+        if (b.site && b.site.got && o.sg && typeof o.sg === 'object') for (const k in o.sg) if (b.site.need[k]) b.site.got[k] = Math.min(b.site.need[k], o.sg[k] | 0);
+        if (b.kind === 's_house') {
+          b.res = Math.max(0, Math.min(b.def.beds, o.hr | 0)); b.water = Math.max(0, o.hw | 0); b.food = {};
+          if (o.hf && typeof o.hf === 'object') for (const k in o.hf) if (CO.ITEMS[k] && CO.ITEMS[k].food) b.food[k] = Math.max(0, o.hf[k] | 0);
+        }
         if (o.i && b.items) b.items = o.i.filter(function (a) { return CO.ITEMS[a[0]]; }).map(function (a) { return { t: a[0], p: a[1], f: a[2] }; });
         if (o.q && b.q) b.q = o.q.filter(function (t) { return CO.ITEMS[t]; });
         if (o.q && b.kq) b.kq = o.q.filter(function (t) { return CO.ITEMS[t] && !CO.ITEMS[t].fluid; });

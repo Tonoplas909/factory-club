@@ -324,7 +324,8 @@
       buildings: CO.world.serialize(), cam: { x: CO.cam.x, y: CO.cam.y, zoom: CO.cam.zoom },
       land: st.land.reduce(function (a, v, i) { if (v) a.push(i); return a; }, []), landBought: st.landBought,
       phase: st.phase, phaseHave: st.phaseHave, research: st.research, researchQueue: st.researchQueue,
-      contracts: st.contracts || null, leftAt: st.time
+      contracts: st.contracts || null, leftAt: st.time,
+      colony: st.planet === 2 ? CO.colony.pack() : undefined
     };
   }
   /**
@@ -349,6 +350,9 @@
     CO.world.reset(st.seed, k);
     if (k === 0 && !st.startTitanium) CO.world.clearStartTitanium();
     CO.world.restore(Array.isArray(pk.buildings) ? pk.buildings : []);
+    if (CO.planet(k).grid === 'crew') {            // Sylve: its colony (first landing: two huts, six residents)
+      if (pk.colony) CO.colony.unpack(pk.colony); else { CO.state.colony = null; CO.colony.landing(); }
+    }
     const port = CO.world.port, cam = pk.cam;
     if (cam && isFinite(cam.x) && isFinite(cam.y)) { CO.cam.x = cam.x; CO.cam.y = cam.y; CO.cam.zoom = CO.clamp(cam.zoom || 32, 4, 72); }
     else { CO.cam.x = port.x + port.w / 2; CO.cam.y = port.y + port.h / 2; CO.cam.zoom = 32; }
@@ -377,7 +381,7 @@
   };
 
   // --------------------------------------------------------- persistence
-  const SAVE_REV = 8;          // 6: 480×320 map (older saves are moved to its centre); 7: electricity; 8: planets
+  const SAVE_REV = 9;          // 6: 480×320 map (older saves are moved to its centre); 7: electricity; 8: planets; 9: Sylve
   let warned = false;
   function snapshot() {
     const st = CO.state;
@@ -389,7 +393,7 @@
         phase: st.phase, phaseHave: st.phaseHave, stats: st.stats, time: st.time, lastRecipe: st.lastRecipe,
         land: st.land.reduce(function (a, v, i) { if (v) a.push(i); return a; }, []), landBought: st.landBought,
         startTitanium: st.startTitanium || undefined, workers: st.workers, contracts: st.contracts || undefined, orbit: st.orbit,
-        planet: st.planet, planets: st.planets, reached: st.reached, rev: SAVE_REV
+        planet: st.planet, planets: st.planets, reached: st.reached, colony: st.planet === 2 ? CO.colony.pack() : undefined, rev: SAVE_REV
       },
       cam: { x: CO.cam.x, y: CO.cam.y, zoom: CO.cam.zoom },
       buildings: CO.world.serialize()
@@ -479,6 +483,9 @@
     st.orbit = { mission: Math.max(0, ob.mission | 0), have: counts(ob.have), launches: Math.max(0, ob.launches | 0) };
     CO.recalcMods();                         // mission bonuses
     CO.world.restore(data.buildings);
+    if (CO.planet(st.planet).grid === 'crew') {
+      if (s.colony) CO.colony.unpack(s.colony); else { st.colony = null; CO.colony.landing(); }
+    }
     // Saves from before electricity: their machines now need power, tell the player once.
     CO.save.powerNotice = !(s.rev >= 7) && CO.world.list.some(function (b) { return !!b.def.power; });
     if (data.cam) { CO.cam.x = data.cam.x + ox; CO.cam.y = data.cam.y + oy; CO.cam.zoom = CO.clamp(data.cam.zoom, 4, 72); }

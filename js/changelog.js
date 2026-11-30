@@ -6,6 +6,13 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 11, date: '30 novembre 2026', title: 'Un troisième monde : Sylve', items: [
+      'Le portail de Kéora terminé (8 extensions), la flèche ▶ emmène sur Sylve, un monde vert et sauvage : forêts, lacs, pierre, argile, cuivre, fer des marais et or.',
+      'Ici, tout se fait par les habitants : pas de convoyeurs, pas d’électricité, pas d’ouvriers volants. Ils vivent dans des huttes, des maisons et des longères, et doivent boire et manger chaque minute.',
+      'Le bien-être de la colonie (en haut) règle la vitesse de tout le travail. Bien nourrie, la colonie grandit ; affamée, elle se vide.',
+      'Onglet Colonie : constructeurs, transporteurs et producteurs, répartis automatiquement ou à la main. Les transporteurs choisissent seuls quoi porter ; chemins et routes pavées les font marcher plus vite, les entrepôts gardent les surplus.',
+      'Chaque bâtiment demande des matériaux, une équipe et des outils. Objectif : l’Arche, un grand voilier en 12 étapes.'
+    ] },
     { v: 10, date: '27 novembre 2026', title: 'Kéora : on y fabrique autrement', items: [
       'Creuset à fournée : il charge 8 minerais identiques et les cuit tous ensemble, quand il est plein ou 6 s après le premier. Il doit d’abord chauffer à la température du minerai (lithium 300°, roche 700°, quartz 900°, cobalt 1 100°, iridium 1 500°) et refroidit s’il reste vide.',
       'Cristallisoir : 6 cristaux résonants poussent à la fois, mais seulement la nuit.',

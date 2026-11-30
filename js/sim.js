@@ -289,11 +289,15 @@
     if (have < need) {
       st.phaseHave[item] = have + 1; st.stats.delivered++; sim.countUsed(item, 1);
       if (CO.phaseDone()) CO.completePhase();
+    } else if (b.q && b.def.capacity && b.q.length < b.def.capacity) {
+      b.q.push(item);                            // Sylve's Port keeps the surplus, like a warehouse
     } else {                                   // surplus is sold at the fixed price
       const p = ITEMS[item].price; CO.addMoney(p); b.pend += p; sim.countSold(item, 1);
     }
     return true;
   }
+  /** Hand `item` to building `t` as a neighbour would (Sylve's porters deliver through it). */
+  sim.insert = function (t, item) { return insert(t, item, -1, 0, null); };
 
   // -------------------------------------------------------------- updaters
   function updateBelt(b, dt) {
@@ -399,6 +403,7 @@
 
   /** Push the first buffered item to one of the cells in front of the building. */
   function flush(b, arr) {
+    if (sim.walkers) return false;                   // Sylve: outputs wait for a porter
     const fc = b.fc, n = fc.length >> 1, item = arr[0];
     for (let k = 0; k < n; k++) {
       const j = (b.rr + k) % n;
@@ -607,7 +612,7 @@
     return { x: p.x + p.w / 2 + Math.cos(a) * 1.3, y: p.y + p.h / 2 + Math.sin(a) * 1.3 };
   }
   function syncWorkers() {
-    const n = CO.state.workers;
+    const n = sim.walkers ? 0 : CO.state.workers;  // Sylve: the colony's own builders do the job (porters.js)
     while (workers.length < n) { const h = homeOf(workers.length); workers.push({ x: h.x, y: h.y, job: null, building: false, moving: false, face: 1 }); }
     if (workers.length > n) workers.length = n;
   }
@@ -666,7 +671,9 @@
     const st = CO.state;
     st.time += dt;
     CO.fluid.update();                               // pipe networks (rebuilt when the layout changed)
+    sim.walkers = CO.planet(world.planet).transport === 'walkers';
     CO.power.update(dt);                             // network supply / demand → b.pw of every consumer
+    CO.colony.update(dt);                            // Sylve: meals, jobs, crews → b.pw
     const list = world.list;
     for (let i = 0; i < list.length; i++) {
       if (list[i].site) continue;                    // construction sites do nothing yet
@@ -676,6 +683,7 @@
     if (sim.shots.length) updateShots(dt);
     CO.tubes.update(dt);                             // Kéora's quantum network hands the items over
     CO.drones.update(dt);
+    CO.porters.update(dt);                           // Sylve: porters and builders walking around
     updateWorkers(dt);
     tAcc += dt;
     if (tAcc >= 1) {                                   // roll the statistics window

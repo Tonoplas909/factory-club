@@ -269,12 +269,45 @@
 
   // Per planet: FUNCS[i] is drawn for phase i (same order as the planet's phases); ORDER = painting order,
   // back to front; ext = module of the n-th extension; maxExt = how many extensions are drawn at most.
+  // ---- Sylve: the Ark, a great sailing ship built on a slipway by the sea (192×128)
+  const WD = '#6a4a2a', WM = '#8a5a30', WL = '#b88050', SAIL = '#f0ece0', SAILD = '#c8c0a8';
+  function sQuay(g) { R(g, '#5a4a32', 0, 100, W, 28); for (let x = 4; x < W; x += 12) R(g, WD, x, 96, 3, 12); R(g, WL, 0, 98, W, 3); }
+  function sDock(g) { R(g, '#8a8a7a', 24, 90, 144, 8); R(g, '#b0b0a0', 24, 90, 144, 2); for (let x = 30; x < 166; x += 16) R(g, '#6a6a5a', x, 92, 8, 6); }
+  function sKeel(g) { R(g, WD, 36, 84, 120, 5); R(g, WL, 36, 84, 120, 1); R(g, WD, 150, 70, 5, 16); R(g, WD, 38, 74, 4, 12); }
+  function sHull(g) {
+    for (let x = 40; x < 152; x++) { const t = (x - 40) / 112, top = 62 + Math.round(6 * Math.sin(t * Math.PI)), bot = 84; R(g, x % 6 < 3 ? WM : WL, x, top, 1, bot - top); }
+    R(g, WD, 40, 62, 112, 2); R(g, WD, 40, 74, 112, 1);
+  }
+  function sHold(g) { for (let k = 0; k < 6; k++) R(g, '#3a2a1a', 52 + k * 16, 70, 5, 4); }
+  function sMasts(g) { [70, 100, 130].forEach(function (x, i) { R(g, WD, x, 14 + i * 4, 3, 50 - i * 4); R(g, WM, x - 10, 22 + i * 4, 23, 2); }); }
+  function sSails(g, solid, t) {
+    const w = solid ? Math.round(Math.sin((t || 0) * 1.5) * 1) : 0;
+    [70, 100, 130].forEach(function (x, i) { R(g, SAIL, x - 9 + w, 24 + i * 4, 21, 22 - i * 3); R(g, SAILD, x - 9 + w, 38 + i, 21, 4); R(g, '#d84a4a', x - 9 + w, 30 + i * 4, 21, 2); });
+  }
+  function sCabins(g) { R(g, WM, 128, 52, 26, 12); R(g, WL, 128, 52, 26, 2); for (let k = 0; k < 4; k++) R(g, '#ffe2a6', 131 + k * 6, 56, 3, 3); }
+  function sCharts(g) { R(g, WM, 44, 54, 20, 10); R(g, '#c8a040', 46, 50, 16, 4); R(g, '#a0e8ff', 52, 56, 4, 4); }
+  function sPantry(g) { for (let k = 0; k < 5; k++) { R(g, '#a87a4a', 80 + k * 8, 56, 6, 6); R(g, '#f0d090', 80 + k * 8, 56, 6, 1); } }
+  function sCrew(g) { for (let k = 0; k < 8; k++) { R(g, '#4a7ad8', 66 + k * 9, 58, 2, 3); R(g, '#e8c098', 66 + k * 9, 56, 2, 2); } }
+  function sLaunch(g, solid, t) { R(g, '#e55454', 131, 6, 10, 6); R(g, WD, 130, 6, 1, 14); if (solid) { R(g, '#ffd37f', 150, 66 + Math.round(Math.sin((t || 0) * 3)), 3, 3); } }
+  const S_SPOTS = [[4, 60], [168, 60], [4, 30], [168, 30]];
+  function sExtension(g, n) {                  // little boats joining the Ark
+    const s = S_SPOTS[(n - 1) % S_SPOTS.length], x = s[0], y = s[1];
+    R(g, WM, x, y + 8, 20, 4); R(g, WD, x + 9, y, 1, 8); R(g, SAIL, x + 10, y + 1, 7, 6);
+  }
+  function sylveBackground(s) {                // evening sky over the sea, a far coast, two moons
+    for (let y = 0; y < 90; y++) R(s, y < 30 ? '#2a3a6a' : y < 60 ? '#4a5a8a' : '#c88a6a', 0, y, W, 1);
+    R(s, '#2c5fa8', 0, 90, W, 38); for (let k = 0; k < 30; k++) R(s, '#5f9fe8', (k * 37) % W, 94 + (k * 11) % 30, 6, 1);
+    R(s, '#2a4a2a', 0, 80, 60, 12); R(s, '#3a5a32', 10, 76, 30, 6);
+    disc(s, '#f0e8d0', 160, 18, 7); disc(s, '#c8c0e0', 176, 30, 3);
+  }
   const SETS = [
     { funcs: [partFrame, partHabitat, partPower, partHull, partDock, partSolar, partLab, partRing,
       partAntenna, partRadiator, partEngines, partCargo, partReactor, partShield, partGarden, partLaunch],
       order: [15, 13, 7, 5, 10, 0, 1, 2, 3, 4, 6, 8, 9, 11, 12, 14], ext: partExtension, spots: SPOTS.length, bg: terreBackground, bob: true },
     { funcs: [kAnchor, kDorms, kGrid, kFrame, kMirrors, kDomes, kQuarter, kIring, kEngines, kBrain, kCore, kOpen],
-      order: [4, 11, 3, 7, 2, 0, 1, 5, 6, 8, 9, 10], ext: kExtension, spots: K_SPOTS.length, bg: keoraBackground, bob: false }
+      order: [4, 11, 3, 7, 2, 0, 1, 5, 6, 8, 9, 10], ext: kExtension, spots: K_SPOTS.length, bg: keoraBackground, bob: false },
+    { funcs: [sQuay, sDock, sKeel, sHull, sHold, sMasts, sSails, sCabins, sCharts, sPantry, sCrew, sLaunch],
+      order: [0, 1, 2, 3, 4, 7, 8, 9, 10, 5, 6, 11], ext: sExtension, spots: S_SPOTS.length, bg: sylveBackground, bob: true }
   ];
   let tmp = null;
   const backs = [];

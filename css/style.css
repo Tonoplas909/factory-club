@@ -37,6 +37,10 @@ button:disabled { opacity: 0.4; cursor: default; }
 @media (max-width: 1100px) { #power small { display: none; } }
 .ghost-line span, .ghost-line b { color: #9cc0ff; }
 .btn.wide { width: 100%; margin: 4px 0 10px; }
+.job-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.job-row .job-name { flex: 1; }
+.job-row b { min-width: 48px; text-align: center; }
+.auto-row { display: flex; align-items: center; gap: 4px; margin: 4px 0 8px; cursor: pointer; }
 .changelog { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 .cl-entry { padding: 8px 10px; background: #1f1f24; border: 1px solid var(--line); border-left: 4px solid var(--accent); }
 .cl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }

@@ -203,7 +203,7 @@
     for (let i = 0; i < list.length; i++) {
       const b = list[i], c = P(b.x + b.w / 2, b.y + b.h / 2), r = (b.w + b.h) * hw;
       if (c[0] < -r - m || c[0] > cw + r + m || c[1] < -r - m * 2 || c[1] > ch + r + m) continue;
-      (b.kind === 'belt' || b.kind === 'tunnel_in' || b.kind === 'tunnel_out' || b.kind === 'pipe' || b.kind === 'ktube' ? flat : tall).push(b);
+      (b.kind === 'belt' || b.kind === 'tunnel_in' || b.kind === 'tunnel_out' || b.kind === 'pipe' || b.kind === 'ktube' || b.kind === 's_road' ? flat : tall).push(b);
     }
     flat.sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) || a.x - b.x; });
     tall.sort(function (a, b) { return (a.x + a.w + a.y + a.h) - (b.x + b.w + b.y + b.h) || (a.x + a.y) - (b.x + b.y); });
@@ -372,6 +372,7 @@
   }
   /** Yellow arrow lying on the ground just outside the output edge. */
   function arrowOut(b) {
+    if (b.def && b.def.planet === 2) return;        // Sylve: porters take the goods, there is no output side
     const d = b.dir, dx = DX[d], dy = DY[d], nx = -dy, ny = dx;
     const mx = b.x + b.w / 2 + dx * b.w / 2, my = b.y + b.h / 2 + dy * b.h / 2;
     const t = P(mx + dx * 0.42, my + dy * 0.42, 0.05), l = P(mx + nx * 0.28, my + ny * 0.28, 0.05), r = P(mx - nx * 0.28, my - ny * 0.28, 0.05);
@@ -456,8 +457,24 @@
       ctx.fillStyle = '#84f491'; ctx.fillRect(x - Math.ceil(u / 2), y - u, u, u);
     }
   }
+  /** Sylve's colonists: porters (blue) with their load, builders (orange) hammering at their site. */
+  function drawColonists(time) {
+    const as = CO.porters.all();
+    for (let i = 0; i < as.length; i++) {
+      const a = as[i], g = P(a.x, a.y, 0);
+      if (g[0] < -ts * 2 || g[0] > cw + ts * 2 || g[1] < -ts * 3 || g[1] > ch + ts) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(g[0], g[1], ts * 0.14, ts * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+      const t = a.task, tx = t ? (t.src && a.state === 'fetch' ? t.src : t.dst || t) : null;
+      let dir = a.face > 0 ? 0 : 2;
+      if (tx && tx.x != null) { const dx = tx.x + (tx.w || 1) / 2 - a.x, dy = tx.y + (tx.h || 1) / 2 - a.y; dir = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : (dy >= 0 ? 1 : 3); }
+      const fr = a.moving ? Math.floor(time * 8 + i) % 2 : 0, hop = a.working ? Math.abs(Math.sin(time * 10 + i)) * 0.08 : 0;
+      blit(V.villager(dir, a.role, a.load > 0, fr), a.x, a.y, hop, 2, 2, 0);
+      if (a.load > 0 && a.task) { const q = P(a.x, a.y, 0.9); drawIcon(a.task.item, q[0], q[1], ts * 0.28); }
+    }
+  }
   function drawWorkers(time) {
     drawDrones(time);
+    drawColonists(time);
     const ws = CO.sim.workers;
     for (let i = 0; i < ws.length; i++) {
       const w = ws[i], g = P(w.x, w.y, 0);

@@ -683,6 +683,74 @@
     return (cache[key] = c);
   }
 
+  // ---- Sylve: wood and stone buildings seen from above (roof halves, a chimney, a few details)
+  const SY = {
+    dirt: '#5a4a32', dirtD: '#4a3c28', wood: '#8a5a30', woodL: '#b88050', stone: '#8a8a7a', stoneL: '#b0b0a0',
+    straw: '#d8b860', strawD: '#a88a40', tile: '#a84a3a', tileD: '#7a3428', slate: '#4a5a6a', slateD: '#36424e',
+    green: '#3a7a3a', greenL: '#5aa04a', water: '#2c5fa8', waterL: '#5f9fe8'
+  };
+  // roof colour pairs and details of every Sylve building (top view and voxels share them)
+  const S_SPEC = {
+    s_hut: { roof: [SY.straw, SY.strawD] }, s_house: { roof: [SY.tile, SY.tileD], chimney: true },
+    s_longhouse: { roof: [SY.slate, SY.slateD], chimney: true }, s_store: { roof: ['#6a4a2a', '#4a321c'] },
+    s_sawmill: { roof: [SY.woodL, SY.wood] }, s_kiln: { roof: [SY.stoneL, SY.stone], glow: true, chimney: true },
+    s_smokehouse: { roof: ['#5a4a3a', '#3a2e24'], chimney: true }, s_mill: { roof: [SY.woodL, SY.wood], sails: true },
+    s_bakery: { roof: [SY.tile, SY.tileD], glow: true, chimney: true }, s_kitchen: { roof: ['#c86a3a', '#9a4a28'], chimney: true },
+    s_weaver: { roof: ['#8aa8d8', '#5a78a8'] }, s_forge: { roof: [SY.slate, SY.slateD], glow: true, chimney: true },
+    s_goldsmith: { roof: ['#c8a040', '#9a7820'], chimney: true }, s_lab: { roof: ['#4a6aa8', '#34507e'] },
+    s_market: { roof: ['#d84a4a', '#f0e0c0'], stalls: true }, s_lumber: { roof: [SY.woodL, SY.wood], logs: true },
+    s_gatherer: { roof: [SY.straw, SY.strawD], bushes: true }, s_fisher: { roof: [SY.woodL, SY.wood], dock: true },
+    s_pump: { roof: [SY.woodL, SY.wood], dock: true }, s_quarry: { pit: [SY.stoneL, SY.stone] }, s_claypit: { pit: ['#d08a5a', '#b86a40'] },
+    s_mine: { mound: true }, s_field: { field: true }, s_well: { well: true }, s_shipyard: { slip: true }, s_port: { pier: true }
+  };
+  function sylveTop(type, g, f) {
+    const def = BUILDINGS[type], W = def.w * T, H = def.h * T, s = S_SPEC[type] || { roof: [SY.woodL, SY.wood] };
+    R(g, OUT, 0, 0, W, H); R(g, SY.dirt, 1, 1, W - 2, H - 2);
+    for (let k = 0; k < W * H / 40; k++) R(g, SY.dirtD, 2 + (k * 7) % (W - 4), 2 + (k * 13) % (H - 4), 1, 1);
+    if (s.field) {
+      for (let y = 3; y < H - 3; y += 4) { R(g, '#4a3a22', 2, y, W - 4, 2); for (let x = 3; x < W - 3; x += 2) R(g, (x + y + f) % 6 ? SY.greenL : '#e0c060', x, y - 1, 1, 2); }
+      return;
+    }
+    if (s.pit) { R(g, OUT, 4, 4, W - 8, H - 8); R(g, s.pit[0], 5, 5, W - 10, H - 10); R(g, s.pit[1], 8, 8, W - 16, H - 16); R(g, '#3a2e20', 11, 11, W - 22, H - 22); return; }
+    if (s.mound) {
+      disc(g, OUT, W / 2, H / 2, W / 2 - 3); disc(g, '#6a6a5a', W / 2, H / 2, W / 2 - 4); disc(g, '#8a8a78', W / 2 - 3, H / 2 - 3, W / 2 - 10);
+      R(g, OUT, W / 2 - 5, H - 14, 10, 10); R(g, '#1a1610', W / 2 - 4, H - 13, 8, 8); R(g, SY.wood, W / 2 - 5, H - 14, 10, 2); return;
+    }
+    if (s.well) { disc(g, OUT, 8, 8, 6); disc(g, SY.stone, 8, 8, 5); disc(g, SY.water, 8, 8, 3); R(g, SY.wood, 2, 7, 12, 2); return; }
+    if (s.slip) {
+      R(g, SY.water, 2, H - 14, W - 4, 12); R(g, SY.waterL, 4, H - 10, W - 8, 1);
+      R(g, OUT, 8, 6, W - 16, H - 22); R(g, SY.woodL, 9, 7, W - 18, H - 24);
+      for (let x = 12; x < W - 12; x += 6) R(g, SY.wood, x, 7, 2, H - 24);
+      R(g, OUT, W / 2 - 1, 4, 3, H - 18); R(g, '#e8e0c8', W / 2, 5, 1, H - 20); return;
+    }
+    if (s.pier) {
+      R(g, SY.water, 2, 2, W - 4, H - 4); R(g, SY.waterL, 4, 10, W - 8, 1);
+      R(g, OUT, 6, 6, W - 12, H - 12); R(g, SY.woodL, 7, 7, W - 14, H - 14);
+      for (let x = 9; x < W - 8; x += 4) R(g, SY.wood, x, 7, 1, H - 14);
+      R(g, OUT, W / 2 - 1, H / 2 - 12, 3, 24); R(g, '#e55454', W / 2 + 2, H / 2 - 12, 8, 5); return;
+    }
+    const m = s.dock ? 0 : 3, rx = m + 2, ry = m + 2, rw = W - 2 * rx, rh = H - 2 * ry - (s.logs || s.bushes || s.dock ? 8 : 0);
+    if (s.dock) { R(g, SY.water, 1, H - 10, W - 2, 9); R(g, SY.woodL, 4, H - 9, W - 8, 3); }
+    if (s.logs) for (let k = 0; k < 3; k++) { disc(g, OUT, 6 + k * 5, H - 5, 2); disc(g, '#c89060', 6 + k * 5, H - 5, 1); }
+    if (s.bushes) for (let k = 0; k < 3; k++) { disc(g, SY.green, 6 + k * 9, H - 5, 3); R(g, '#c03a5a', 5 + k * 9, H - 6, 1, 1); R(g, '#c03a5a', 7 + k * 9, H - 4, 1, 1); }
+    R(g, OUT, rx - 1, ry - 1, rw + 2, rh + 2);
+    R(g, s.roof[0], rx, ry, rw, Math.ceil(rh / 2)); R(g, s.roof[1], rx, ry + Math.ceil(rh / 2), rw, Math.floor(rh / 2));
+    R(g, shade(s.roof[0], 0.25), rx, ry + Math.ceil(rh / 2) - 1, rw, 1);
+    for (let x = rx + 2; x < rx + rw; x += 3) R(g, shade(s.roof[1], -0.15), x, ry + Math.ceil(rh / 2), 1, Math.floor(rh / 2));
+    if (s.chimney) { R(g, OUT, rx + rw - 6, ry + 1, 5, 5); R(g, '#5a5050', rx + rw - 5, ry + 2, 3, 3); if (f % 2) R(g, '#d8d8d0', rx + rw - 5, ry - 1, 2, 2); }
+    if (s.glow) { R(g, OUT, rx + 2, ry + rh - 5, 5, 4); R(g, f % 2 ? '#ff9d5c' : '#ff7a3a', rx + 3, ry + rh - 4, 3, 2); }
+    if (s.sails) {
+      const c = [W / 2, ry + rh / 2], L = Math.min(W, H) / 2 - 2;
+      for (let k = 0; k < 4; k++) { const a = (k + f * 0.5) * Math.PI / 2; line(g, OUT, c[0], c[1], c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L, 3); line(g, '#e8e0c8', c[0], c[1], c[0] + Math.cos(a) * L, c[1] + Math.sin(a) * L, 1); }
+    }
+    if (s.stalls) for (let k = 0; k < 3; k++) { R(g, k % 2 ? '#f0e0c0' : '#d84a4a', rx + k * Math.floor(rw / 3), ry, Math.floor(rw / 3), 3); }
+  }
+  function drawSRoad(g) { R(g, '#6a5838', 0, 0, T, T); for (let k = 0; k < 6; k++) R(g, '#7a6848', (k * 5) % 14 + 1, (k * 7) % 14 + 1, 2, 1); }
+  function drawSPaved(g) {
+    R(g, '#5a5a52', 0, 0, T, T);
+    for (let y = 0; y < T; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < T; x += 4) { R(g, '#8a8a80', x, y, 3, 3); R(g, '#a0a098', x, y, 3, 1); }
+  }
+
   const BIG = { k_silo: [2, drawKSilo], k_booster: [2, drawKBooster], k_relay: [2, drawKRelay], k_accu: [2, drawKAccu],
     k_grower: [2, drawKGrower], k_crusher: [2, drawKCrusher], k_drill: [2, drawKDrill], k_drill_heavy: [3, drawKDrillHeavy], k_extractor: [2, drawKExtractor], k_well: [2, drawKWell], k_forge: [2, drawKForge],
     k_workshop: [2, drawKWorkshop], k_plasma_oven: [3, drawKPlasmaOven], k_synth: [3, drawKSynth], k_stellar: [4, drawKStellar], k_chem: [3, drawKChem],
@@ -692,7 +760,12 @@
     steelmill: [3, drawSteelmill], fabricator: [3, drawFabricator], spaceyard: [4, drawSpaceyard], lab: [2, drawLab], seller: [2, drawSeller], port: [4, drawPort], driver: [2, drawDriver] };
   const SMALL = { splitter: drawSplitter, merger: drawMerger, chest: drawChest, underground_in: drawTunnelIn, underground_out: drawTunnelOut,
     overflow: drawOverflow, underflow: drawUnderflow, junction: drawJunction, sorter_inv: drawSorterInv, unloader: drawUnloader,
-    pole: drawPole, pylon: drawPylon, drone_provider: drawDroneProvider, drone_requester: drawDroneRequester, k_prism: drawKPrism, k_split: drawKSplit };
+    pole: drawPole, pylon: drawPylon, drone_provider: drawDroneProvider, drone_requester: drawDroneRequester, k_prism: drawKPrism, k_split: drawKSplit,
+    s_road: drawSRoad, s_paved: drawSPaved, s_well: function (g) { sylveTop('s_well', g, 0); } };
+  // every other Sylve building uses the shared drawer above
+  Object.keys(BUILDINGS).forEach(function (t) {
+    if (BUILDINGS[t].planet === 2 && !SMALL[t] && !BIG[t]) BIG[t] = [BUILDINGS[t].w, function (g, f) { sylveTop(t, g, f); }];
+  });
 
   function buildingSprite(type, dir, f) {
     const def = BUILDINGS[type];
@@ -731,6 +804,14 @@
     }
   }
   function oreTile(g, px, py, id, x, y, seed) {
+    if (CO.ORE_IDS[id] === 'wood') {                                  // Sylve's forests: a tree or two per tile
+      const n = 1 + (CO.hash2(x, y, seed + 41) > 0.6 ? 1 : 0);
+      for (let k = 0; k < n; k++) {
+        const cx = px + 4 + Math.floor(CO.hash2(x, y, seed + k * 9) * 8), cy = py + 4 + Math.floor(CO.hash2(x, y, seed + k * 9 + 1) * 8), r = 3 + (k ? 0 : 1);
+        disc(g, '#1a2a18', cx + 1, cy + 2, r); disc(g, '#2a5a2a', cx, cy, r); disc(g, '#3a7a3a', cx - 1, cy - 1, r - 1); R(g, '#5aa04a', cx - 2, cy - 2, 2, 1);
+      }
+      return;
+    }
     if (CO.isFluidOre(id)) {                                          // lake / oil pool: flat liquid with ripples
       const pool = ITEMS[CO.ORE_IDS[id]].pool;
       R(g, pool[0], px, py, T, T);

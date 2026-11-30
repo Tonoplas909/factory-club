@@ -134,6 +134,7 @@
       row('Sélection → Infos', 'Une recette (ou un filtre) par type de bâtiment sélectionné, appliquée à tous d’un coup (une seule annulation)'),
       row('Catapulte magnétique', 'Inspecte la catapulte de départ, « Choisir la cible », puis clique sur celle d’arrivée (48 cases max)'),
       row('Recherche', '« + File d’attente » enchaîne les recherches ; les laboratoires mettent en réserve ce qui servira plus tard'),
+      row('Sylve', 'Le 3e monde : pas d’électricité ni de convoyeurs. Les habitants construisent, produisent et portent tout ; nourris-les (eau et nourriture dans leurs maisons). Onglet Colonie pour les métiers, Chemins pour marcher plus vite, Entrepôts pour les surplus'),
       row('Programme orbital', 'Recherche Astronautique : le Pas de tir reçoit 10 Modules de fusée et un Satellite ou une Sonde profonde, assemble la fusée et la lance. Les missions (onglet Station) donnent des bonus permanents : machines, foreuses, terrains moins chers, générateurs'),
       row('Drones', 'Recherche Drones logistiques : un Port de drones (portée 24 cases) envoie ses 4 drones chercher les objets des Coffres d’envoi (remplis par convoyeur) pour les porter aux Coffres de demande (objet choisi dans Infos, jusqu’à 40), qui les sortent par leur flèche'),
       row('Planètes', 'Les 8 extensions de la station terminées, la flèche ▶ au-dessus de l’image (onglet Station) emmène sur Kéora, où rien de la Terre n’existe : autre carte, autres minerais, liquides en cartouches, autres machines et recherches, et un portail stellaire à construire. La flèche ◀ ramène sur la Terre ; la planète quittée est en pause. Argent et ouvriers suivent'),
@@ -292,14 +293,25 @@
     $('money-val').textContent = CO.fmt(st.money) + ' ¢';
     const r = CO.sim.moneyPerMin();
     $('money-rate').textContent = r >= 1 ? '+' + CO.fmt(r) + '/min' : '';
-    const busy = CO.sim.busyWorkers(), wait = CO.world.sites.length - busy;
-    $('workers-val').textContent = busy + '/' + st.workers;
+    const colony = CO.colony.active();
+    const busy = colony ? CO.porters.busy('builder') : CO.sim.busyWorkers(), wait = CO.world.sites.length - busy;
+    $('workers-val').textContent = busy + '/' + (colony ? CO.colony.jobs().builder : st.workers);
     const PWR = CO.power, pc = $('power');
-    $('power-val').textContent = CO.fmt(Math.round(PWR.demand)) + '/' + CO.fmt(Math.round(PWR.supply)) + ' kW';
-    pc.classList.toggle('short', PWR.demand > PWR.supply && PWR.supply > 0);
-    pc.classList.toggle('dead', PWR.unpowered > 0);
+    if (colony) {                                    // Sylve: population and well-being instead of power
+      const rt = CO.colony.rate();
+      $('power').querySelector('.pw-ico').textContent = '👥';
+      $('power-val').textContent = CO.colony.pop() + '/' + CO.colony.beds();
+      pc.classList.toggle('short', rt < 0.9 && rt >= 0.4);
+      pc.classList.toggle('dead', rt < 0.4);
+      $('power-warn').textContent = 'bien-être ' + Math.round(rt * 100) + ' %';
+    } else {
+      $('power').querySelector('.pw-ico').textContent = '⚡';
+      $('power-val').textContent = CO.fmt(Math.round(PWR.demand)) + '/' + CO.fmt(Math.round(PWR.supply)) + ' kW';
+      pc.classList.toggle('short', PWR.demand > PWR.supply && PWR.supply > 0);
+      pc.classList.toggle('dead', PWR.unpowered > 0);
+    }
     const light = CO.daylight(), day = CO.planet().day;
-    $('power-warn').textContent = [PWR.unpowered ? PWR.unpowered + ' sans courant' : '', day ? (light > 0 ? '☀ ' + Math.round(light * 100) + ' %' : '☾ nuit') : ''].filter(Boolean).join(' · ');
+    if (!colony) $('power-warn').textContent = [PWR.unpowered ? PWR.unpowered + ' sans courant' : '', day ? (light > 0 ? '☀ ' + Math.round(light * 100) + ' %' : '☾ nuit') : ''].filter(Boolean).join(' · ');
     const filter = day ? 'brightness(' + (0.55 + 0.45 * light).toFixed(2) + ')' : '';
     if ($('game').style.filter !== filter) $('game').style.filter = filter;
     const gs = CO.ghostStats(), paidWait = wait - gs.n;
@@ -317,6 +329,7 @@
     // The tutorial ends with the first delivery to the Port (or on any save already past step 1):
     // deleting every drill later on must not bring the beginner hints back.
     if (st.planet === 1) return keoraHint();
+    if (st.planet === 2) return sylveHint();
     if (st.planet > 0 || st.phase > 0 || st.stats.delivered > 0) return '';
     let drills = 0, belts = 0, smelters = 0, labs = 0;
     for (let i = 0; i < CO.world.list.length; i++) {
@@ -332,6 +345,19 @@
     if (!labs) return '⑤ Construis un Laboratoire, puis ouvre l’onglet Recherche pour débloquer de nouvelles machines.';
     if (!st.stats.delivered) return '⑥ Livre des plaques de fer et des engrenages au Port : c’est la première pièce de la station.';
     return '';
+  }
+  /** First steps on Sylve, until the first delivery to its Port. */
+  function sylveHint() {
+    const st = CO.state;
+    if (CO.colony.rate() < 0.6 && CO.colony.pop() > 0) return '🍞 La colonie a faim ou soif : des Cueilleurs (baies) et des Puits, près des maisons, et assez de transporteurs (onglet Colonie).';
+    if (st.phase > 0 || Object.keys(st.phaseHave).length) return '';
+    const list = CO.world.list, has = function (t) { return list.some(function (b) { return b.type === t; }); };
+    if (!has('s_gatherer')) return '① Pose un Cueilleur et un Puits près des huttes : la colonie doit manger et boire. Les transporteurs apportent tout, à pied.';
+    if (!has('s_well')) return '② Un Puits pour l’eau (n’importe où). Chaque habitant boit et mange une fois par minute.';
+    if (!has('s_lumber')) return '③ Une Cabane de bûcheron sur une forêt : le bois sert à tout. Les transporteurs vont chercher sa production eux-mêmes.';
+    if (!has('s_sawmill')) return '④ Une Scierie : 1 bois → 2 planches, la base de toute construction (les chantiers attendent leurs matériaux).';
+    if (!has('s_road')) return '⑤ Trace des Chemins entre tes bâtiments : on y marche deux fois plus vite.';
+    return '⑥ Livre des planches et de la pierre au Port : c’est le quai de l’arche. Plus de maisons = plus d’habitants.';
   }
   /** First steps on Kéora, until the first delivery to its Spatioport. */
   function keoraHint() {
@@ -377,9 +403,11 @@
 
   // -------------------------------------------------------------- side panel
   const TABS = [['station', 'Station'], ['research', 'Recherche'], ['stats', 'Production'], ['plans', 'Plans'], ['info', 'Infos']];
+  function tabsNow() { return CO.colony.active() ? [TABS[0], ['colony', 'Colonie']].concat(TABS.slice(1)) : TABS; }
   function buildTabs() {
     const t = $('tabs'); t.innerHTML = '';
-    TABS.forEach(function (x) {
+    if (tab === 'colony' && !CO.colony.active()) tab = 'station';
+    tabsNow().forEach(function (x) {
       t.appendChild(h('button', { class: 'tab' + (tab === x[0] ? ' active' : ''), 'data-tab': x[0], text: x[1], onclick: function () { setTab(x[0]); } }));
     });
   }
@@ -553,6 +581,7 @@
   };
   CO.on('travel', function (k, first) {
     CO.input.setTool('inspect');
+    buildTabs();
     if (tab !== 'station') setTab('station');
     const Q = CO.PLANETS[k];
     CO.emit('toast', 'Bienvenue sur ' + Q.the + '.', 'good');
@@ -560,6 +589,17 @@
     setTimeout(function () { UI.whenFree(function () {
       const cv = h('canvas', { class: 'station-cv big', width: 192, height: 128 });
       CO.drawStation(cv, 0, 0, 0, k);
+      if (Q.transport === 'walkers') {
+        openModal('Bienvenue sur ' + Q.name, h('div', null, cv,
+          h('p', { text: Q.desc }),
+          h('p', { class: 'small', text: 'Ni convoyeurs, ni électricité, ni ouvriers volants : six colons arrivent avec toi, dans deux huttes près du Port. Ce sont eux qui construisent, qui produisent et qui portent tout, à pied.' }),
+          h('p', { class: 'small', text: 'Chaque habitant boit et mange une fois par minute, dans le stock de sa maison. Le bien-être (en haut) accélère ou ralentit tout le travail ; trop bas trop longtemps, des habitants s’en vont. Avec des lits libres et la colonie nourrie, il en arrive de nouveaux.' }),
+          h('p', { class: 'small', text: 'Onglet Colonie : constructeurs, transporteurs et producteurs, répartis automatiquement (ou à la main). Chaque bâtiment a besoin de son équipe et d’outils. Les transporteurs choisissent seuls quoi porter : les maisons d’abord, puis les chantiers (chaque bâtiment demande ses matériaux), les machines, le Port. Les Chemins les font marcher deux fois plus vite, les Entrepôts gardent les surplus.' }),
+          h('p', { class: 'small', text: 'Pour commencer : un Cueilleur et un Puits près des huttes, une Cabane de bûcheron sur une forêt, une Scierie, puis des Huttes. Objectif : ' + Q.phases.length + ' étapes ' + Q.goalOf + '.' })),
+          [{ label: 'C’est parti !', primary: true }]);
+        UI.modalAnim = { cv: cv, phase: 0, planet: k };
+        return;
+      }
       openModal('Bienvenue sur ' + Q.name, h('div', null, cv,
         h('p', { text: Q.desc }),
         h('p', { class: 'small', text: 'Rien de ' + CO.PLANETS[k - 1].the + ' n’existe ici : ni convoyeurs, ni poteaux, ni tuyaux, ni machines, ni recherches. Ton argent et tes ouvriers t’ont suivi ; l’usine de ' + CO.PLANETS[k - 1].the + ' est en pause et reprend à ton retour (flèche ◀ au-dessus de l’image).' }),
@@ -741,10 +781,12 @@
     body.appendChild(seg);
     body.appendChild(h('div', { class: 'stat-money' }, h('span', { text: 'Revenus' }), h('b', { text: '+' + CO.fmt(CO.sim.moneyPerMin()) + ' ¢/min' })));
     body.appendChild(chart([CO.sim.history(histRes, 'm')], ['#ffd37f']));
-    body.appendChild(h('div', { class: 'stat-money' }, h('span', { text: 'Énergie' }),
-      h('b', { style: CO.power.demand > CO.power.supply ? 'color:#ffb347' : '', text: CO.fmt(Math.round(CO.power.demand)) + ' / ' + CO.fmt(Math.round(CO.power.supply)) + ' kW' })));
-    body.appendChild(chart([CO.sim.history(histRes, 'ps'), CO.sim.history(histRes, 'pd')], ['#84f491', '#ffb347'], ' kW'));
-    body.appendChild(h('div', { class: 'legend' }, h('span', { class: 'lg-p', text: '— production' }), h('span', { class: 'lg-u', text: '— demande' })));
+    if (!CO.colony.active()) {
+      body.appendChild(h('div', { class: 'stat-money' }, h('span', { text: 'Énergie' }),
+        h('b', { style: CO.power.demand > CO.power.supply ? 'color:#ffb347' : '', text: CO.fmt(Math.round(CO.power.demand)) + ' / ' + CO.fmt(Math.round(CO.power.supply)) + ' kW' })));
+      body.appendChild(chart([CO.sim.history(histRes, 'ps'), CO.sim.history(histRes, 'pd')], ['#84f491', '#ffb347'], ' kW'));
+      body.appendChild(h('div', { class: 'legend' }, h('span', { class: 'lg-p', text: '— production' }), h('span', { class: 'lg-u', text: '— demande' })));
+    }
     let any = false;
     const tbl = h('table', { class: 'stats' }, h('tr', null, h('th', { text: '' }), h('th', { text: 'Objet /min' }),
       h('th', { text: 'Produit', 'data-tip': 'Produit|Sorti des foreuses et des machines, par minute' }), h('th', { text: 'Utilisé', 'data-tip': 'Utilisé|Consommé par les machines, les laboratoires et la station, par minute' }), h('th', { text: 'Vendu', 'data-tip': 'Vendu|Comptoirs de vente et surplus revendu par le Port, par minute' })));
@@ -806,6 +848,12 @@
   function pill(cls, text) { return h('span', { class: 'pill ' + cls }, h('i'), text); }
 
   function statusPill(b) {
+    if (b.site && b.site.need && !CO.porters.ready(b)) return pill('warn', 'Attend ses matériaux');
+    if (b.paused) return pill('info', 'En pause');
+    if (!b.site && b.def.crew && b.status === 'nopower') return pill('off', 'Pas d’équipe');
+    if (b.kind === 's_house') return b.sat >= 0.9 ? pill('good', b.res + ' / ' + b.def.beds + ' habitants') : pill('warn', b.res + ' / ' + b.def.beds + ' · faim ou soif');
+    if (b.kind === 's_store') return pill('info', b.q.length + ' / ' + b.def.capacity);
+    if (b.kind === 's_road') return pill('info', 'Marche ×' + b.def.walk);
     if (b.site && !b.site.paid) return pill('info', 'Fantôme : attend des crédits');
     if (b.site) return b.site.w ? pill('info', 'En construction') : pill('warn', 'Attend un ouvrier');
     if (CO.render.noPower(b)) return pill('off', b.net ? 'Réseau sans puissance' : 'Pas de courant');
@@ -892,6 +940,11 @@
     }
   }
   function statusHelp(b) {
+    if (b.site && b.site.need && !CO.porters.ready(b)) return 'Les transporteurs apportent ses matériaux (ci-dessous) ; ensuite un constructeur vient le bâtir. S’ils manquent, produis-les ou garde-en au Port.';
+    if (CO.colony.active() && b.site) return CO.porters.busy('builder') >= CO.colony.jobs().builder ? 'Tous les constructeurs sont occupés : il sera bâti dès qu’un se libère (onglet Colonie).' : 'Un constructeur est en route.';
+    if (!b.site && b.def.crew && b.status === 'nopower' && !b.paused) return 'Pas assez de producteurs pour son équipe : construis des maisons et nourris la colonie, ou mets d’autres bâtiments en pause (onglet Colonie).';
+    if (!b.site && b.def.crew && b.tools === 0) return 'Plus d’outils : il travaille deux fois moins vite. Une Forge en fabrique (fer + planche), les transporteurs les apportent.';
+    if (b.kind === 's_house' && b.sat < 0.9) return 'Il manque de l’eau ou de la nourriture : plus de Puits, de Cueilleurs ou de Pêcheurs près d’ici, et des transporteurs.';
     if (b.site && !b.site.paid) return 'Posé sans assez de crédits : un ouvrier viendra le payer (' + CO.fmt(b.def.cost) + ' ¢) et le construire dès que tu les auras.';
     if (b.site) return b.site.w ? 'Un ouvrier s’en occupe : ' + fmtTime(b.site.t) + ' de travail une fois sur place.' : 'Tous les ouvriers sont occupés : il sera construit dès qu’un se libère (recrute-en d’autres dans l’onglet Station).';
     if (CO.planet().transport === 'tubes') {
@@ -1064,6 +1117,8 @@
     body.appendChild(h('div', { class: 'icard' }, statusPill(b), help ? h('div', { class: 'help', text: help }) : null,
       h('p', { class: 'small', text: b.def.desc })));
 
+    if (b.site && b.site.need && Object.keys(b.site.need).length) body.appendChild(section('Matériaux', costRow(b.site.need, b.site.got)));
+    colonyInfo(body, b);
     if (b.site) {                                  // a site: only its progress (and, for machines, the recipe to preset)
       body.appendChild(section('Construction', progressBar(b, function () { return b.site ? b.site.p / b.site.t : 1; })));
       if (b.kind !== 'machine') return;
@@ -1337,6 +1392,49 @@
     body.appendChild(section(nets.length > 1 ? 'Fluides (' + nets.length + ' réseaux)' : 'Fluides', box));
   }
 
+  /** Sylve: crew, tools and pause of a building; residents and stocks of a house; contents of a warehouse. */
+  function colonyInfo(body, b) {
+    if (!CO.colony.active() || b.site) return;
+    if (b.kind === 's_house') {
+      body.appendChild(section('Habitants', h('div', { class: 'icard flat' },
+        kv('Habitants', b.res + ' / ' + b.def.beds), kv('Bien-être', Math.round(b.sat * 100) + ' %'),
+        kv('Eau', b.water + ' / ' + CO.colony.STOCK), kv('Nourriture', CO.colony.foodTotal(b) + ' / ' + CO.colony.STOCK),
+        stockChips(b.food))));
+      return;
+    }
+    if ((b.kind === 's_store' || b.kind === 'port') && b.q) { body.appendChild(section('Contenu', stockChips(countBy(b.q)))); }
+    if (!b.def.crew) return;
+    const need = CO.colony.crewNeed(b);
+    body.appendChild(section('Équipe', h('div', { class: 'icard flat' },
+      kv('Producteurs', (b.crew || 0) + ' / ' + need), kv('Outils', (b.tools == null ? 1 : b.tools) + ' / ' + CO.colony.TOOLS_MAX),
+      kv('Vitesse', Math.round((b.pw || 0) * 100) + ' %'),
+      h('button', { class: 'btn small', text: b.paused ? '▶ Reprendre' : '⏸ Mettre en pause', onclick: function () { b.paused = !b.paused; renderSide(true); } }))));
+  }
+  /** Colonie tab (Sylve): population, well-being, jobs. */
+  function renderColony(body) {
+    const C = CO.colony, j = C.jobs(), hs = CO.world.list.filter(function (b) { return b.kind === 's_house' && !b.site; });
+    let water = 0, food = 0;
+    hs.forEach(function (x) { water += x.water; food += C.foodTotal(x); });
+    body.appendChild(h('div', { class: 'icard flat' },
+      kv('Habitants', C.pop() + ' / ' + C.beds() + ' lits'), kv('Bien-être', Math.round(C.rate() * 100) + ' %'),
+      kv('Eau dans les maisons', String(water)), kv('Nourriture dans les maisons', String(food)),
+      h('p', { class: 'small', text: 'Le bien-être règle la vitesse de tout le travail. Avec des lits libres et un bien-être d’au moins 90 %, un habitant arrive toutes les 30 s ; sous 40 % pendant 90 s, ils commencent à partir. Deux sortes de nourriture dans une maison : +10 %.' })));
+    const row = function (role, label, help) {
+      const editable = role !== 'producer';
+      return h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: label, 'data-tip': label + '|' + help }),
+        editable ? h('button', { class: 'btn small', text: '−', onclick: function () { C.setJob(role, j[role] - 1); renderSide(true); } }) : null,
+        h('b', { text: String(j[role]) + (role === 'producer' ? ' / ' + j.need : '') }),
+        editable ? h('button', { class: 'btn small', text: '+', onclick: function () { C.setJob(role, j[role] + 1); renderSide(true); } }) : null);
+    };
+    body.appendChild(section('Métiers', h('div', null,
+      h('label', { class: 'auto-row' }, h('input', { type: 'checkbox', checked: C.auto() ? true : null, onchange: function (e) { C.setAuto(e.target.checked); renderSide(true); } }), h('span', { text: ' Répartition automatique' })),
+      row('builder', 'Constructeurs', 'Vont bâtir les chantiers dont les matériaux sont arrivés.'),
+      row('porter', 'Transporteurs', 'Portent tout : eau et nourriture des maisons, matériaux des chantiers, entrées des machines, livraisons au Port.'),
+      row('producer', 'Producteurs', 'Travaillent dans les bâtiments (équipe voulue / disponible). Ils prennent ceux qui restent.'),
+      j.idle ? h('div', { class: 'small', text: j.idle + ' habitant(s) sans travail.' }) : null,
+      h('p', { class: 'small', text: '+ ou − passe en répartition manuelle : tu fixes constructeurs et transporteurs, les producteurs prennent le reste.' }))));
+  }
+
   /** Cheap signature of what the current tab displays: re-render only when it changes. */
   function signature() {
     const st = CO.state;
@@ -1344,12 +1442,14 @@
       case 'station': return st.planet + ':' + st.reached + ':' + JSON.stringify(st.orbit) + st.phase + ':' + JSON.stringify(st.phaseHave) + ':' + JSON.stringify(st.tech) + ':' + CO.ghostStats().cost + ':' + contractSig();
       case 'research': return st.research + JSON.stringify(st.researchProg) + JSON.stringify(st.tech) + JSON.stringify(st.researchBank) + st.researchQueue.join() + CO.world.list.length;
       case 'stats': return Math.floor(simTime) + ':' + st.phase;
+      case 'colony': return CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto();
       case 'plans': return CO.plans.rev + ':' + !!CO.input.blueprintOfSelection() + ':' + JSON.stringify(st.tech);
       case 'info': {
         const b = CO.input.get().inspected;
         const sel = CO.input.get().selection.length;
         if (!b || b.dead) return 'none' + sel + ':' + CO.input.get().selection.reduce(function (s, x) { return s + (x.lvl || 1); }, 0) + ':' + Math.floor(st.money / 100);
-        const labSig = b.kind === 'lab' ? JSON.stringify(st.researchProg) + JSON.stringify(st.researchBank) + st.researchQueue.join() : '';
+        const coSig = CO.colony.active() ? ':' + (b.crew || 0) + ':' + b.tools + ':' + !!b.paused + ':' + (b.res || 0) + ':' + (b.water || 0) + ':' + JSON.stringify(b.food || 0) + ':' + Math.round((b.sat || 0) * 100) + ':' + (b.q ? b.q.length : '') + ':' + (b.site && b.site.got ? JSON.stringify(b.site.got) : '') : '';
+        const labSig = coSig + (b.kind === 'lab' ? JSON.stringify(st.researchProg) + JSON.stringify(st.researchBank) + st.researchQueue.join() : '');
         const drvSig = b.kind === 'driver' ? (b.target || '') + ':' + !!CO.sim.driverTarget(b) : '';
         const fns = b.fnet ? [b.fnet] : b.fnets || [];
         const flSig = fns.map(function (n) { return (n.fluid || '') + Math.round(n.amount); }).join(',');
@@ -1369,7 +1469,7 @@
     lastSig = signature();
     const sc = body.scrollTop;
     body.innerHTML = ''; stationCv = null; live = null;
-    ({ station: renderStation, research: renderResearch, stats: renderStats, plans: renderPlans, info: renderInfo })[tab](body);
+    ({ station: renderStation, colony: renderColony, research: renderResearch, stats: renderStats, plans: renderPlans, info: renderInfo })[tab](body);
     body.scrollTop = sc;
   }
 
@@ -1404,6 +1504,7 @@
   });
   CO.on('unlock', function () { buildPalette(); });
   CO.on('loaded', function () {
+    buildTabs();
     buildPalette(); lastSig = ''; renderSide(true);
     if (CO.save.powerNotice) {
       CO.save.powerNotice = false;

@@ -150,6 +150,21 @@ Changer la recette d'une machine ne perd rien : ce que la nouvelle recette utili
 
 Pour ne jamais déborder : un coffre tampon lisse les pics, un Comptoir de vente absorbe tout, et le Port revend le surplus. Le panneau **Infos** d'une machine affiche sa cadence exacte et le ratio « alimente N fonderies » pour les foreuses.
 
+## Sylve, le troisième monde
+
+Le portail de Kéora terminé (12 étapes et 8 extensions), une flèche **▶** emmène sur **Sylve**, un monde vert et sauvage. Ici, **tout se fait par les habitants** : pas de convoyeurs, pas d'électricité, pas d'ouvriers volants.
+
+- **Carte** : herbe et mousse, grandes **forêts**, **lacs** et rivières, **pierre**, **argile** et **cuivre natif** près du Port, **fer des marais** plus loin, **or** très loin. Une forêt, de la pierre, de l'argile et un lac sont toujours à portée du Port. Les terrains y démarrent à 4 000 ¢.
+- **La colonie** : on arrive avec **6 habitants** dans **2 huttes** à côté du Port, qui contient 40 baies, 40 seaux d'eau, 30 planches et 10 outils. **Huttes** (4 lits), **Maisons** (8, recherche *Maisons*) et **Longères** (16). Chaque maison garde 12 portions d'eau et 12 de nourriture, apportées par les transporteurs ; **chaque habitant boit et mange une fois par minute** (baies, pain, poisson fumé, ragoût : toutes nourrissent). Une maison affamée mange dès que le nécessaire arrive.
+- **Bien-être** (en haut, à la place de l'électricité) : moyenne des maisons (1 nourris et abreuvés, 0,5 s'il manque l'un, 0,2 s'il manque les deux), +10 % pour les maisons qui ont **deux sortes de nourriture**. Il multiplie la vitesse de **tout le travail** : marche, construction, production. Lits libres et bien-être ≥ 90 % : un habitant arrive toutes les 30 s. Sous 40 % pendant 90 s : un avertissement, puis un habitant part toutes les 30 s.
+- **Métiers** (onglet **Colonie**) : **constructeurs**, **transporteurs** et **producteurs**, répartis **automatiquement** (par défaut) ou à la main (+ / −). Les constructeurs et les transporteurs marchent vraiment sur la carte (chemise orange / bleue, la charge sur le dos) ; les producteurs travaillent dans les bâtiments.
+- **Équipes et outils** : chaque bâtiment de production a besoin d'une **équipe** (1 à 4 producteurs, plus aux niveaux II et III) ; sans équipe il s'arrête (voyant violet, « Pas d'équipe »), avec une équipe incomplète il ralentit. Chaque bâtiment garde 2 **outils** et en use un toutes les 10 min de travail : sans outil, il va deux fois moins vite. Un bouton **Pause** libère son équipe (voyant gris). L'eau et la nourriture reçoivent leurs équipes en premier.
+- **Transporteurs** : ils choisissent **seuls** quoi porter, par priorité : eau et nourriture des maisons, **matériaux des chantiers**, entrées et outils des bâtiments et de la bibliothèque, ce que l'étape et les contrats veulent au Port, puis les surplus (sorties pleines) vers l'**Entrepôt** le plus proche (200 objets), le Port (qui garde 300 objets) ou un **Marché**. 4 objets par trajet (6 avec *Brouettes*), 2 cases/s ×bien-être, en ligne droite ; ×2 sur un **Chemin**, ×3 sur une **Route pavée**. Si la destination disparaît en route, la charge va au Port.
+- **Construction** : chaque bâtiment coûte des crédits **et des matériaux** (planches, pierre, briques, outils…), apportés au chantier par les transporteurs ; puis un constructeur vient le bâtir. Supprimer un chantier rend ses matériaux au Port, supprimer un bâtiment fini en rend la moitié.
+- **Production** : Cabane de bûcheron (forêt), Carrière, Argilière, Mine (cuivre, fer, or), Cueilleur et Puits (n'importe où), Pompe à bras et Cabane de pêcheur (sur un lac), Champ (blé ou lin, sur l'herbe), Scierie, Four à briques, Moulin, Boulangerie, Fumoir, Cuisine (ragoût, vivres), Tisserand, Forge (lingots, outils), Orfèvre (lingots d'or, instruments de navigation) et Chantier naval 4×4 (bordages, mâts, voiles). La **Bibliothèque** fait la recherche.
+- **14 recherches** propres à Sylve (agriculture, maisons, mines, routes pavées, pompe à bras, brouettes, tissage, cuisine, longères, orfèvrerie, construction navale, outils trempés, compagnonnage I et II).
+- **Objectif** : l'**Arche**, un grand voilier en 12 étapes (quai, cale sèche, quille, coque, réserves, mâts, voilure, cabines, salle des cartes, grandes réserves, équipage, départ), puis des extensions sans fin.
+
 ## Sauvegarde
 
 - **Automatique** dans le navigateur (`localStorage`) toutes les 15 secondes, au changement d'onglet et à la fermeture.
@@ -175,6 +190,8 @@ js/iso.js           rendu isométrique (sol en morceaux mis en cache, ordre de d
 js/power.js         réseaux électriques (zones, liaisons, production / demande, charbon)
 js/fluid.js         réseaux de tuyaux (eau, pétrole), pompes, partage du contenu
 js/contracts.js     contrats du Port (offres, délais, récompenses)
+js/colony.js        Sylve : habitants, repas, bien-être, métiers, équipes et outils
+js/porters.js       Sylve : transporteurs et constructeurs qui marchent (tâches, réservations, routes)
 js/drones.js        drones logistiques (ports, coffres d'envoi et de demande, vols)
 js/orbit.js         programme orbital (pas de tir, fusées, missions et bonus)
 js/plans.js         bibliothèque de plans (stockage dans le navigateur, aperçus)

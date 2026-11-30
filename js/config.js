@@ -108,12 +108,42 @@
     mineral_wool:  { name: 'Laine minérale',        price: 8,   shape: 'k_wool',    color: '#d8c8a8', accent: '#ffffff', planet: 1 },
     catalyst:      { name: 'Catalyseur',            price: 60,  shape: 'k_catalyst', color: '#ff6ad8', accent: '#5ef0ff', planet: 1 },
     ammonia:       { name: 'Ammoniac',              price: 0,   shape: 'drop',    color: '#7fe0c8', accent: '#e0fff8', fluid: true, planet: 1, place: 'Lac d’ammoniac', where: 'un lac d’ammoniac', pool: ['#1f5a52', '#5fc8b0'] },
-    methane:       { name: 'Méthane liquide',       price: 0,   shape: 'drop',    color: '#c8903a', accent: '#ffe0a0', fluid: true, planet: 1, place: 'Poche de méthane', where: 'une poche de méthane', pool: ['#2e2210', '#8a6a30'] }
+    methane:       { name: 'Méthane liquide',       price: 0,   shape: 'drop',    color: '#c8903a', accent: '#ffe0a0', fluid: true, planet: 1, place: 'Poche de méthane', where: 'une poche de méthane', pool: ['#2e2210', '#8a6a30'] },
+    // ================= Sylve (planet 2): a green, wild world run by its colonists. Nothing of the other two exists there.
+    wood:          { name: 'Bois',                  price: 1,   shape: 'bar',       color: '#8a5a30', accent: '#c89060', planet: 2 },
+    stone_s:       { name: 'Pierre',                price: 1,   shape: 'rock',      color: '#9a9a88', accent: '#d8d8c4', planet: 2 },
+    clay:          { name: 'Argile',                price: 1,   shape: 'rock',      color: '#b86a40', accent: '#e8a87c', planet: 2 },
+    copper_s:      { name: 'Cuivre natif',          price: 2,   shape: 'k_nugget',  color: '#d9824a', accent: '#ffc79a', planet: 2 },
+    bog_iron:      { name: 'Fer des marais',        price: 2,   shape: 'rock',      color: '#7a5a48', accent: '#b89078', planet: 2 },
+    gold:          { name: 'Pépite d’or',           price: 6,   shape: 'k_nugget',  color: '#e8c040', accent: '#fff3a0', planet: 2 },
+    berries:       { name: 'Baies',                 price: 1,   shape: 'orb',       color: '#c03a5a', accent: '#ff9ab0', planet: 2, food: true },
+    fish:          { name: 'Poisson',               price: 2,   shape: 'k_capsule', color: '#7fa8c8', accent: '#e0f0ff', planet: 2 },
+    wheat:         { name: 'Blé',                   price: 1,   shape: 'coil',      color: '#e0c060', accent: '#fff0a8', planet: 2 },
+    flax:          { name: 'Lin',                   price: 1,   shape: 'coil',      color: '#8aa8d8', accent: '#d8e8ff', planet: 2 },
+    water_pail:    { name: 'Seau d’eau',            price: 1,   shape: 'tank',      color: '#3f8fe0', accent: '#bfe6ff', planet: 2 },
+    planks:        { name: 'Planches',              price: 2,   shape: 'plate',     color: '#b88050', accent: '#e8c090', planet: 2 },
+    bricks_s:      { name: 'Briques',               price: 4,   shape: 'brick',     color: '#c4614a', accent: '#e8b09a', planet: 2 },
+    flour:         { name: 'Farine',                price: 3,   shape: 'k_powder',  color: '#f0e8d8', accent: '#ffffff', planet: 2 },
+    bread:         { name: 'Pain',                  price: 4,   shape: 'k_blob',    color: '#c8904a', accent: '#f0c88a', planet: 2, food: true },
+    smoked_fish:   { name: 'Poisson fumé',          price: 5,   shape: 'k_capsule', color: '#a86a3a', accent: '#e0b080', planet: 2, food: true },
+    stew:          { name: 'Ragoût',                price: 10,  shape: 'k_vial',    color: '#8a4a2a', accent: '#e8a060', planet: 2, food: true },
+    cloth:         { name: 'Toile de lin',          price: 6,   shape: 'k_wool',    color: '#d8d0b8', accent: '#ffffff', planet: 2 },
+    ingot_cu:      { name: 'Lingot de cuivre',      price: 5,   shape: 'bar',       color: '#e8995c', accent: '#ffe0c0', planet: 2 },
+    ingot_fe:      { name: 'Lingot de fer',         price: 5,   shape: 'bar',       color: '#8a8a9a', accent: '#d0d0dc', planet: 2 },
+    tools:         { name: 'Outils',                price: 14,  shape: 'gear',      color: '#9aa6c0', accent: '#e8c090', planet: 2 },
+    gold_bar:      { name: 'Lingot d’or',           price: 20,  shape: 'k_hexbar',  color: '#f0c840', accent: '#fff6c0', planet: 2 },
+    instruments:   { name: 'Instruments de navigation', price: 120, shape: 'k_lens', color: '#c8a040', accent: '#a0e8ff', planet: 2 },
+    provisions:    { name: 'Vivres',                price: 40,  shape: 'cube',      color: '#a87a4a', accent: '#f0d090', planet: 2 },
+    bordage:       { name: 'Bordage',               price: 30,  shape: 'hull',      color: '#9a6a3a', accent: '#e0b070', planet: 2 },
+    mast:          { name: 'Mât',                   price: 50,  shape: 'nozzle',    color: '#a87848', accent: '#e8c898', planet: 2 },
+    sail:          { name: 'Voile',                 price: 60,  shape: 'panel',     color: '#f0ece0', accent: '#c8b890', planet: 2 },
+    fresh_water:   { name: 'Eau douce',             price: 0,   shape: 'drop',      color: '#3f8fe0', accent: '#bfe6ff', fluid: true, planet: 2, place: 'Lac', where: 'un lac', pool: ['#2c5fa8', '#5f9fe8'] }
   };
 
   // Ore tile ids used in the ore layer (0 = none). Kéora's ores come after the ones of the Terre.
   CO.ORE_IDS = ['', 'iron_ore', 'copper_ore', 'stone', 'coal', 'sand', 'titanium_ore', 'water', 'oil',
-    'quartz', 'cobalt_ore', 'lithium_ore', 'sulfur', 'lava_rock', 'iridium_ore', 'ammonia', 'methane'];
+    'quartz', 'cobalt_ore', 'lithium_ore', 'sulfur', 'lava_rock', 'iridium_ore', 'ammonia', 'methane',
+    'wood', 'stone_s', 'clay', 'copper_s', 'bog_iron', 'gold', 'fresh_water'];
   /** Ore ids that are fluids (lakes, oil pools): pumped, never drilled. */
   CO.isFluidOre = function (id) { return id > 0 && !!CO.ITEMS[CO.ORE_IDS[id]].fluid; };
 
@@ -178,7 +208,26 @@
     fusion_core:   { machine: 'k_stellar',     in: { iridium_alloy: 2, qprocessor: 1, cell: 2 }, out: { fusion_core: 1 }, time: 16, tech: 'k_stellar' },
     gate_ring:     { machine: 'k_stellar',     in: { ion_engine: 1, qprocessor: 2, capacitor: 1 }, out: { gate_ring: 1 }, time: 32, tech: 'k_gate' },
     polymer:       { machine: 'k_chem',        in: { sulfur: 1, methane_cell: 1 }, out: { polymer: 2 }, time: 4, tech: 'k_methane' },
-    hydrazine:     { machine: 'k_chem',        in: { ammonia_cell: 2 },            out: { hydrazine: 1 }, time: 4, tech: 'k_cryo' }
+    hydrazine:     { machine: 'k_chem',        in: { ammonia_cell: 2 },            out: { hydrazine: 1 }, time: 4, tech: 'k_cryo' },
+    // ================= Sylve: run by crews (see colony.js); fields and extractors need no input
+    planks:       { machine: 's_sawmill',    in: { wood: 1 },                 out: { planks: 2 },      time: 4,  tech: null },
+    bricks_s:     { machine: 's_kiln',       in: { clay: 2, wood: 1 },        out: { bricks_s: 2 },    time: 8,  tech: null },
+    wheat:        { machine: 's_field',      in: {},                          out: { wheat: 2 },       time: 10, tech: 's_farming' },
+    flax:         { machine: 's_field',      in: {},                          out: { flax: 2 },        time: 10, tech: 's_weaving' },
+    flour:        { machine: 's_mill',       in: { wheat: 1 },                out: { flour: 1 },       time: 4,  tech: 's_farming' },
+    bread:        { machine: 's_bakery',     in: { flour: 1, water_pail: 1 }, out: { bread: 2 },       time: 8,  tech: 's_farming' },
+    smoked_fish:  { machine: 's_smokehouse', in: { fish: 2, wood: 1 },        out: { smoked_fish: 2 }, time: 8,  tech: null },
+    stew:         { machine: 's_kitchen',    in: { smoked_fish: 1, bread: 1, water_pail: 1 }, out: { stew: 2 }, time: 8, tech: 's_kitchen' },
+    provisions:   { machine: 's_kitchen',    in: { stew: 2, bread: 2 },       out: { provisions: 1 },  time: 12, tech: 's_kitchen' },
+    cloth:        { machine: 's_weaver',     in: { flax: 2 },                 out: { cloth: 1 },       time: 8,  tech: 's_weaving' },
+    ingot_cu:     { machine: 's_forge',      in: { copper_s: 1, wood: 1 },    out: { ingot_cu: 1 },    time: 6,  tech: null },
+    ingot_fe:     { machine: 's_forge',      in: { bog_iron: 1, wood: 1 },    out: { ingot_fe: 1 },    time: 6,  tech: null },
+    tools:        { machine: 's_forge',      in: { ingot_fe: 1, planks: 1 },  out: { tools: 1 },       time: 8,  tech: null },
+    gold_bar:     { machine: 's_goldsmith',  in: { gold: 2, wood: 1 },        out: { gold_bar: 1 },    time: 8,  tech: 's_gold' },
+    instruments:  { machine: 's_goldsmith',  in: { gold_bar: 1, ingot_cu: 2 }, out: { instruments: 1 }, time: 16, tech: 's_gold' },
+    bordage:      { machine: 's_shipyard',   in: { planks: 4, ingot_fe: 1 },  out: { bordage: 1 },     time: 12, tech: 's_shipyard' },
+    mast:         { machine: 's_shipyard',   in: { planks: 6, ingot_fe: 2 },  out: { mast: 1 },        time: 16, tech: 's_shipyard' },
+    sail:         { machine: 's_shipyard',   in: { cloth: 4, planks: 1 },     out: { sail: 1 },        time: 12, tech: 's_shipyard' }
   };
   for (const id in CO.RECIPES) CO.RECIPES[id].id = id;
 
@@ -321,6 +370,64 @@
                        desc: 'Relié au réseau, il reçoit les objets de la recherche en cours (onglet Recherche) et met en réserve ceux qui serviront plus tard.' },
     k_seller:        { name: 'Comptoir d’échange',   cat: 'Autres',     kind: 'seller',      w: 2, h: 2, cost: 100, tech: null, planet: 1,
                        desc: 'Relié au réseau, il achète au prix fixe tout ce qui y traîne sans preneur depuis quelques secondes.' },
+    // ================= Sylve (planet 2): no belts, no power. Colonists carry everything (porters.js) and
+    // crews run the buildings (colony.js): `crew` = workers needed, `build` = materials brought to the site.
+    s_road:          { name: 'Chemin',               cat: 'Transport',  kind: 's_road',      w: 1, h: 1, cost: 1,   tech: null, planet: 2, path: true, nodir: true, walk: 2, build: {},
+                       desc: 'Les habitants y marchent deux fois plus vite. Glisse pour en tracer plusieurs.' },
+    s_paved:         { name: 'Route pavée',          cat: 'Transport',  kind: 's_road',      w: 1, h: 1, cost: 3,   tech: 's_paving', planet: 2, path: true, nodir: true, walk: 3, build: { stone_s: 1 },
+                       desc: 'Les habitants y marchent trois fois plus vite.' },
+    s_store:         { name: 'Entrepôt',             cat: 'Transport',  kind: 's_store',     w: 2, h: 2, cost: 60,  tech: null, planet: 2, nodir: true, capacity: 200, build: { planks: 10 },
+                       desc: 'Garde jusqu’à 200 objets de toutes sortes. Les transporteurs y rangent les surplus et viennent s’y servir : place-le entre tes producteurs et tes clients.' },
+    s_hut:           { name: 'Hutte',                cat: 'Colonie',    kind: 's_house',     w: 2, h: 2, cost: 30,  tech: null, planet: 2, nodir: true, beds: 4, build: { planks: 6 },
+                       desc: 'Loge 4 habitants. Les transporteurs y apportent eau et nourriture : chaque habitant boit et mange une fois par minute.' },
+    s_house:         { name: 'Maison',               cat: 'Colonie',    kind: 's_house',     w: 2, h: 2, cost: 120, tech: 's_houses', planet: 2, nodir: true, beds: 8, build: { planks: 6, bricks_s: 6 },
+                       desc: 'Loge 8 habitants.' },
+    s_longhouse:     { name: 'Longère',              cat: 'Colonie',    kind: 's_house',     w: 3, h: 3, cost: 400, tech: 's_longhouse', planet: 2, nodir: true, beds: 16, build: { planks: 12, bricks_s: 12, tools: 2 },
+                       desc: 'Loge 16 habitants.' },
+    s_lumber:        { name: 'Cabane de bûcheron',   cat: 'Production', kind: 'drill',       w: 2, h: 2, cost: 30,  tech: null, planet: 2, rate: 0.5, crew: 2, build: { planks: 4 }, nodir: true,
+                       desc: 'À poser sur une forêt : 0,5 bois/s à pleine couverture, avec ses 2 bûcherons.' },
+    s_quarry:        { name: 'Carrière',             cat: 'Production', kind: 'drill',       w: 2, h: 2, cost: 40,  tech: null, planet: 2, rate: 0.5, crew: 2, build: { planks: 4 }, nodir: true,
+                       desc: 'À poser sur de la pierre : 0,5 pierre/s à pleine couverture, avec 2 carriers.' },
+    s_claypit:       { name: 'Argilière',            cat: 'Production', kind: 'drill',       w: 2, h: 2, cost: 40,  tech: null, planet: 2, rate: 0.5, crew: 2, build: { planks: 4 }, nodir: true,
+                       desc: 'À poser sur de l’argile : 0,5 argile/s à pleine couverture.' },
+    s_mine:          { name: 'Mine',                 cat: 'Production', kind: 'drill',       w: 3, h: 3, cost: 200, tech: 's_mining', planet: 2, rate: 1, crew: 3, build: { planks: 10, stone_s: 10 }, nodir: true,
+                       desc: 'À poser sur du cuivre, du fer des marais ou de l’or : 1 minerai/s à pleine couverture, avec 3 mineurs.' },
+    s_gatherer:      { name: 'Cueilleur',            cat: 'Production', kind: 'drill',       w: 2, h: 2, cost: 20,  tech: null, planet: 2, rate: 0.25, crew: 1, anywhere: true, yields: 'berries', build: { planks: 2 }, nodir: true,
+                       desc: 'Cueille des baies n’importe où : 0,25/s. La première nourriture de la colonie.' },
+    s_well:          { name: 'Puits',                cat: 'Production', kind: 'drill',       w: 1, h: 1, cost: 20,  tech: null, planet: 2, rate: 0.2, crew: 1, anywhere: true, yields: 'water_pail', build: { planks: 3 }, nodir: true,
+                       desc: 'Remplit 0,2 seau d’eau/s n’importe où. Lent : la Pompe à bras, au bord d’un lac, fait bien mieux.' },
+    s_pump:          { name: 'Pompe à bras',         cat: 'Production', kind: 'drill',       w: 2, h: 2, cost: 80,  tech: 's_pump', planet: 2, rate: 1, crew: 2, fluidOre: 'fresh_water', yields: 'water_pail', build: { planks: 6, ingot_cu: 2 }, nodir: true,
+                       desc: 'À poser sur un lac : jusqu’à 1 seau d’eau/s à pleine couverture.' },
+    s_fisher:        { name: 'Cabane de pêcheur',    cat: 'Production', kind: 'drill',       w: 2, h: 2, cost: 40,  tech: null, planet: 2, rate: 0.4, crew: 1, fluidOre: 'fresh_water', yields: 'fish', build: { planks: 4 }, nodir: true,
+                       desc: 'À poser sur un lac : jusqu’à 0,4 poisson/s à pleine couverture.' },
+    s_field:         { name: 'Champ',                cat: 'Production', kind: 'machine',     w: 3, h: 3, cost: 40,  tech: 's_farming', planet: 2, crew: 2, grass: true, build: { planks: 2 }, nodir: true,
+                       desc: 'Sur de l’herbe (pas de gisement) : blé ou lin, sans rien apporter. Clique dessus pour choisir.' },
+    s_sawmill:       { name: 'Scierie',              cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 60,  tech: null, planet: 2, crew: 2, build: { wood: 6 }, nodir: true,
+                       desc: 'Scie le bois en planches (1 bois → 2 planches).' },
+    s_kiln:          { name: 'Four à briques',       cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 80,  tech: null, planet: 2, crew: 2, build: { stone_s: 10, planks: 6 }, nodir: true,
+                       desc: 'Cuit l’argile au bois : des briques pour les maisons.' },
+    s_smokehouse:    { name: 'Fumoir',               cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 60,  tech: null, planet: 2, crew: 1, build: { planks: 6, stone_s: 4 }, nodir: true,
+                       desc: 'Fume le poisson au bois : une nourriture qui nourrit bien plus que les baies.' },
+    s_mill:          { name: 'Moulin',               cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 100, tech: 's_farming', planet: 2, crew: 1, build: { planks: 10, stone_s: 6 }, nodir: true,
+                       desc: 'Moud le blé en farine.' },
+    s_bakery:        { name: 'Boulangerie',          cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 120, tech: 's_farming', planet: 2, crew: 2, build: { bricks_s: 8, planks: 4 }, nodir: true,
+                       desc: 'Farine + eau → pain.' },
+    s_kitchen:       { name: 'Cuisine',              cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 200, tech: 's_kitchen', planet: 2, crew: 2, build: { bricks_s: 10, planks: 6, tools: 1 }, nodir: true,
+                       desc: 'Ragoût (le meilleur repas) et vivres pour le voyage de l’arche.' },
+    s_weaver:        { name: 'Tisserand',            cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 120, tech: 's_weaving', planet: 2, crew: 2, build: { planks: 10 }, nodir: true,
+                       desc: 'Tisse le lin en toile, pour les voiles.' },
+    s_forge:         { name: 'Forge',                cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 150, tech: 's_mining', planet: 2, crew: 2, build: { stone_s: 12, planks: 6 }, nodir: true,
+                       desc: 'Fond le cuivre et le fer des marais au bois, et fabrique les outils (fer + planche).' },
+    s_goldsmith:     { name: 'Orfèvre',              cat: 'Production', kind: 'machine',     w: 2, h: 2, cost: 400, tech: 's_gold', planet: 2, crew: 2, build: { bricks_s: 10, tools: 2 }, nodir: true,
+                       desc: 'Lingots d’or et instruments de navigation.' },
+    s_shipyard:      { name: 'Chantier naval',       cat: 'Production', kind: 'machine',     w: 4, h: 4, cost: 1500, tech: 's_shipyard', planet: 2, crew: 4, build: { planks: 40, bricks_s: 20, tools: 4 }, nodir: true,
+                       desc: 'Géant 4×4 : bordages, mâts et voiles de l’arche.' },
+    s_lab:           { name: 'Bibliothèque',         cat: 'Autres',     kind: 'lab',         w: 2, h: 2, cost: 100, tech: null, planet: 2, crew: 2, build: { planks: 10 }, nodir: true,
+                       desc: 'Les transporteurs y apportent les objets de la recherche en cours ; ses 2 savants les étudient.' },
+    s_market:        { name: 'Marché',               cat: 'Autres',     kind: 'seller',      w: 2, h: 2, cost: 40,  tech: null, planet: 2, build: { planks: 6 }, nodir: true,
+                       desc: 'Achète au prix fixe ce que les transporteurs lui apportent : ils y vident les surplus quand aucun entrepôt n’a de place.' },
+    s_port:          { name: 'Port de Sylve',        cat: 'Autres',     kind: 'port',        w: 4, h: 4, cost: 0,   tech: null, fixed: true, hidden: true, planet: 2, capacity: 300,
+                       desc: 'Reçoit les pièces de l’arche (et les contrats). Garde le reste comme un entrepôt (300 objets) et vend ce qui dépasse.' },
     k_port:          { name: 'Spatioport de Kéora',  cat: 'Autres',     kind: 'port',        w: 4, h: 4, cost: 0,   tech: null, fixed: true, hidden: true, gen: 150, planet: 1,
                        desc: 'Reçoit les pièces du portail. Relié aux tubes, il prend ce que l’étape demande (et les contrats) et revend le surplus. Il envoie 150 kW dans quatre faisceaux d’énergie, un par côté.' }
   };
@@ -400,7 +507,22 @@
     k_overclock2:    { planet: 1, name: 'Surcadençage II',       desc: 'Machines 25 % plus rapides de plus.', cost: { qprocessor: 15, superalloy: 40 }, req: ['k_overclock', 'k_quantum'], effect: { machineSpeed: 0.25 } },
     k_deepcore2:     { planet: 1, name: 'Forage du noyau',       desc: 'Foreuses 25 % plus rapides de plus.', cost: { qprocessor: 10, iridium_alloy: 20 }, req: ['k_deepcore', 'k_quantum', 'k_iridium_alloy'], effect: { drillSpeed: 0.25 } },
     k_stellar:       { planet: 1, name: 'Forge stellaire',       desc: 'Bâtiment 4×4 : noyaux de fusion.', cost: { iridium_alloy: 40, qprocessor: 15, dome: 20 }, req: ['k_quantum', 'k_iridium_alloy'] },
-    k_gate:          { planet: 1, name: 'Portail stellaire',     desc: 'Recette du segment de portail (forge stellaire).', cost: { ion_engine: 10, qprocessor: 20, capacitor: 10 }, req: ['k_stellar', 'k_ion', 'k_capacitor'] }
+    k_gate:          { planet: 1, name: 'Portail stellaire',     desc: 'Recette du segment de portail (forge stellaire).', cost: { ion_engine: 10, qprocessor: 20, capacitor: 10 }, req: ['k_stellar', 'k_ion', 'k_capacitor'] },
+    // ================= Sylve
+    s_farming:       { planet: 2, name: 'Agriculture',           desc: 'Champ (blé), Moulin et Boulangerie : du pain.', cost: { planks: 30, berries: 30 }, req: [] },
+    s_houses:        { planet: 2, name: 'Maisons',               desc: 'Maison : 8 habitants.', cost: { planks: 30, bricks_s: 20 }, req: [] },
+    s_mining:        { planet: 2, name: 'Mines',                 desc: 'Mine (cuivre, fer des marais, or) et Forge : lingots et outils.', cost: { planks: 40, stone_s: 30, tools: 4 }, req: [] },
+    s_paving:        { planet: 2, name: 'Routes pavées',         desc: 'Route pavée : on y marche trois fois plus vite.', cost: { stone_s: 40, tools: 6 }, req: [] },
+    s_pump:          { planet: 2, name: 'Pompe à bras',          desc: 'Pompe à bras : beaucoup d’eau au bord d’un lac.', cost: { planks: 20, ingot_cu: 10 }, req: ['s_mining'] },
+    s_carts:         { planet: 2, name: 'Brouettes',             desc: 'Les transporteurs portent 6 objets au lieu de 4.', cost: { planks: 40, ingot_fe: 20 }, req: ['s_mining'] },
+    s_weaving:       { planet: 2, name: 'Tissage',               desc: 'Lin (champ) et Tisserand : de la toile.', cost: { planks: 20, wheat: 20 }, req: ['s_farming'] },
+    s_kitchen:       { planet: 2, name: 'Cuisine',               desc: 'Cuisine : ragoût et vivres.', cost: { bread: 20, smoked_fish: 20 }, req: ['s_farming'] },
+    s_longhouse:     { planet: 2, name: 'Longères',              desc: 'Longère : 16 habitants.', cost: { bricks_s: 40, tools: 10 }, req: ['s_houses'] },
+    s_up1:           { planet: 2, name: 'Compagnonnage I',       desc: 'Niveau II des bâtiments de production (×1,5, mais une équipe plus grande).', cost: { tools: 20, bricks_s: 30 }, req: ['s_mining'] },
+    s_gold:          { planet: 2, name: 'Orfèvrerie',            desc: 'Orfèvre : lingots d’or et instruments de navigation.', cost: { ingot_cu: 30, tools: 10 }, req: ['s_mining'] },
+    s_shipyard:      { planet: 2, name: 'Construction navale',   desc: 'Chantier naval : bordages, mâts et voiles.', cost: { planks: 60, ingot_fe: 30, cloth: 20 }, req: ['s_weaving', 's_mining'] },
+    s_tools2:        { planet: 2, name: 'Outils trempés',        desc: 'Bâtiments de production 25 % plus rapides.', cost: { tools: 30, ingot_fe: 30 }, req: ['s_mining'], effect: { machineSpeed: 0.25, drillSpeed: 0.25 } },
+    s_up2:           { planet: 2, name: 'Compagnonnage II',      desc: 'Niveau III (×2 par rapport au niveau I).', cost: { tools: 40, gold_bar: 10 }, req: ['s_up1', 's_gold'] }
   };
   for (const id in CO.TECHS) { CO.TECHS[id].id = id; if (CO.TECHS[id].planet == null) CO.TECHS[id].planet = 0; }   // research belongs to one planet
 
@@ -441,6 +563,22 @@
     { id: 'open',    name: 'Ouverture du portail',     desc: 'Dernière étape : allumer le portail !',                need: { gate_ring: 6, fusion_core: 8, habitat: 15, ion_engine: 10, lens: 15 }, reward: 20000 }
   ];
 
+  // The Ark of Sylve, drawn by station.js (same order).
+  const SYLVE_PHASES = [
+    { id: 'quay',    name: 'Quai de construction',  desc: 'Un quai de bois et de pierre au bord de l’eau.',      need: { planks: 60, stone_s: 40 },                  reward: 1500 },
+    { id: 'dock',    name: 'Cale sèche',            desc: 'Le berceau où l’arche va naître.',                    need: { bricks_s: 60, planks: 60 },                 reward: 2000 },
+    { id: 'keel',    name: 'Quille',                desc: 'L’épine dorsale du navire.',                          need: { bordage: 10, tools: 10 },                   reward: 2500 },
+    { id: 'hull',    name: 'Coque',                 desc: 'Des milliers de planches ajustées à la main.',        need: { bordage: 30, ingot_fe: 20 },                reward: 3500 },
+    { id: 'hold',    name: 'Cale et réserves',      desc: 'De quoi nourrir l’équipage pendant le voyage.',       need: { provisions: 10, water_pail: 40 },           reward: 4000 },
+    { id: 'masts',   name: 'Mâts',                  desc: 'Trois grands mâts de chêne.',                         need: { mast: 6, cloth: 20 },                       reward: 5000 },
+    { id: 'sails',   name: 'Voilure',               desc: 'Des voiles de lin, cousues par toute la colonie.',    need: { sail: 10, mast: 4 },                        reward: 6000 },
+    { id: 'cabins',  name: 'Cabines',               desc: 'Des cabines pour chaque famille.',                    need: { planks: 120, bricks_s: 60, cloth: 30 },     reward: 7000 },
+    { id: 'charts',  name: 'Salle des cartes',      desc: 'Pour trouver la route des étoiles.',                  need: { instruments: 6, gold_bar: 10 },             reward: 8500 },
+    { id: 'pantry',  name: 'Grandes réserves',      desc: 'Un voyage long, des réserves immenses.',              need: { provisions: 30, stew: 40 },                 reward: 10000 },
+    { id: 'crew',    name: 'Équipage',              desc: 'Outils et instruments pour tout l’équipage.',         need: { provisions: 20, tools: 30, instruments: 6 }, reward: 12000 },
+    { id: 'launch',  name: 'Départ de l’arche',     desc: 'Dernière étape : l’arche prend le large !',           need: { sail: 10, provisions: 20, instruments: 10, bordage: 20 }, reward: 20000 }
+  ];
+
   /**
    * Planets, played one at a time (the others wait, frozen, until the player comes back). Each has its
    * own map, land, factory, goal (phases then extensions) and Port; money, workers and research are shared.
@@ -467,7 +605,7 @@
       machines: ['smelter', 'assembler', 'steelmill', 'fabricator', 'spaceyard', 'refinery'],
       ground: [['#34343b', '#313138', '#37373e'], ['#433f3b', '#403c38', '#46423d']], boulder: '#4a4a52', landBase: 400, far: 'Le titane se trouve loin du Port.',
       port: 'port', grid: 'poles', transport: 'belts', upTech: [null, 'upgrades1', 'upgrades2'], day: 0 },
-    { id: 'keora', name: 'Kéora', the: 'Kéora', goal: 'Portail', goalOf: 'du portail', done: 'Portail ouvert', phases: KEORA_PHASES, maxExt: Infinity,
+    { id: 'keora', name: 'Kéora', the: 'Kéora', goal: 'Portail', goalOf: 'du portail', done: 'Portail ouvert', phases: KEORA_PHASES, maxExt: 8,
       desc: 'Un monde cristallin aux lacs d’ammoniac : cobalt, lithium, quartz, soufre, roche volcanique et iridium.',
       extDesc: 'Le portail s’agrandit : de nouveaux modules sont commandés.', extBase: 12000, extStep: 1500,
       extMenus: [
@@ -482,7 +620,21 @@
       machines: ['k_forge', 'k_grower', 'k_workshop', 'k_plasma_oven', 'k_crusher', 'k_synth', 'k_stellar', 'k_chem'],
       ground: [['#363048', '#332d44', '#39334c'], ['#323d4c', '#2f3a49', '#354150']], boulder: '#544a6e', landBase: 2000,
       far: 'L’iridium se trouve loin du Port.',
-      port: 'k_port', grid: 'beams', transport: 'tubes', upTech: [null, 'k_up1', 'k_up2'], day: 300 }
+      port: 'k_port', grid: 'beams', transport: 'tubes', upTech: [null, 'k_up1', 'k_up2'], day: 300 },
+    { id: 'sylve', name: 'Sylve', the: 'Sylve', goal: 'Arche', goalOf: 'de l’arche', done: 'Arche partie', phases: SYLVE_PHASES, maxExt: Infinity,
+      desc: 'Un monde vert et sauvage : forêts, lacs, argile, pierre, cuivre, fer des marais et or. Tout s’y fait à la main, par les habitants.',
+      extDesc: 'L’arche s’agrandit : de nouveaux ponts sont commandés.', extBase: 20000, extStep: 2500,
+      extMenus: [
+        { bordage: 10, sail: 6, provisions: 10 },
+        { mast: 4, cloth: 30, tools: 20 },
+        { instruments: 4, gold_bar: 10, stew: 30 },
+        { provisions: 20, bricks_s: 60, bordage: 10 }
+      ],
+      drill: 's_lumber', drillHeavy: 's_mine', smelter: 's_sawmill', gen: 's_well', refRecipe: 'planks',
+      machines: ['s_sawmill', 's_kiln', 's_field', 's_mill', 's_bakery', 's_smokehouse', 's_kitchen', 's_weaver', 's_forge', 's_goldsmith', 's_shipyard'],
+      ground: [['#2f4a30', '#2c462d', '#324e33'], ['#3a4a2c', '#374629', '#3d4e2f']], boulder: '#5a6a50', landBase: 4000,
+      far: 'L’or se trouve loin du Port.',
+      port: 's_port', grid: 'crew', transport: 'walkers', upTech: [null, 's_up1', 's_up2'], day: 0 }
   ];
   /** Index of the planet being played (0 = Terre). */
   CO.planetIndex = function () { return (CO.state && CO.state.planet) || 0; };
@@ -493,7 +645,7 @@
 
   // Lists of what exists on each planet, read through CO.ITEM_ORDER, CO.FLUIDS, CO.BUILD_ORDER and CO.PHASES:
   // they always describe the planet being played.
-  const CAT_ORDER = ['Transport', 'Réseau', 'Production', 'Énergie', 'Fluides', 'Autres'];
+  const CAT_ORDER = ['Transport', 'Réseau', 'Colonie', 'Production', 'Énergie', 'Fluides', 'Autres'];
   const lists = [];
   function listsOf(k) {
     if (lists[k]) return lists[k];
@@ -562,6 +714,9 @@
   CO.BUILD_TIME = {
     belt: 0.2, belt_fast: 0.3, belt_armored: 0.4, splitter: 0.4, merger: 0.4, overflow: 0.4, underflow: 0.4, junction: 0.3,
     sorter_inv: 0.5, underground_in: 0.4, underground_out: 0.4, chest: 0.4, unloader: 0.6,
+    s_road: 0.4, s_paved: 0.6, s_store: 3, s_hut: 4, s_house: 6, s_longhouse: 10, s_lumber: 3, s_quarry: 3, s_claypit: 3, s_mine: 8,
+    s_gatherer: 2, s_well: 2, s_pump: 4, s_fisher: 3, s_field: 3, s_sawmill: 4, s_kiln: 5, s_smokehouse: 4, s_mill: 5, s_bakery: 5,
+    s_kitchen: 6, s_weaver: 5, s_forge: 6, s_goldsmith: 8, s_shipyard: 20, s_lab: 5, s_market: 3,
     launch_pad: 8, drone_hub: 3, drone_provider: 0.5, drone_requester: 0.5, pole: 0.3, pylon: 0.6, generator: 1.2, solar_plant: 2, steam_plant: 4, refinery: 4, pipe: 0.2, pump: 1, oil_well: 2, fluid_tank: 1,
     drill: 0.75, smelter: 1, seller: 1, assembler: 1.5, lab: 1.5, drill_heavy: 2.5, driver: 2.5,
     steelmill: 3, fabricator: 4, spaceyard: 6,

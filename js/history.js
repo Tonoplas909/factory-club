@@ -51,7 +51,7 @@
       world.makeSite(b, 0, paid);                     // a worker has to come and build it (and pay it, if a ghost)
     } else if (k === 'del') {
       const b = world.at(op.x, op.y);
-      if (b && b.type === op.t && !b.def.fixed) { st.money += CO.paidValue(b); world.remove(b); }
+      if (b && b.type === op.t && !b.def.fixed) { st.money += CO.paidValue(b); if (CO.porters) CO.porters.refund(b); world.remove(b); }
     } else if (k === 'rot') {
       const b = world.at(op.x, op.y);
       if (b) world.setDir(b, inv ? op.a : op.b);

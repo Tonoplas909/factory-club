@@ -593,7 +593,72 @@
       return m;
     }
   };
-  V.frames = { k_grower: 3, k_crusher: 2, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 2,
+  // ---- Sylve: wood and stone buildings with pitched roofs (S_ROOF shared with the top view's palette)
+  const S_V = {
+    s_hut: ['#d8b860', '#8a5a30'], s_house: ['#a84a3a', '#c8b090'], s_longhouse: ['#4a5a6a', '#c8b090'], s_store: ['#6a4a2a', '#8a5a30'],
+    s_sawmill: ['#b88050', '#8a5a30'], s_kiln: ['#9a9a8a', '#8a8a7a'], s_smokehouse: ['#5a4a3a', '#8a5a30'], s_mill: ['#b88050', '#c8b090'],
+    s_bakery: ['#a84a3a', '#c8b090'], s_kitchen: ['#c86a3a', '#c8b090'], s_weaver: ['#8aa8d8', '#8a5a30'], s_forge: ['#4a5a6a', '#8a8a7a'],
+    s_goldsmith: ['#c8a040', '#c8b090'], s_lab: ['#4a6aa8', '#c8b090'], s_market: ['#d84a4a', '#8a5a30'], s_lumber: ['#b88050', '#8a5a30'],
+    s_gatherer: ['#d8b860', '#8a5a30'], s_fisher: ['#b88050', '#8a5a30'], s_pump: ['#b88050', '#8a5a30']
+  };
+  const S_CHIMNEY = { s_house: 1, s_longhouse: 1, s_kiln: 1, s_smokehouse: 1, s_bakery: 1, s_kitchen: 1, s_forge: 1, s_goldsmith: 1 };
+  /** House-like Sylve building: dirt base, walls with a door, a pitched roof (ridge along y), a chimney. */
+  function sylveModel(type, f) {
+    const def = BUILDINGS[type], n = def.w * VT, m = new Model(n), dirt = '#5a4a32';
+    m.box(0, 0, 0, n, n, 1, dirt);
+    const greenL = '#5aa04a', water = '#2c5fa8', wood = '#8a5a30', woodL = '#b88050';
+    if (type === 's_field') {
+      for (let y = 1; y < n - 1; y += 3) for (let x = 1; x < n - 1; x++) { m.set(x, y, 1, greenL); if ((x + f) % 3 === 0) m.set(x, y, 2, '#e0c060'); }
+      return m;
+    }
+    if (type === 's_quarry' || type === 's_claypit') {
+      const c = type === 's_quarry' ? ['#b0b0a0', '#8a8a7a'] : ['#d08a5a', '#b86a40'];
+      m.box(1, 1, 1, n - 2, n - 2, 2, c[0]); m.box(4, 4, 2, n - 8, n - 8, 1, c[1]); m.box(6, 6, 1, n - 12, n - 12, 2, null);
+      m.box(1, 1, 3, 3, 3, 4, wood).box(1, 1, 7, 3, 3, 1, '#d8b860');
+      return m;
+    }
+    if (type === 's_mine') {
+      for (let z = 1; z < 9; z++) { const r = (n / 2 - 1) * (1 - z / 11); m.cyl(n / 2, n / 2, z, r, 1, z % 3 ? '#6a6a5a' : '#8a8a78'); }
+      m.box(n - 4, n / 2 - 3, 1, 4, 6, 5, '#1a1610').box(n - 2, n / 2 - 4, 1, 1, 1, 6, wood).box(n - 2, n / 2 + 3, 1, 1, 1, 6, wood).box(n - 2, n / 2 - 4, 6, 1, 8, 1, wood);
+      return m;
+    }
+    if (type === 's_well') { m.cyl(4, 4, 1, 3.2, 3, '#8a8a7a').cyl(4, 4, 1, 2, 3, null).cyl(4, 4, 1, 2, 1, water); m.box(1, 3, 4, 1, 1, 4, wood).box(6, 3, 4, 1, 1, 4, wood).box(1, 3, 8, 6, 1, 1, woodL); return m; }
+    if (type === 's_shipyard') {
+      m.box(1, n - 10, 1, n - 2, 9, 1, water);
+      for (let x = 4; x < n - 4; x++) { const hh = 2 + Math.round(3 * Math.sin((x - 4) / (n - 8) * Math.PI)); m.box(x, 6, 1, 1, n - 20, hh, x % 2 ? woodL : wood); }
+      m.box(n / 2, n / 2 - 4, 1, 1, 1, 18, wood).box(n / 2 - 5, n / 2 - 4, 14, 11, 1, 1, wood);
+      return m;
+    }
+    if (type === 's_port') {
+      m.box(0, 0, 0, n, n, 1, water);
+      m.box(3, 3, 1, n - 6, n - 6, 1, woodL);
+      for (let x = 3; x < n - 3; x += 4) m.box(x, 3, 1, 1, n - 6, 1, wood);
+      for (const p of [[3, 3], [n - 4, 3], [3, n - 4], [n - 4, n - 4]]) m.box(p[0], p[1], 0, 1, 1, 3, wood);
+      m.box(n / 2, n / 2, 2, 1, 1, 14, wood).box(n / 2, n / 2 + 1, 12, 1, 5, 3, f % 2 ? '#e55454' : '#c83a3a');
+      return m;
+    }
+    const col = S_V[type] || ['#b88050', '#8a5a30'], roof = col[0], wall = col[1];
+    let x0 = 2, y0 = 2, x1 = n - 2, y1 = n - 2;
+    if (type === 's_lumber' || type === 's_gatherer' || type === 's_fisher' || type === 's_pump') y1 = n - 6;
+    const wh = Math.max(4, Math.round(n / 4));
+    m.box(x0, y0, 1, x1 - x0, y1 - y0, wh, wall);
+    m.box(x1 - 1, Math.floor((y0 + y1) / 2) - 1, 1, 1, 3, 4, '#3a2a1a');                          // door
+    m.box(x0 + 2, y0, 3, 2, 1, 2, '#e8d890');                                                    // window
+    const depth = y1 - y0 + 2;
+    for (let i = 0; 2 * i < depth; i++) m.box(x0 - 1, y0 - 1 + i, 1 + wh + i, x1 - x0 + 2, depth - 2 * i, 1, i % 2 ? roof : shadeHex(roof, -0.08));
+    if (S_CHIMNEY[type]) m.box(x0 + 1, y0 + 1, 1 + wh, 2, 2, Math.ceil(depth / 2) + 2, '#5a5050');
+    if (type === 's_mill') {
+      const c = Math.floor(n / 2), L = n / 2 - 1, z = wh + 4;
+      for (let k = -L; k <= L; k++) { if (f % 2) { m.set(n - 1, c + k, z, '#e8e0c8'); m.set(n - 1, c, z + k, '#e8e0c8'); } else { m.set(n - 1, c + k, z + k, '#e8e0c8'); m.set(n - 1, c + k, z - k, '#e8e0c8'); } }
+    }
+    if (type === 's_lumber') for (let k = 0; k < 3; k++) m.box(2 + k * 4, n - 4, 1, 3, 2, 2, '#c89060');
+    if (type === 's_gatherer') for (let k = 0; k < 3; k++) m.box(2 + k * 4, n - 4, 1, 3, 3, 3, '#3a7a3a').set(3 + k * 4, n - 4, 3, '#c03a5a');
+    if (type === 's_fisher' || type === 's_pump') m.box(1, n - 5, 1, n - 2, 4, 1, water).box(3, n - 4, 2, n - 6, 2, 1, woodL);
+    if (type === 's_market') for (let k = 0; k < 3; k++) m.box(x0 + k * 4, y1, 1, 3, 3, 1, k % 2 ? '#f0e0c0' : '#d84a4a');
+    return m;
+  }
+  function shadeHex(c, f) { return CO.shade(c, f); }
+  V.frames = { s_mill: 2, s_kiln: 2, s_forge: 2, s_bakery: 2, s_field: 3, s_port: 2, k_grower: 3, k_crusher: 2, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 2,
     k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 2, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 4, refinery: 4, generator: 4, drill: 2, drill_heavy: 2, smelter: 4, assembler: 4, steelmill: 4, fabricator: 4, spaceyard: 2, lab: 4, port: 2 };
 
   const cache = new Map();
@@ -604,7 +669,8 @@
     const k = 'b' + type + d + ':' + f;
     let s = cache.get(k);
     if (!s) {
-      const fn = type === 'drill_heavy' ? function (fr) { return MODELS.drill(fr, true); } : MODELS[type];
+      const fn = type === 'drill_heavy' ? function (fr) { return MODELS.drill(fr, true); }
+        : !MODELS[type] && def.planet === 2 ? function (fr) { return sylveModel(type, fr); } : MODELS[type];
       s = raster(rotated(fn(f), d));
       cache.set(k, s);
     }
@@ -690,6 +756,21 @@
     return s;
   };
   /** Tiny astronaut (3×3 voxels, 9 tall) facing `dir`; flame 0 = none, 1/2 = jetpack flicker. */
+  /** Sylve colonist: shirt colour by job, a load on the back when carrying, legs apart on walking frames. */
+  V.villager = function (dir, role, load, frame) {
+    const k = 'v' + dir + role + (load ? 1 : 0) + frame;
+    let s = cache.get(k);
+    if (!s) {
+      const m = new Model(4), shirt = role === 'builder' ? '#e8903a' : role === 'porter' ? '#4a7ad8' : '#4aa04a';
+      if (frame) { m.set(1, 1, 0, '#4a3a2a'); m.set(2, 2, 0, '#4a3a2a'); } else { m.set(1, 2, 0, '#4a3a2a'); m.set(2, 1, 0, '#4a3a2a'); }
+      m.box(1, 1, 1, 2, 2, 2, shirt).box(1, 1, 3, 2, 2, 1, '#e8c098');
+      m.set(1, 1, 4, '#6a4a2a'); m.set(2, 1, 4, '#6a4a2a');                 // hair
+      if (load) m.box(0, 1, 2, 1, 2, 2, '#b88050');
+      s = raster(rotated(m, dir));
+      cache.set(k, s);
+    }
+    return s;
+  };
   V.worker = function (dir, flame) {
     const k = 'w' + dir + ':' + flame;
     let s = cache.get(k);
@@ -736,6 +817,13 @@
       if (gx >= W || gy >= H) continue;
       const ore = world.ore[gy * W + gx];
       if (ore && CO.isFluidOre(ore)) continue;
+      if (ore && CO.ORE_IDS[ore] === 'wood') {               // Sylve's forests: a little tree per tile
+        const rx = i * 8 + 2 + Math.floor(CO.hash2(gx, gy, seed + 5) * 3), ry = j * 8 + 2 + Math.floor(CO.hash2(gx, gy, seed + 6) * 3);
+        const th = 2 + Math.floor(CO.hash2(gx, gy, seed + 7) * 2);
+        m.box(rx + 1, ry + 1, 0, 1, 1, th, '#6a4a2a');
+        m.box(rx, ry, th, 3, 3, 2, '#2a5a2a').box(rx, ry, th + 2, 3, 3, 1, '#3a7a3a').set(rx + 1, ry + 1, th + 3, '#5aa04a');
+        continue;
+      }
       if (ore) {
         const it = ITEMS[CO.ORE_IDS[ore]], k = 2 + Math.floor(CO.hash2(gx, gy, seed + 31) * 3);
         for (let r = 0; r < k; r++) {
