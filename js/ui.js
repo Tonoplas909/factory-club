@@ -1052,6 +1052,20 @@
         } }),
         h('div', { class: 'small', text: 'Ceux qui manquent de crédits restent à leur niveau. Ctrl+Z annule tout (remboursé).' }))));
     }
+    // belts: turn the slower ones into a faster type, in place (direction and items kept)
+    const swaps = h('div', { class: 'actions' });
+    ['belt_fast', 'belt_armored'].forEach(function (to) {
+      const s = CO.history.beltsToSwap(selection, to);
+      if (!s.list.length) return;
+      swaps.appendChild(h('button', { class: 'btn primary', text: '⏩ ' + s.list.length + ' en ' + BUILDINGS[to].name.toLowerCase() + ' · ' + CO.fmt(s.price) + ' ¢',
+        onclick: function () {
+          const n = CO.history.swapBelts(selection, to);
+          if (n) CO.emit('toast', n + ' convoyeur(s) passé(s) en ' + BUILDINGS[to].name.toLowerCase() + '.', 'good');
+          renderSide(true);
+        } }));
+    });
+    if (swaps.children.length) body.appendChild(section('Convoyeurs', h('div', null, swaps,
+      h('div', { class: 'small', text: 'Remplacés sur place, sans attendre les ouvriers : ils gardent leur sens et les objets qu’ils portent. Ctrl+Z annule (remboursé).' }))));
     const byType = {};
     selection.forEach(function (b) { if (!b.dead) (byType[b.type] = byType[b.type] || []).push(b); });
     Object.keys(byType).forEach(function (t) {

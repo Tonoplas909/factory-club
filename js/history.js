@@ -6,6 +6,7 @@
  *   {k:'rot', x, y, a, b}         rotated from direction a to b
  *   {k:'cfg', x, y, a, b}         recipe/filter/target changed (a/b = {r, f, k})
  *   {k:'lvl', x, y, a, b}         upgraded from level a to level b (pays / refunds the difference)
+ *   {k:'swap', x, y, a, b}        a belt turned from type a into type b in place (pays / refunds the difference)
  * Operations reference buildings by position (not id) because undo re-creates buildings.
  * Placing costs credits; removing refunds 100 % of what was paid (no punishment, in the spirit of the game).
  * When credits run short, a placed piece becomes a ghost (op.g = 1): an unpaid site that a worker pays for
@@ -66,6 +67,17 @@
       if (diff > st.money) return;
       st.money -= diff; b.lvl = to;
       world.version++;                                           // power demand / speed changed
+    } else if (k === 'swap') {
+      // A belt keeps its place, direction and the items it carries: only its type (speed, look) changes.
+      const b = world.at(op.x, op.y), from = inv ? op.b : op.a, to = inv ? op.a : op.b;
+      if (!b || b.type !== from) return;
+      if (!(b.site && !b.site.paid)) {                           // a ghost pays its new type when it is built
+        const diff = CO.fullCost(to, b.lvl) - CO.fullCost(from, b.lvl);
+        if (diff > st.money) return;
+        st.money -= diff;
+      }
+      b.type = to; b.def = BUILDINGS[to];
+      world.version++;
     }
   }
 
@@ -193,6 +205,32 @@
     });
     if (ops.length) push(ops);
     if (skipped) CO.emit('toast', skipped + ' bâtiment(s) non amélioré(s) : pas assez de crédits.', 'warn');
+    return ops.length;
+  };
+  /** Belts of `list` slower than `to` (a belt type), and the credits turning them into `to` costs. */
+  H.beltsToSwap = function (list, to) {
+    const def = BUILDINGS[to], out = [];
+    let price = 0;
+    if (!def || def.kind !== 'belt' || !CO.isBuildingUnlocked(to)) return { list: out, price: 0 };
+    list.forEach(function (b) {
+      if (b.dead || b.kind !== 'belt' || (b.def.tier || 0) >= (def.tier || 0)) return;
+      out.push(b);
+      if (!(b.site && !b.site.paid)) price += CO.fullCost(to, b.lvl) - CO.fullCost(b.type, b.lvl);
+    });
+    return { list: out, price: price };
+  };
+  /** Turn the slower belts of `list` into belts of type `to`, in place (one undo step). Returns how many. */
+  H.swapBelts = function (list, to) {
+    const ops = [];
+    let skipped = 0;
+    H.beltsToSwap(list, to).list.forEach(function (b) {
+      const ghost = b.site && !b.site.paid;
+      if (!ghost && CO.fullCost(to, b.lvl) - CO.fullCost(b.type, b.lvl) > CO.state.money) { skipped++; return; }
+      const op = { k: 'swap', x: b.x, y: b.y, a: b.type, b: to };
+      applyOp(op, false); ops.push(op);
+    });
+    if (ops.length) push(ops);
+    if (skipped) CO.emit('toast', skipped + ' convoyeur(s) non remplacé(s) : pas assez de crédits.', 'warn');
     return ops.length;
   };
   /** Same recipe / filter for many buildings at once (one undo step). */

@@ -6,6 +6,9 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 14, date: '30 novembre 2026', title: 'Convoyeurs plus rapides d’un clic', items: [
+      'Sélectionne des convoyeurs : un bouton les passe tous en convoyeurs rapides (ou blindés, une fois la recherche faite). Ils sont remplacés sur place, gardent leur sens et ce qu’ils portent ; seule la différence de prix est payée, et Ctrl+Z annule.'
+    ] },
     { v: 13, date: '30 novembre 2026', title: 'Sélection plus pratique', items: [
       'Dans la liste des éléments sélectionnés, un clic sur un type de bâtiment ne garde que ce type dans la sélection.',
       'Les cadences du cadre Production ne débordent plus du panneau : le temps par objet passe sous la cadence. Sur Sylve, les six onglets tiennent dans le panneau.'
