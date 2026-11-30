@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 19, date: '30 novembre 2026', title: 'Sylve : la scierie n’est plus oubliée, et des maisons à métier', items: [
+      'Les producteurs vont d’abord aux bâtiments qui fabriquent ce qui manque : avec trois cabanes de bûcheron, la scierie n’est plus laissée sans équipe pendant que le bois s’entasse au Port (et que plus rien ne se construit faute de planches).',
+      'Chaque bâtiment qui a du travail reçoit au moins un producteur avant que les équipes des autres soient complétées.',
+      'Maisons à métier : inspecte une hutte (ou sélectionne-en plusieurs) et donne un métier à ses habitants : constructeurs, transporteurs ou producteurs. Une pastille de couleur sur la maison le rappelle ; les maisons « Automatique » sont réparties selon les besoins.',
+      'Il y a toujours au moins un constructeur dès qu’un chantier attend (les dockers aident en plus).'
+    ] },
     { v: 18, date: '30 novembre 2026', title: 'Sauvegardes de secours, et les dockers construisent', items: [
       'Menu ☰ → Sauvegardes de secours : le jeu garde une copie de ta partie avant une nouvelle partie, un import ou une restauration (et, comme avant, avant chaque mise à jour du format des sauvegardes). Un clic la remet en place.',
       'Nouvelle partie dit maintenant clairement qu’elle repart de zéro sur toutes les planètes.',

@@ -77,10 +77,42 @@
     return false;
   }
 
+  /** What a crewed building makes right now: its ore for an extractor, its recipe's outputs for a workshop. */
+  function outputs(b) { return b.kind === 'drill' ? (b.ore ? [b.ore] : []) : b.kind === 'machine' && b.recipe ? Object.keys(CO.RECIPES[b.recipe].out) : []; }
+  /** How much the colony needs what `b` makes: 2 wanted and short (more asked than in stock), 1 wanted, 0 piling up. */
+  function usefulness(b) {
+    if (!CO.porters || !CO.porters.wanted) return 1;
+    let best = 0;
+    outputs(b).forEach(function (k) {
+      const d = CO.porters.wanted[k] || 0, st = CO.porters.stock[k] || 0;
+      best = Math.max(best, d > st ? 2 : d > 0 ? 1 : 0);
+    });
+    return best;
+  }
+  C.JOBS = ['builder', 'porter', 'producer'];
+  /** Residents of the houses given a job by the player (b.job), by job. */
+  function fixedJobs() {
+    const out = { builder: 0, porter: 0, producer: 0 };
+    houses().forEach(function (h) { if (h.job && out[h.job] != null) out[h.job] += h.res; });
+    return out;
+  }
+  C.fixedJobs = fixedJobs;
+  /** Give the residents of houses a job (null: automatic). */
+  C.setHouseJob = function (list, job) {
+    let n = 0;
+    list.forEach(function (h) { if (h.kind === 's_house' && (h.job || null) !== (job || null)) { h.job = job || undefined; n++; } });
+    if (n) { jobT = 99; CO.emit('orders'); }
+    return n;
+  };
+
   function allocate() {
     const s = S(), pop = cache.pop;
     const crewed = world.list.filter(function (b) { return !b.site && b.def.crew; });
-    crewed.sort(function (a, b) { return (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (vital(b) ? 1 : 0) - (vital(a) ? 1 : 0) || a.id - b.id; });
+    // crews: the player's priorities, then food and water, then what the colony lacks most (a sawmill when the
+    // sites wait for planks goes before a third lumber camp whose wood piles up at the Port), then the oldest
+    const use = {};
+    crewed.forEach(function (b) { use[b.id] = usefulness(b); });
+    crewed.sort(function (a, b) { return (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (vital(b) ? 1 : 0) - (vital(a) ? 1 : 0) || use[b.id] - use[a.id] || a.id - b.id; });
     let need = 0, active = 0, idleB = 0;
     for (let i = 0; i < crewed.length; i++) {
       const b = crewed[i];
@@ -89,26 +121,39 @@
       if (canWork(b)) active += C.crewNeed(b); else idleB++;
     }
     const ord = CO.porters ? CO.porters.ordered() : { builder: 0, porter: 0, sites: 0 };
-    let B, T, P;
+    // residents of houses with a job keep it; the others ("auto" houses) are split as below
+    const fx = fixedJobs(), A = Math.max(0, pop - fx.builder - fx.porter - fx.producer);
+    let B, T, P, a = A;
     if (s.auto) {
       // builders: one per site that can move forward (not stuck on a material nowhere in stock), at most 30 %;
-      // the Port's dockers build too, so the first two sites need no resident; and always enough for the orders
+      // the Port's dockers build too, so one site in all needs no resident (but there is always one builder, who
+      // walks to a site as soon as its materials are on their way); and always enough for the orders
       const sites = world.sites.length, live = CO.porters ? CO.porters.activeSites() : sites;
-      B = sites && pop > 0 ? Math.min(Math.max(0, live - 2), Math.ceil(pop * 0.3)) : 0;
-      B = Math.min(pop, Math.max(B, ord.builder));
+      let bw = sites && pop > 0 ? Math.max(1, Math.min(live - 1, Math.ceil(pop * 0.3))) : 0;
+      bw = Math.max(bw, ord.builder);
+      B = fx.builder + Math.min(a, Math.max(0, bw - fx.builder)); a -= B - fx.builder;
       const R = Math.max(0, pop - B);
       const reserve = Math.min(R, Math.max(1, ord.porter + (ord.porter ? 1 : 0), Math.ceil(R * 0.3)));
-      P = Math.min(active, R - reserve);
-      T = R - P;
+      const pw = Math.min(active, R - reserve), pa = Math.min(a, Math.max(0, pw - fx.producer));
+      a -= pa;
+      P = Math.min(active, fx.producer + pa);
+      T = fx.porter + a;
     } else {
-      B = Math.min(pop, s.want.builder); T = Math.min(pop - B, s.want.porter);
-      P = Math.min(active, pop - B - T);
+      B = fx.builder + Math.min(a, Math.max(0, s.want.builder - fx.builder)); a -= B - fx.builder;
+      const ta = Math.min(a, Math.max(0, s.want.porter - fx.porter)); a -= ta;
+      T = fx.porter + ta;
+      P = Math.min(active, fx.producer + a);
     }
     jobs = { builder: B, porter: T, producer: P, idle: Math.max(0, pop - B - T - P), need: active, needAll: need, idleBuildings: idleB };
+    // two passes: every building with work gets one producer first, then the crews are filled in order
     let left = P;
-    for (let i = 0; i < crewed.length; i++) {
-      const b = crewed[i], n = canWork(b) ? C.crewNeed(b) : 0;
-      b.crew = Math.min(n, left); left -= b.crew;
+    for (let i = 0; i < crewed.length; i++) crewed[i].crew = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < crewed.length && left > 0; i++) {
+        const b = crewed[i], n = canWork(b) ? C.crewNeed(b) : 0;
+        const k = Math.min(pass === 0 ? Math.min(1, n) : n - b.crew, left);
+        if (k > 0) { b.crew += k; left -= k; }
+      }
     }
   }
 

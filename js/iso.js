@@ -261,6 +261,7 @@
       ctx.globalAlpha = alpha;
       drawBody(b, spr, time);
       if (b.prio && CO.colony.active()) { const q = P(b.x + 0.3, b.y + 0.3, heightOf(b) * (b.site ? 0.3 : 1) + 0.2); CO.render.prioFlag(q[0], q[1], Math.max(6, ts * 0.6), time); }
+      if (b.job && !b.site && CO.colony.active()) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.35); const s = Math.max(5, ts * 0.32); CO.render.jobBadge(q[0] - s / 2, q[1] - s / 2, s, b.job); }
       if (!b.site) {
         decorate(b, time);
         if (CO.render.noPower(b)) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.45); CO.render.bolt(q[0], q[1], Math.max(8, ts * 0.5), time); }

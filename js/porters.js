@@ -38,7 +38,7 @@
 (function (CO) {
   'use strict';
   const world = CO.world, ITEMS = CO.ITEMS, RECIPES = CO.RECIPES;
-  const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5, RANK_W: 10, MAX_ASSIGN: 8, DOCKERS: 4, lacking: [] };
+  const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5, RANK_W: 10, MAX_ASSIGN: 8, DOCKERS: 4, lacking: [], wanted: {}, stock: {} };
   const URGENT = 1, PRIORITY = 1.5, SITE = 2, PRIO_OUT = 2.5, INPUT = 3, PORT = 4, SURPLUS = 5;
   const agents = [];
   let ver = -1, scanT = 0, demands = [], sources = {}, houses = [];
@@ -183,6 +183,11 @@
     }
     out.sort(function (a, b) { return a.prio - b.prio; });
     demands = out; sources = src;
+    // for colony.js: what is asked (outside surplus) and what is in stock, by item
+    const asked = {}, stock = {};
+    for (let i = 0; i < out.length; i++) { const d = out[i]; if (d.b && d.item !== 'food') asked[d.item] = (asked[d.item] || 0) + d.n; }
+    for (const k in src) { let n = 0; src[k].forEach(function (sb) { n += count(stockOf(sb) || [], k) - booked(sb, k); }); stock[k] = Math.max(0, n); }
+    P.wanted = asked; P.stock = stock;
     const lack = {};
     for (let i = 0; i < out.length; i++) if (out[i].b && out[i].b.site && !(src[out[i].item] && src[out[i].item].length)) lack[out[i].item] = true;
     P.lacking = Object.keys(lack);
@@ -313,8 +318,10 @@
   function leave(a, s) { if (s && s.site && s.site.w === a) s.site.w = null; }
 
   // ------------------------------------------------------------- agents
-  function home() {
-    if (houses.length) { const h = houses[Math.floor(Math.random() * houses.length)]; return centre(h); }
+  /** Where a new colonist starts: a house given its job if there is one, else any house (or the Port). */
+  function home(role) {
+    const mine = houses.filter(function (h) { return h.job === role && h.res > 0; }), pool = mine.length ? mine : houses;
+    if (pool.length) { const h = pool[Math.floor(Math.random() * pool.length)]; return centre(h); }
     return centre(world.port);
   }
   function newAgent(role, at) { return { role: role, x: at.x, y: at.y, state: 'idle', task: null, load: 0, face: 1, moving: false, working: false, pin: null }; }
@@ -331,7 +338,7 @@
     for (const role in want) {
       const mine = agents.filter(function (a) { return a.role === role; });
       for (let i = mine.length; i < want[role]; i++) {
-        const p = role === 'docker' ? centre(world.port) : home();
+        const p = role === 'docker' ? centre(world.port) : home(role);
         if (role === 'docker') { const ang = i / P.DOCKERS * Math.PI * 2; p.x += Math.cos(ang) * 1.2; p.y += Math.sin(ang) * 1.2; }
         agents.push(newAgent(role, p));
       }
@@ -489,7 +496,7 @@
         const t = findTask(a, { sites: true }) || findTask(a);
         if (t) { a.task = t; a.state = 'fetch'; return; }
       }
-      const h = a.homeAt || (a.homeAt = home());
+      const h = a.homeAt || (a.homeAt = home(a.role));
       if (dist(a, h) > 1.5) walk(a, h, dt); else a.moving = false;
       return;
     }

@@ -482,6 +482,7 @@
     if (CO.colony.active()) for (let i = 0; i < vis.length; i++) {
       const b = vis[i];
       if (b.prio) Rn.prioFlag(ox + b.x * ts + ts * 0.08, oy + b.y * ts + ts * 0.1, Math.max(5, ts * 0.55), time);
+      if (b.job && !b.site) Rn.jobBadge(ox + (b.x + b.w) * ts - ts * 0.42, oy + (b.y + b.h) * ts - ts * 0.42, Math.max(5, ts * 0.32), b.job);
     }
 
     if (ov) drawOverlay(ov, time);
@@ -542,6 +543,13 @@
     ctx.fillStyle = '#e8e0c8'; ctx.fillRect(x, y - s, lw, s);
     ctx.fillStyle = OUT; ctx.beginPath(); ctx.moveTo(x + lw, y - s - lw); ctx.lineTo(x + lw + s * 0.75 + lw * 2, y - s * 0.78 + wave * lw); ctx.lineTo(x + lw, y - s * 0.5 + lw); ctx.fill();
     ctx.fillStyle = '#e5484d'; ctx.beginPath(); ctx.moveTo(x + lw, y - s); ctx.lineTo(x + lw + s * 0.75, y - s * 0.78 + wave * lw); ctx.lineTo(x + lw, y - s * 0.5); ctx.fill();
+  };
+  /** Sylve: the job given to a house's residents, as a small square in the job's shirt colour. */
+  Rn.jobBadge = function (x, y, s, job) {
+    x = Math.round(x); y = Math.round(y); s = Math.round(s);
+    ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
+    ctx.fillStyle = Rn.shirt(job); ctx.fillRect(x, y, s, s);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x, y, s, Math.max(1, Math.round(s / 4)));
   };
   /** Sylve: dashed links from the inspected building to the colonists attached to it. */
   Rn.pinLinks = function (proj) {
