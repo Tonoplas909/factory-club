@@ -301,6 +301,23 @@
     return inspected ? [inspected] : [];
   }
 
+  /** Sylve: mark the selection (or the inspected building) as a priority, or take the priority off. */
+  I.togglePrio = function () {
+    if (!CO.colony.active()) return;
+    const list = currentTargets().filter(CO.porters.canPrio);
+    if (!list.length) { CO.emit('toast', 'Inspecte ou sélectionne d’abord un bâtiment ou un chantier.', 'info'); return; }
+    const on = !list.every(function (b) { return b.prio; });
+    CO.porters.setPrio(list, on);
+    CO.emit('toast', on ? list.length + ' prioritaire(s) : servi(s) avant le reste.' : 'Priorité retirée (' + list.length + ').', 'info');
+    CO.emit('inspect');
+  };
+  /** Centre the view on building `b` and inspect it. */
+  I.focus = function (b) {
+    if (!b || b.dead) return;
+    CO.cam.x = b.x + b.w / 2; CO.cam.y = b.y + b.h / 2; clampCam();
+    setTool('inspect'); inspected = b; selection = { rect: null, blds: [] }; CO.emit('inspect'); CO.emit('selection');
+  };
+
   I.copy = function () {
     const bp = blueprintFrom(currentTargets());
     if (!bp) { CO.emit('toast', 'Sélectionne d’abord des éléments (outil Sélection).', 'warn'); return false; }
@@ -593,6 +610,7 @@
       case 'i': CO.ui.showGuide(); break;
       case 'f': I.mirror(); break;
       case 'm': CO.minimap.toggle(); break;
+      case 'p': I.togglePrio(); break;
       case 'tab': e.preventDefault(); CO.render.toggleMode(); break;
       case 'escape':
         if (tool === 'link') endLink();

@@ -6,6 +6,14 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 17, date: '30 novembre 2026', title: 'Sylve : des habitants plus malins, et des ordres', items: [
+      'Les chantiers sont servis dans l’ordre où tu les poses : au lieu de donner quelques planches à chacun, les transporteurs finissent les matériaux du premier, puis du suivant.',
+      'Un constructeur avance au fil des livraisons (la moitié des matériaux = la moitié du travail) et part dès que les matériaux sont en route ; quand il a rattrapé les livraisons, il va chercher lui-même ce qui manque à son chantier. À plusieurs sur un chantier, ils vont plus vite. Une barre pâle montre les matériaux livrés.',
+      'Ordres (panneau Infos) : ⚑ Prioritaire (touche P, aussi pour une sélection) fait passer un chantier ou un bâtiment avant tout le reste. Habitants attitrés : des constructeurs qui ne quittent pas un chantier, ou des transporteurs qui ne portent que pour un bâtiment. Liste des ordres dans l’onglet Colonie.',
+      '4 dockers restent toujours au Port, en plus des habitants : ils distribuent son stock, lui apportent ce que l’étape demande et s’activent autour du quai. S’il n’y a plus aucun constructeur, ce sont eux qui bâtissent.',
+      'Les producteurs vont là où il y a du travail : une scierie sans bois ne garde plus d’équipe, et aucun constructeur n’est retenu quand il n’y a rien à bâtir.',
+      'Corrections : la Cabane de bûcheron ne se pose plus que sur une forêt (et la Carrière, l’Argilière, la Mine sur leur minerai) ; la pause et les outils des bâtiments sont sauvegardés ; supprimer une maison relogue ses habitants ; les maisons pleines ne monopolisent plus les transporteurs ; les faisceaux d’énergie de Kéora ne s’affichent plus sur Sylve.'
+    ] },
     { v: 16, date: '30 novembre 2026', title: 'Sylve : les constructeurs ne restent plus plantés', items: [
       'Tant qu’aucun chantier n’a reçu tous ses matériaux, les constructeurs (chemise orange) vont chercher eux-mêmes ce qui manque aux chantiers, ou aident les transporteurs, au lieu d’attendre immobiles près des huttes.',
       'Quand des chantiers attendent un matériau qui n’est plus en stock nulle part (souvent les planches), un message en bas de l’écran le dit, avec le bâtiment qui le produit, et prévient s’il n’a pas de producteurs.'

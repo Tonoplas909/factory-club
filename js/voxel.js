@@ -761,10 +761,11 @@
     const k = 'v' + dir + role + (load ? 1 : 0) + frame;
     let s = cache.get(k);
     if (!s) {
-      const m = new Model(4), shirt = role === 'builder' ? '#e8903a' : role === 'porter' ? '#4a7ad8' : '#4aa04a';
+      const m = new Model(4), shirt = CO.render.shirt(role);
       if (frame) { m.set(1, 1, 0, '#4a3a2a'); m.set(2, 2, 0, '#4a3a2a'); } else { m.set(1, 2, 0, '#4a3a2a'); m.set(2, 1, 0, '#4a3a2a'); }
       m.box(1, 1, 1, 2, 2, 2, shirt).box(1, 1, 3, 2, 2, 1, '#e8c098');
-      m.set(1, 1, 4, '#6a4a2a'); m.set(2, 1, 4, '#6a4a2a');                 // hair
+      if (role === 'docker') m.box(1, 1, 4, 2, 2, 1, '#2a3a6a');               // the Port's dockers: a sailor's cap
+      else { m.set(1, 1, 4, '#6a4a2a'); m.set(2, 1, 4, '#6a4a2a'); }        // hair
       if (load) m.box(0, 1, 2, 1, 2, 2, '#b88050');
       s = raster(rotated(m, dir));
       cache.set(k, s);

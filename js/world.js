@@ -237,6 +237,12 @@
      * Dominant ore under a w×h footprint: {id, n (covered tiles of that ore)}. Lakes and oil pools are
      * ignored (drills), unless `only` names the one ore id to count (pumps).
      */
+    /** Like countOre, but only among the ores of the list `ids` (Sylve's extractors each take their own). */
+    countOreIn: function (x, y, w, h, ids) {
+      let best = { id: 0, n: 0 };
+      for (let i = 0; i < ids.length; i++) { const c = this.countOre(x, y, w, h, CO.ORE_IDS.indexOf(ids[i])); if (c.n > best.n) best = c; }
+      return best;
+    },
     countOre: function (x, y, w, h, only) {
       const c = new Array(CO.ORE_IDS.length).fill(0);
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) c[this.oreAt(x + i, y + j)]++;
@@ -277,6 +283,8 @@
       } else if (def.kind === 'drill' && def.anywhere) { /* gatherers and wells: anywhere */ }
       else if (def.kind === 'drill' && def.fluidOre) {
         if (this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluidOre)).n === 0) return { ok: false, reason: 'Doit couvrir ' + CO.ITEMS[def.fluidOre].where };
+      } else if (def.kind === 'drill' && def.ores && !this.restoring) {   // (an old save keeps what it had)
+        if (this.countOreIn(x, y, def.w, def.h, def.ores).n === 0) return { ok: false, reason: 'Doit couvrir : ' + def.ores.map(function (k) { return (CO.ITEMS[k].place || CO.ITEMS[k].name).toLowerCase(); }).join(', ') };
       } else if (def.kind === 'drill' && this.countOre(x, y, def.w, def.h).n === 0) return { ok: false, reason: 'Doit couvrir un gisement' };
       if (def.kind === 'pump' && this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n === 0)
         return { ok: false, reason: 'Doit couvrir ' + CO.ITEMS[def.fluid].where };
@@ -314,7 +322,8 @@
           this.setTarget(b, cfg && cfg.target); break;
         case 'drill': {                                // an extractor fills cartridges from the liquid it covers
           if (def.anywhere) { b.ore = def.yields; b.n = def.w * def.h; b.acc = 0; b.out = []; b.status = 'idle'; b.rr = 0; break; }
-          const oc = def.fluidOre ? this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluidOre)) : this.countOre(x, y, def.w, def.h);
+          const oc = def.fluidOre ? this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluidOre))
+            : def.ores && this.countOreIn(x, y, def.w, def.h, def.ores).n ? this.countOreIn(x, y, def.w, def.h, def.ores) : this.countOre(x, y, def.w, def.h);
           b.ore = def.yields ? (oc.n ? def.yields : null) : CO.ORE_IDS[oc.id] || null;
           b.n = oc.n; b.acc = 0; b.out = []; b.status = 'idle'; b.rr = 0; break;
         }
@@ -422,6 +431,10 @@
       if (b.lvl > 1) o.l = b.lvl;
       if (b.site && b.site.got && Object.keys(b.site.got).length) o.sg = b.site.got;
       if (b.kind === 's_house') { o.hr = b.res; o.hf = b.food; o.hw = b.water; }
+      if (b.prio) o.pr = 1;                                         // Sylve: the player's orders and settings
+      if (b.assign > 0) o.as = b.assign;
+      if (b.paused) o.pa = 1;
+      if (b.def.crew && b.tools != null) { o.to = b.tools; if (b.toolT > 0) o.tt = Math.round(b.toolT); }
       if (b.kind === 'launch_pad' && (b.parts || b.payload)) { o.rp = b.parts; o.pl = b.payload; o.ph = b.phase; o.pt = Math.round(b.t * 100) / 100; }
       if (b.site) o.s = Math.round(b.site.p * 100) / 100;          // seconds of work already spent on the site
       if (b.site && !b.site.paid) o.g = 1;                          // ghost: not paid yet
@@ -459,6 +472,10 @@
     },
     /** Rebuild buildings from serialised data (after reset()). Invalid entries are skipped. */
     restore: function (arr) {
+      this.restoring = true;
+      try { this.restoreList(arr); } finally { this.restoring = false; }
+    },
+    restoreList: function (arr) {
       for (let i = 0; i < arr.length; i++) {
         const o = arr[i], def = BUILDINGS[o.t];
         if (!def || def.fixed || !(o.d >= 0 && o.d < 4)) continue;
@@ -466,6 +483,10 @@
         const b = this.create(o.t, o.x, o.y, o.d, { recipe: o.r, filter: o.f, target: o.k, lvl: o.l });
         if (o.s != null) this.makeSite(b, Number(o.s) || 0, !o.g);
         if (b.site && b.site.got && o.sg && typeof o.sg === 'object') for (const k in o.sg) if (b.site.need[k]) b.site.got[k] = Math.min(b.site.need[k], o.sg[k] | 0);
+        if (o.pr) b.prio = true;
+        if (o.as > 0) b.assign = Math.min(8, o.as | 0);
+        if (o.pa) b.paused = true;
+        if (b.def.crew && o.to != null) { b.tools = CO.clamp(o.to | 0, 0, 2); b.toolT = Math.max(0, Number(o.tt) || 0); }
         if (b.kind === 's_house') {
           b.res = Math.max(0, Math.min(b.def.beds, o.hr | 0)); b.water = Math.max(0, o.hw | 0); b.food = {};
           if (o.hf && typeof o.hf === 'object') for (const k in o.hf) if (CO.ITEMS[k] && CO.ITEMS[k].food) b.food[k] = Math.max(0, o.hf[k] | 0);

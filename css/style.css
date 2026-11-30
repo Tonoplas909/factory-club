@@ -40,6 +40,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .job-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .job-row .job-name { flex: 1; }
 .job-row b { min-width: 48px; text-align: center; }
+.warn-text { color: #ffb347; margin-top: 4px; }
 .auto-row { display: flex; align-items: center; gap: 4px; margin: 4px 0 8px; cursor: pointer; }
 .changelog { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 .cl-entry { padding: 8px 10px; background: #1f1f24; border: 1px solid var(--line); border-left: 4px solid var(--accent); }

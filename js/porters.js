@@ -1,26 +1,43 @@
 /*
- * porters.js — Sylve's walking colonists: porters carry everything, builders build the sites.
- * Their numbers come from the colony's jobs (colony.js). Each one is simulated: position, task, load.
+ * porters.js — Sylve's walking colonists: porters carry everything, builders build the sites, and the
+ * Port's own dockers (DOCKERS of them, always there, on top of the population) work for the Port.
+ * The numbers of porters and builders come from the colony's jobs (colony.js). Each colonist is simulated:
+ * position, task, load.
  *
  * Porters: a task = a demand (something a building lacks) + a source holding the item (the output of an
- * extractor or a machine, a warehouse, the Port). Demands, by priority:
- *   1. water and food of the houses, 2. materials of the sites, 3. inputs (and tools) of the crewed
- *   buildings and of the library, 4. what the goal and the contracts want at the Port,
- *   5. surplus: full outputs carried to the nearest warehouse (or the Port, or a market).
+ * extractor or a machine, a warehouse, the Port). Demand levels, the most urgent first:
+ *   URGENT    houses about to run out of water or food (less than two meals),
+ *   PRIORITY  everything a building or site marked as a priority by the player lacks,
+ *   SITE      materials of the sites, priority ones first and then in the order they were placed, so that
+ *             they are completed one after the other instead of all getting a little,
+ *   PRIO_OUT  outputs of the priority buildings, taken away as soon as there is one,
+ *   INPUT     inputs (and tools) of the crewed buildings and of the library, houses topped up,
+ *   PORT      what the goal and the contracts want at the Port,
+ *   SURPLUS   nearly full outputs carried to the nearest warehouse (or the Port, or a market).
  * A porter books what it will take (src._res) and what it brings (dst._inc), walks to the source, takes
  * up to CARRY items, walks to the destination and delivers. Walking: WALK cells/s × colony rate, ×def.walk
  * on roads, in straight lines over everything. If the destination disappears on the way, the load goes
  * to the Port.
- * Builders: take the nearest site whose materials are all delivered (paying a ghost when credits allow),
- * walk there and work BUILD_TIME seconds (× colony rate). While no site is ready they do not stand still:
- * they fetch what the sites lack, like a porter, or else help the porters with any task.
+ * Builders: a site can be worked on as far as its materials allow (half of them delivered = half of the
+ * work), so a builder starts as soon as enough has arrived. It takes the nearest site with work to do
+ * (priority sites first, paying a ghost when credits allow), works BUILD_TIME seconds in all (× colony rate,
+ * several builders add up) and, when it has caught up with the deliveries, fetches what its site still
+ * lacks itself. With no site to work on it brings what the sites lack, or else helps the porters.
+ * Dockers: like porters attached to the Port (they hand out its stock and bring it what the goal and the
+ * contracts want); with nothing to do for the Port, they help anywhere. They do not live in the houses.
+ * Orders, set by the player on a building or a site (b.prio, b.assign, saved with it):
+ *   priority — see PRIORITY above; builders take the site first; colony.js fills its crew first.
+ *   assign   — colonists attached to it: builders on a site (they work only there and fetch its missing
+ *              materials themselves; freed once it is built), porters on a finished building (they only
+ *              carry for it: what it needs, and its outputs to where they are wanted).
  * Agents are not saved: on load they start again from the houses (carried loads are counted in the Port,
- * see colony.pack).
+ * see colony.pack); the orders, saved on the buildings, are given out again.
  */
 (function (CO) {
   'use strict';
   const world = CO.world, ITEMS = CO.ITEMS, RECIPES = CO.RECIPES;
-  const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5, lacking: [] };
+  const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5, RANK_W: 10, MAX_ASSIGN: 8, DOCKERS: 4, lacking: [] };
+  const URGENT = 1, PRIORITY = 1.5, SITE = 2, PRIO_OUT = 2.5, INPUT = 3, PORT = 4, SURPLUS = 5;
   const agents = [];
   let ver = -1, scanT = 0, demands = [], sources = {}, houses = [];
 
@@ -38,11 +55,51 @@
   }
   function booked(b, item) { return (b._res && b._res[item]) || 0; }
   function coming(b, item) { return (b._inc && b._inc[item]) || 0; }
+  function comingAll(b) { let n = 0; for (const k in (b._inc || {})) n += b._inc[k]; return n; }
   function book(map, b, item, n) { b[map] = b[map] || {}; b[map][item] = (b[map][item] || 0) + n; if (b[map][item] <= 0) delete b[map][item]; }
   P.carry = function () { return CO.state.tech.s_carts ? P.CARRY_CARTS : P.CARRY; };
 
+  // ------------------------------------------------------------- sites
+  /** Are all the materials of a site delivered? */
+  function ready(b) {
+    const s = b.site;
+    if (!s.need) return true;
+    for (const k in s.need) if ((s.got[k] || 0) < s.need[k]) return false;
+    return true;
+  }
+  P.ready = ready;
+  /** Share of a site's materials delivered (with `onWay`: counting what porters are bringing) (1 without materials). */
+  function delivered(b, onWay) {
+    const s = b.site;
+    if (!s || !s.need) return 1;
+    let n = 0, g = 0;
+    for (const k in s.need) { n += s.need[k]; g += Math.min(s.need[k], (s.got[k] || 0) + (onWay ? coming(b, k) : 0)); }
+    return n ? g / n : 1;
+  }
+  P.delivered = function (b) { return delivered(b); };
+  /** Seconds of work the materials delivered so far allow on a site (all of them once everything is there). */
+  function allowed(b) { return ready(b) ? b.site.t : b.site.t * delivered(b); }
+  /** Work that can be done on a site right now, in seconds. */
+  function workLeft(b) { return Math.max(0, allowed(b) - b.site.p); }
+  P.workLeft = function (b) { return b.site ? workLeft(b) : 0; };
+  /** Worth walking to: with what is there and on its way, at least a quarter of its work (or all that is left). */
+  function worthIt(b) {
+    const s = b.site, f = delivered(b, true), w = (f >= 1 ? s.t : s.t * f) - s.p;
+    return w > 1e-3 && (f >= 1 || w >= Math.min(s.t - s.p, s.t * 0.25));
+  }
+  function affordable(b) { return b.site.paid || CO.state.money >= CO.fullCost(b.type, b.lvl); }
+  function pay(b) { if (!b.site.paid) { CO.state.money -= CO.fullCost(b.type, b.lvl); b.site.paid = true; } }
+
   // ------------------------------------------------------------- demands
-  /** Everything that lacks something, with its priority (lower first). `item: 'food'` = any food. */
+  /** A house: urgent up to two meals for everyone (and a little more), then topped up to its stock. */
+  function houseDemand(out, h, item, have) {
+    const stock = CO.colony.STOCK, urgent = Math.min(stock, h.res * 2 + 2);
+    if (urgent - have > 0) out.push({ b: h, item: item, n: urgent - have, prio: URGENT });
+    const top = stock - Math.max(have, urgent);
+    if (top > 0) out.push({ b: h, item: item, n: top, prio: h.prio ? PRIORITY : INPUT });
+  }
+
+  /** Everything that lacks something, with its level (lower first). `item: 'food'` = any food. */
   function scan() {
     const list = world.list, out = [], src = {};
     houses = [];
@@ -53,68 +110,92 @@
       if (s && s.length) {
         for (let k = 0; k < s.length; k++) { const it = s[k]; (src[it] = src[it] || []); if (src[it].indexOf(b) < 0) src[it].push(b); }
       }
-      if (b.site) {
-        if (!b.site.need) continue;
-        for (const k in b.site.need) {
-          const n = b.site.need[k] - (b.site.got[k] || 0) - coming(b, k);
-          if (n > 0) out.push({ b: b, item: k, n: n, prio: 2 });
-        }
-        continue;
-      }
+      if (b.site) continue;                          // sites: below, in their order
+      const lvl = b.prio ? PRIORITY : INPUT;
       if (b.kind === 's_house') {
         houses.push(b);
         if (!b.res) continue;
-        const need = CO.colony.houseNeed(b);
-        let nf = need.food, nw = need.water;
-        for (const k in (b._inc || {})) { if (k === 'water_pail') nw -= b._inc[k]; else if (isFood(k)) nf -= b._inc[k]; }
-        if (nw > 0) out.push({ b: b, item: 'water_pail', n: nw, prio: 1 });
-        if (nf > 0) out.push({ b: b, item: 'food', n: nf, prio: 1 });
+        let incW = 0, incF = 0;
+        for (const k in (b._inc || {})) { if (k === 'water_pail') incW += b._inc[k]; else if (isFood(k)) incF += b._inc[k]; }
+        houseDemand(out, b, 'water_pail', b.water + incW);
+        houseDemand(out, b, 'food', CO.colony.foodTotal(b) + incF);
       } else if (b.kind === 'machine' || b.kind === 'drill' || b.kind === 'lab') {
         if (b.def.crew && !b.paused) {
           const nt = CO.colony.TOOLS_MAX - (b.tools == null ? 1 : b.tools) - coming(b, 'tools');
-          if (nt > 0) out.push({ b: b, item: 'tools', n: nt, prio: 3, tool: true });
+          if (nt > 0) out.push({ b: b, item: 'tools', n: nt, prio: lvl, tool: true });
         }
-        if (b.kind === 'machine' && b.recipe) {
+        if (b.kind === 'machine' && b.recipe && !b.paused) {
           const rec = RECIPES[b.recipe];
           for (const k in rec.in) {
             const n = rec.in[k] * 2 - (b.inBuf[k] || 0) - coming(b, k);
-            if (n > 0) out.push({ b: b, item: k, n: n, prio: 3 });
+            if (n > 0) out.push({ b: b, item: k, n: n, prio: lvl });
           }
         } else if (b.kind === 'lab' && st.research && b.pw > 0) {
           const cost = CO.TECHS[st.research].cost;
           for (const k in cost) {
             const n = cost[k] - (st.researchProg[k] || 0) - coming(b, k);
-            if (n > 0) out.push({ b: b, item: k, n: n, prio: 3 });
+            if (n > 0) out.push({ b: b, item: k, n: n, prio: lvl });
           }
         }
       } else if (b.kind === 'port') {
         const ph = CO.getPhase(st.phase);
         for (const k in ph.need) {
           const n = ph.need[k] - (st.phaseHave[k] || 0) - coming(b, k);
-          if (n > 0) out.push({ b: b, item: k, n: n, prio: 4, noPort: true });
+          if (n > 0) out.push({ b: b, item: k, n: n, prio: PORT, noPort: true });
         }
         const c = st.contracts;
         if (c && c.active) c.active.forEach(function (a) {
           const n = a.qty - a.have - coming(b, a.item);
-          if (n > 0) out.push({ b: b, item: a.item, n: n, prio: 4, noPort: true });
+          if (n > 0) out.push({ b: b, item: a.item, n: n, prio: PORT, noPort: true });
         });
       }
     }
-    // surplus: nearly full outputs of extractors and machines go to storage
+    // sites: priority ones (or with builders attached) first, then in the order they were placed; `rank` = how
+    // many sites before this one still lack the same material (each one costs RANK_W cells of walking)
+    // Then the sites of the buildings that make a material the sites still lack (a lumber camp, a sawmill…):
+    // they go before the houses, so that the colony never spends its last planks without a way to make more.
+    const urgentSite = function (b) { return b.prio || b.assign > 0 ? 1 : 0; };
+    const wanted = {};
+    for (let i = 0; i < world.sites.length; i++) { const sb = world.sites[i]; for (const k in (sb.site.need || {})) if ((sb.site.got[k] || 0) < sb.site.need[k]) wanted[k] = true; }
+    const maker = function (b) { return makes(b.def, b.type).some(function (k) { return wanted[k]; }) ? 1 : 0; };
+    const sites = world.sites.slice().sort(function (a, b) { return urgentSite(b) - urgentSite(a) || maker(b) - maker(a) || a.id - b.id; });
+    const rank = {};
+    for (let i = 0; i < sites.length; i++) {
+      const b = sites[i];
+      if (!b.site.need) continue;
+      for (const k in b.site.need) {
+        const n = b.site.need[k] - (b.site.got[k] || 0) - coming(b, k);
+        if (n <= 0) continue;
+        const r = rank[k] || 0; rank[k] = r + 1;
+        out.push({ b: b, item: k, n: n, prio: urgentSite(b) ? PRIORITY : SITE, rank: r });
+      }
+    }
+    // outputs: the priority buildings' as soon as there is one, the others' once nearly full
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       if (b.site || (b.kind !== 'drill' && b.kind !== 'machine')) continue;
-      const s = stockOf(b), full = b.kind === 'drill' ? 3 : 6;
+      const s = stockOf(b), full = b.prio ? 1 : b.kind === 'drill' ? 3 : 6;
       if (!s || s.length < full) continue;
       let free = s.length; for (const k in (b._res || {})) free -= b._res[k];
-      if (free >= full) out.push({ b: null, from: b, item: s[0], n: free, prio: 5 });
+      if (free >= full) out.push({ b: null, from: b, item: s[0], n: free, prio: b.prio ? PRIO_OUT : SURPLUS });
     }
     out.sort(function (a, b) { return a.prio - b.prio; });
     demands = out; sources = src;
     const lack = {};
-    for (let i = 0; i < out.length; i++) if (out[i].prio === 2 && !(src[out[i].item] && src[out[i].item].length)) lack[out[i].item] = true;
+    for (let i = 0; i < out.length; i++) if (out[i].b && out[i].b.site && !(src[out[i].item] && src[out[i].item].length)) lack[out[i].item] = true;
     P.lacking = Object.keys(lack);
   }
+
+  /** Items a building of this type produces (its ores or yield for an extractor, its recipes' outputs). */
+  const makesCache = {};
+  function makes(def, type) {
+    if (makesCache[type]) return makesCache[type];
+    let out = [];
+    if (def.kind === 'drill') out = def.yields ? [def.yields] : (def.ores || []).slice();
+    else if (def.kind === 'machine') for (const id in RECIPES) if (RECIPES[id].machine === type) out = out.concat(Object.keys(RECIPES[id].out));
+    return (makesCache[type] = out);
+  }
+  P.makes = function (type) { return makes(CO.BUILDINGS[type], type); };
 
   /** Nearest place to drop a surplus `item` from `b`: a warehouse with room, the Port, or a market. */
   function sinkFor(b, item) {
@@ -133,16 +214,22 @@
     return best;
   }
 
-  /** Best task for a porter standing at `pos` (only demands of priority `only`, when given), or null. */
-  function findTask(pos, only) {
-    const cap = P.carry();
+  /**
+   * Best task for a colonist standing at `pos`, or null. Options: `pin` (attached to a building: only what
+   * it needs, or what it holds), `dst` (only what this building needs), `sites` (only materials of sites).
+   */
+  function findTask(pos, o) {
+    o = o || {};
+    const cap = P.carry(), pin = o.pin || null;
     let level = -1, best = null, bs = Infinity;
     for (let i = 0; i < demands.length; i++) {
       const d = demands[i];
-      if (only && d.prio !== only) continue;
       if (level >= 0 && d.prio > level) break;     // only the most urgent level that can be served
       if (d.n <= 0 || (d.b && d.b.dead) || (d.from && d.from.dead)) continue;
-      if (d.prio === 5) {
+      if (o.dst && d.b !== o.dst) continue;
+      if (o.sites && !(d.b && d.b.site)) continue;
+      if (d.from) {                                  // outputs to take away
+        if (pin && d.from !== pin) continue;
         const s = d.from, avail = count(stockOf(s) || [], d.item) - booked(s, d.item);
         if (avail <= 0) continue;
         const dst = sinkFor(s, d.item);
@@ -151,23 +238,33 @@
         if (score < bs) { bs = score; best = { src: s, dst: dst, item: d.item, n: Math.min(cap, avail), d: d }; level = d.prio; }
         continue;
       }
+      if (pin && d.b !== pin && !stockOf(pin)) continue;
       const items = d.item === 'food' ? Object.keys(sources).filter(isFood) : [d.item];
-      const dc = centre(d.b);
+      const dc = centre(d.b), extra = (d.rank || 0) * P.RANK_W;
       for (let q = 0; q < items.length; q++) {
         const list = sources[items[q]];
         if (!list) continue;
         for (let k = 0; k < list.length; k++) {
           const s = list[k];
           if (s === d.b || s.dead || (d.noPort && s.kind === 'port')) continue;
+          if (pin && d.b !== pin && s !== pin) continue;
           const avail = count(stockOf(s) || [], items[q]) - booked(s, items[q]);
           if (avail <= 0) continue;
-          const score = dist(pos, centre(s)) + dist(centre(s), dc);
+          const score = dist(pos, centre(s)) + dist(centre(s), dc) + extra;
           if (score < bs) { bs = score; best = { src: s, dst: d.b, item: items[q], n: Math.min(cap, d.n, avail), d: d }; level = d.prio; }
         }
       }
     }
+    // a porter attached to a workshop or an extractor keeps its outputs flowing, even when nobody asks for them
+    if (!best && pin && (pin.kind === 'machine' || pin.kind === 'drill')) {
+      const s = stockOf(pin) || [];
+      for (let i = 0; i < s.length && !best; i++) {
+        const avail = count(s, s[i]) - booked(pin, s[i]), dst = avail > 0 ? sinkFor(pin, s[i]) : null;
+        if (dst && dst !== pin) best = { src: pin, dst: dst, item: s[i], n: Math.min(cap, avail), d: null };
+      }
+    }
     if (!best) return null;
-    best.d.n -= best.n;                            // the rest of this demand stays open for others
+    if (best.d) best.d.n -= best.n;                // the rest of this demand stays open for others
     book('_res', best.src, best.item, best.n);
     book('_inc', best.dst, best.item, best.n);
     return best;
@@ -202,7 +299,7 @@
   /** What a porter could not deliver goes to the Port (stored or sold there). */
   function toPort(item, n) { for (let i = 0; i < n; i++) CO.sim.insert(world.port, item); }
 
-  /** Undo the bookings of a porter's task. */
+  /** Undo the bookings of a carrying task. */
   function release(a) {
     const t = a.task;
     if (!t) return;
@@ -210,25 +307,56 @@
     if (a.state === 'fetch' || a.state === 'deliver') book('_inc', t.dst, t.item, -t.n);
     a.task = null;
   }
+  /** A builder stops working on site `s`. */
+  function leave(a, s) { if (s && s.site && s.site.w === a) s.site.w = null; }
 
   // ------------------------------------------------------------- agents
   function home() {
     if (houses.length) { const h = houses[Math.floor(Math.random() * houses.length)]; return centre(h); }
     return centre(world.port);
   }
+  function newAgent(role, at) { return { role: role, x: at.x, y: at.y, state: 'idle', task: null, load: 0, face: 1, moving: false, working: false, pin: null }; }
+  /** Role of the colonists attached to `b`: builders on a site, porters on a building. */
+  function pinRole(b) { return b.site ? 'builder' : 'porter'; }
+  function pin(a, b) {
+    if (a.state === 'build' && a.task !== b) { leave(a, a.task); a.task = null; a.state = 'idle'; }
+    if (a.state === 'fetch' && a.task && a.task.dst !== b && a.task.src !== b) { release(a); a.state = 'idle'; }   // not loaded yet: drops it
+    a.pin = b;
+  }
   function syncAgents() {
     const j = CO.colony.jobs();
-    const want = { builder: j.builder, porter: j.porter };
+    const want = { builder: j.builder, porter: j.porter, docker: world.port ? P.DOCKERS : 0 };
     for (const role in want) {
       const mine = agents.filter(function (a) { return a.role === role; });
-      for (let i = mine.length; i < want[role]; i++) { const h = home(); agents.push({ role: role, x: h.x, y: h.y, state: 'idle', task: null, load: 0, face: 1, moving: false, working: false }); }
-      for (let i = mine.length - 1; i >= want[role]; i--) {          // too many: idle ones leave first
-        const a = mine.slice().sort(function (p, q) { return (p.task ? 1 : 0) - (q.task ? 1 : 0); })[0];
+      for (let i = mine.length; i < want[role]; i++) {
+        const p = role === 'docker' ? centre(world.port) : home();
+        if (role === 'docker') { const ang = i / P.DOCKERS * Math.PI * 2; p.x += Math.cos(ang) * 1.2; p.y += Math.sin(ang) * 1.2; }
+        agents.push(newAgent(role, p));
+      }
+      for (let i = mine.length - 1; i >= want[role]; i--) {          // too many: free and idle ones leave first
+        const a = mine.slice().sort(function (p, q) { return (p.pin ? 2 : 0) + (p.task ? 1 : 0) - (q.pin ? 2 : 0) - (q.task ? 1 : 0); })[0];
         if (a.state === 'deliver' && a.task) toPort(a.task.item, a.load);
-        if (a.state === 'build' && a.task && a.task.site && a.task.site.w === a) a.task.site.w = null;
+        if (a.state === 'build') leave(a, a.task);
         release(a);
         agents.splice(agents.indexOf(a), 1); mine.splice(mine.indexOf(a), 1);
       }
+    }
+    // orders: release the colonists whose building no longer wants them, then attach the nearest free ones
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i], b = a.pin;
+      if (b && a.role !== 'docker' && (b.dead || !(b.assign > 0) || pinRole(b) !== a.role)) a.pin = null;
+    }
+    const list = world.list;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (!(b.assign > 0)) continue;
+      const role = pinRole(b), mine = agents.filter(function (a) { return a.pin === b && a.role === role; });
+      while (mine.length > b.assign) mine.pop().pin = null;
+      const k = b.assign - mine.length;
+      if (k <= 0) continue;
+      const c = centre(b), free = agents.filter(function (a) { return a.role === role && !a.pin; });
+      free.sort(function (p, q) { return dist(p, c) - dist(q, c); });
+      for (let n = 0; n < k && n < free.length; n++) pin(free[n], b);
     }
   }
   function speedAt(x, y) {
@@ -242,15 +370,39 @@
     a.x += dx / d * step; a.y += dy / d * step; a.moving = true;
     return false;
   }
+  /** Stand next to building `b` (an attached colonist with nothing to do waits by its building). */
+  function waitBy(a, b, dt) { const c = centre(b); if (dist(a, c) > Math.max(b.w, b.h) / 2 + 0.6) walk(a, c, dt); else a.moving = false; }
 
-  function stepPorter(a, dt, canAssign) {
+  /** A docker with nothing to carry keeps busy around the Port: walks from crate to crate and handles them. */
+  function dockIdle(a, dt) {
+    const p = world.port;
+    if (a.idleT > 0) { a.idleT -= dt; a.working = true; a.moving = false; return; }
+    if (!a.spot) {
+      const side = Math.floor(Math.random() * 4), t = Math.random();
+      a.spot = side === 0 ? { x: p.x - 0.4 + t * (p.w + 0.8), y: p.y - 0.5 } : side === 1 ? { x: p.x - 0.4 + t * (p.w + 0.8), y: p.y + p.h + 0.5 }
+        : side === 2 ? { x: p.x - 0.5, y: p.y - 0.4 + t * (p.h + 0.8) } : { x: p.x + p.w + 0.5, y: p.y - 0.4 + t * (p.h + 0.8) };
+    }
+    if (walk(a, a.spot, dt)) { a.spot = null; a.idleT = 1 + Math.random() * 1.5; }
+  }
+
+  function stepPorter(a, dt, ctx) {
     a.working = false;
-    if (a.state === 'idle' || a.state === 'wander') {
-      if (canAssign.n > 0) {
-        canAssign.n--;
-        const t = findTask(a);
-        if (t) { a.task = t; a.state = 'fetch'; return; }
+    if (a.role === 'docker') a.pin = world.port;
+    else if (a.pin && (a.pin.dead || a.pin.site)) a.pin = null;
+    if (a.state === 'idle') {
+      if (ctx.n > 0) {
+        ctx.n--;
+        // a docker works for the Port first, and helps anywhere when the Port has nothing for it
+        const t = findTask(a, a.pin ? { pin: a.pin } : null) || (a.role === 'docker' ? findTask(a) : null);
+        if (t) { a.task = t; a.state = 'fetch'; a.spot = null; a.idleT = 0; return; }
       }
+      if (a.role === 'docker') {
+        // with nobody left in the colony (no house standing), the dockers build the sites themselves
+        if (CO.colony.pop() === 0 && world.sites.length) { const s = claimSite(a, ctx); if (s) { a.task = s; a.state = 'build'; return; } }
+        dockIdle(a, dt);
+        return;
+      }
+      if (a.pin) { waitBy(a, a.pin, dt); return; }
       // nothing to do: wait near the nearest warehouse (or the Port)
       const w = world.list.filter(function (b) { return b.kind === 's_store' && !b.site; }).concat([world.port]);
       let best = null, bd = Infinity;
@@ -287,35 +439,52 @@
     }
   }
 
-  /** Nearest ready site nobody builds (a ghost is paid here when credits allow), claimed by `a`; or null. */
-  function claimSite(a) {
+  /** Nearest site worth working on that nobody else builds (priority sites first), claimed by `a`; or null. */
+  function claimSite(a, ctx) {
     const sites = world.sites;
     let best = null, bd = Infinity;
     for (let i = 0; i < sites.length; i++) {
       const b = sites[i];
-      if (b.site.w && !b.site.w.gone && agents.indexOf(b.site.w) >= 0) continue;
-      if (!ready(b)) continue;
-      if (!b.site.paid && CO.state.money < CO.fullCost(b.type, b.lvl)) continue;
-      const d = dist(a, centre(b)) + (b.site.paid ? 0 : 0.5);
+      if (ctx.taken.has(b) || ctx.pinned.has(b) || !worthIt(b) || !affordable(b)) continue;
+      const d = dist(a, centre(b)) + (b.site.paid ? 0 : 0.5) - (b.prio ? 1e4 : 0);
       if (d < bd) { bd = d; best = b; }
     }
-    if (!best) return null;
-    if (!best.site.paid) { CO.state.money -= CO.fullCost(best.type, best.lvl); best.site.paid = true; }
-    best.site.w = a;
+    if (best) { pay(best); best.site.w = a; ctx.taken.add(best); }
     return best;
   }
 
-  function stepBuilder(a, dt, canAssign) {
+  function stepBuilder(a, dt, ctx) {
     a.working = false;
     if (a.state === 'fetch' || a.state === 'deliver') { carry(a, dt); return; }
+    if (a.role === 'docker') a.pin = null;           // a docker helping on a site (no builder left): back to the Port after
+    if (a.pin && (a.pin.dead || !a.pin.site)) a.pin = null;
     let s = a.state === 'build' ? a.task : null;
-    if (s && (s.dead || !s.site || s.site.w !== a)) s = null;
-    if (!s) { a.task = null; a.state = 'idle'; s = claimSite(a); }
+    if (s && (s.dead || !s.site || (a.pin && s !== a.pin))) { leave(a, s); s = null; }
+    if (s && workLeft(s) <= 1e-3) {
+      // caught up with the deliveries: fetch what the site still lacks, wait for what is on its way, or go
+      const t = ctx.n > 0 ? (ctx.n--, findTask(a, { dst: s })) : null;
+      if (t) { leave(a, s); a.task = t; a.state = 'fetch'; return; }
+      if (a.pin || comingAll(s) > 0) { waitBy(a, s, dt); return; }
+      leave(a, s); s = null;
+    }
     if (!s) {
-      // nothing ready to build: bring what a site lacks, or else lend the porters a hand
-      if (canAssign.n > 0) {
-        canAssign.n--;
-        const t = findTask(a, 2) || findTask(a);
+      a.task = null; a.state = 'idle';
+      if (a.pin) {                                   // attached to a site: only that one
+        const p = a.pin;
+        if (workLeft(p) > 1e-3 && affordable(p)) { pay(p); s = p; }
+        else {
+          if (ctx.n > 0) { ctx.n--; const t = findTask(a, { dst: p }); if (t) { a.task = t; a.state = 'fetch'; return; } }
+          waitBy(a, p, dt);
+          return;
+        }
+      } else s = claimSite(a, ctx);
+    }
+    if (!s && a.role === 'docker') { a.state = 'idle'; a.task = null; return; }
+    if (!s) {
+      // nothing to build: bring what the sites lack, or else lend the porters a hand
+      if (ctx.n > 0) {
+        ctx.n--;
+        const t = findTask(a, { sites: true }) || findTask(a);
         if (t) { a.task = t; a.state = 'fetch'; return; }
       }
       const h = a.homeAt || (a.homeAt = home());
@@ -326,19 +495,15 @@
     if (!walk(a, centre(s), dt)) return;
     a.working = true;
     const site = s.site;
-    site.p += dt * Math.max(0.2, CO.colony.rate());
-    if (site.p >= site.t) { world.finishSite(s); a.task = null; a.state = 'idle'; }
+    site.w = a;
+    site.p = Math.min(allowed(s), site.p + dt * Math.max(0.2, CO.colony.rate()));
+    if (site.p >= site.t - 1e-9 && ready(s)) {
+      s.assign = undefined;                          // the order is done: its builders are free again
+      world.finishSite(s); a.task = null; a.state = 'idle'; a.pin = null;
+    }
   }
-  /** Are all the materials of a site delivered? */
-  function ready(b) {
-    const s = b.site;
-    if (!s.need) return true;
-    for (const k in s.need) if ((s.got[k] || 0) < s.need[k]) return false;
-    return true;
-  }
-  P.ready = ready;
 
-  /** Rebuild the bookings from the agents still on a task (a removed building must not keep any). */
+  /** Rebuild the bookings from the agents still carrying (a removed building must not keep any). */
   function rebook() {
     ver = world.version;
     const list = world.list;
@@ -356,10 +521,15 @@
     if (world.version !== ver) rebook();
     scanT += dt;
     if (scanT >= P.SCAN) { scanT = 0; scan(); syncAgents(); }
-    const canAssign = { n: P.ASSIGN_PER_STEP };
+    const ctx = { n: P.ASSIGN_PER_STEP, taken: new Set(), pinned: new Set() };
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
-      if (a.role === 'porter') stepPorter(a, dt, canAssign); else stepBuilder(a, dt, canAssign);
+      if (a.state === 'build' && a.task) ctx.taken.add(a.task);
+      if (a.role === 'builder' && a.pin) ctx.pinned.add(a.pin);
+    }
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a.role === 'builder' || (a.role === 'docker' && a.state === 'build')) stepBuilder(a, dt, ctx); else stepPorter(a, dt, ctx);
     }
   };
 
@@ -371,15 +541,58 @@
   };
   /** Every agent, for the renderers. */
   P.all = function () { return agents; };
-  /** Busy porters / builders (a builder only counts while it is on a site). */
+  /** Busy colonists of a role (a builder only counts while it is on a site). */
   P.busy = function (role) {
     let n = 0;
     for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.role === role && a.task && (role !== 'builder' || a.state === 'build')) n++; }
     return n;
   };
+  /** How many colonists of a role there are right now. */
+  P.count = function (role) { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].role === role) n++; return n; };
+  /** Builders working on site `b` right now. */
+  P.buildersOn = function (b) { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].state === 'build' && agents[i].task === b) n++; return n; };
+  /** Colonists attached to `b` by the player's order (the dockers are the Port's own, not an order). */
+  P.pinnedTo = function (b) { return agents.filter(function (a) { return a.pin === b && a.role !== 'docker'; }); };
+  /** Can the player give orders to `b`? (priority: any building of Sylve but the Port; colonists: not on roads or markets) */
+  P.canPrio = function (b) { return !!b && !b.dead && !b.def.fixed && b.def.planet === 2; };
+  P.canAssign = function (b) { return !!b && !b.dead && b.def.planet === 2 && b.kind !== 's_road' && (b.site ? true : b.kind !== 'seller'); };
+  /** Set the priority of a list of buildings; returns how many changed. */
+  P.setPrio = function (list, on) {
+    let n = 0;
+    list.forEach(function (b) { if (P.canPrio(b) && !!b.prio !== !!on) { b.prio = on ? true : undefined; n++; } });
+    if (n) { scanT = P.SCAN; CO.colony.reallocate(); CO.emit('orders'); }
+    return n;
+  };
+  /** Set how many colonists are attached to `b` (0 … MAX_ASSIGN). */
+  P.setAssign = function (b, n) {
+    if (!P.canAssign(b)) return;
+    b.assign = Math.max(0, Math.min(P.MAX_ASSIGN, Math.floor(n))) || undefined;
+    scanT = P.SCAN; CO.colony.reallocate(); CO.emit('orders');
+  };
+  /** Sites a builder could do something for: not stuck on a material that is nowhere in stock (colony.js). */
+  P.activeSites = function () {
+    let n = 0;
+    const sites = world.sites;
+    for (let i = 0; i < sites.length; i++) {
+      const b = sites[i];
+      if (workLeft(b) > 1e-3 || comingAll(b) > 0 || !b.site.need) { n++; continue; }
+      let stuck = true;
+      for (const k in b.site.need) if ((b.site.got[k] || 0) < b.site.need[k] && P.lacking.indexOf(k) < 0) { stuck = false; break; }
+      if (!stuck) n++;
+    }
+    return n;
+  };
+  /** Builders and porters the player's orders ask for (colony.js keeps at least that many). */
+  P.ordered = function () {
+    const out = { builder: 0, porter: 0, sites: 0 }, list = world.list;
+    for (let i = 0; i < list.length; i++) { const b = list[i]; if (b.assign > 0) { out[pinRole(b)] += b.assign; if (b.site) out.sites++; } }
+    return out;
+  };
   /** A building removed: what its site had received (or half of its materials, once built) goes to the Port. */
   P.refund = function (b) {
-    if (!b.def.build || CO.planet(world.planet).transport !== 'walkers') return;
+    if (CO.planet(world.planet).transport !== 'walkers') return;
+    if (b.kind === 's_house') CO.colony.rehouse(b);
+    if (!b.def.build) return;
     if (b.site) { for (const k in (b.site.got || {})) toPort(k, b.site.got[k]); }
     else for (const k in b.def.build) toPort(k, Math.floor(b.def.build[k] / 2));
   };

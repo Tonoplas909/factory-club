@@ -7,7 +7,10 @@
  *   residents (+10 % for those whose house has two kinds of food), speeds up or slows down every job.
  * - Residents come while there are free beds and the rate is high; they leave if the rate stays too low.
  * - Jobs: builders and porters walk (porters.js); producers are only counted, given to the buildings
- *   that need a crew (def.crew, more with the upgrade levels), food and water first.
+ *   that need a crew (def.crew, more with the upgrade levels) and have work to do right now (an idle
+ *   workshop without inputs, or one whose outputs are full, keeps nobody), priority buildings first,
+ *   then food and water. The player's orders (colonists attached to a building, porters.js) are always
+ *   covered by the automatic split. The Port's dockers (porters.js) are on top of the population.
  * - The work factor of each building goes into b.pw, which the machines and extractors already use
  *   (speed × pw, status 'nopower' when it is 0): crew present / crew needed × rate × tools.
  * - Tools: each crewed building keeps up to TOOLS_MAX tools and wears one every TOOL_WEAR seconds of
@@ -20,7 +23,7 @@
     MEAL: 60, STOCK: 12, ARRIVE: 30, LEAVE_AFTER: 90, LEAVE_EVERY: 30, TOOLS_MAX: 2, TOOL_WEAR: 600,
     CREW_LVL: [1, 1.5, 2]
   };
-  let rate = 1, jobs = { builder: 0, porter: 0, producer: 0, idle: 0, need: 0 }, jobT = 0, cache = { pop: 0, beds: 0 };
+  let hadSites = false, rate = 1, jobs = { builder: 0, porter: 0, producer: 0, idle: 0, need: 0 }, jobT = 0, cache = { pop: 0, beds: 0 };
 
   C.active = function () { return CO.planet(world.planet).grid === 'crew'; };
   C.fresh = function () { return { auto: true, want: { builder: 1, porter: 2 }, arrT: 0, lowT: 0, leaveT: 0, warned: false, arrived: 0, left: 0 }; };
@@ -37,6 +40,15 @@
   C.setAuto = function (on) { S().auto = !!on; jobT = 99; };
   /** Manual job count (builders or porters); producers take the rest. */
   C.setJob = function (role, n) { const s = S(); s.auto = false; s.want[role] = Math.max(0, Math.floor(n)); jobT = 99; };
+  /** Split the jobs again at the next step (after an order of the player). */
+  C.reallocate = function () { jobT = 99; };
+  /** Has building `b` work for a crew right now? (paused, idle for lack of inputs or blocked: no) */
+  function canWork(b) {
+    if (b.paused) return false;
+    if (b.kind === 'lab') return !!CO.state.research;
+    return b.status !== 'idle' && b.status !== 'blocked';
+  }
+  C.canWork = canWork;
 
   /** Food items in a house (kinds with stock > 0). */
   function foodKinds(h) { let n = 0; for (const k in h.food) if (h.food[k] > 0) n++; return n; }
@@ -67,25 +79,33 @@
   function allocate() {
     const s = S(), pop = cache.pop;
     const crewed = world.list.filter(function (b) { return !b.site && b.def.crew; });
-    crewed.sort(function (a, b) { return (vital(b) ? 1 : 0) - (vital(a) ? 1 : 0) || a.id - b.id; });
-    let need = 0;
-    for (let i = 0; i < crewed.length; i++) if (!crewed[i].paused) need += C.crewNeed(crewed[i]);
+    crewed.sort(function (a, b) { return (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (vital(b) ? 1 : 0) - (vital(a) ? 1 : 0) || a.id - b.id; });
+    let need = 0, active = 0, idleB = 0;
+    for (let i = 0; i < crewed.length; i++) {
+      const b = crewed[i];
+      if (b.paused) continue;
+      need += C.crewNeed(b);
+      if (canWork(b)) active += C.crewNeed(b); else idleB++;
+    }
+    const ord = CO.porters ? CO.porters.ordered() : { builder: 0, porter: 0, sites: 0 };
     let B, T, P;
     if (s.auto) {
-      const sites = world.sites.length;
-      B = pop <= 0 ? 0 : Math.max(1, Math.min(sites, Math.ceil(pop * 0.25)));
-      if (!sites) B = Math.min(B, 1);
+      // builders: one per site that can move forward (not stuck on a material nowhere in stock), at most 30 %
+      const sites = world.sites.length, live = CO.porters ? CO.porters.activeSites() : sites;
+      B = sites && pop > 0 ? Math.max(1, Math.min(live, Math.ceil(pop * 0.3))) : 0;
+      B = Math.min(pop, Math.max(B, ord.builder + (live > ord.sites ? 1 : 0)));   // the orders, plus one free builder for the other sites
       const R = Math.max(0, pop - B);
-      P = Math.min(need, Math.max(0, R - Math.max(1, Math.ceil(R * 0.3))));
+      const reserve = Math.min(R, Math.max(1, ord.porter + (ord.porter ? 1 : 0), Math.ceil(R * 0.3)));
+      P = Math.min(active, R - reserve);
       T = R - P;
     } else {
       B = Math.min(pop, s.want.builder); T = Math.min(pop - B, s.want.porter);
-      P = Math.min(need, pop - B - T);
+      P = Math.min(active, pop - B - T);
     }
-    jobs = { builder: B, porter: T, producer: P, idle: Math.max(0, pop - B - T - P), need: need };
+    jobs = { builder: B, porter: T, producer: P, idle: Math.max(0, pop - B - T - P), need: active, needAll: need, idleBuildings: idleB };
     let left = P;
     for (let i = 0; i < crewed.length; i++) {
-      const b = crewed[i], n = b.paused ? 0 : C.crewNeed(b);
+      const b = crewed[i], n = canWork(b) ? C.crewNeed(b) : 0;
       b.crew = Math.min(n, left); left -= b.crew;
     }
   }
@@ -120,7 +140,7 @@
           const d = Math.hypot(h.x - px, h.y - py);
           if (d < bd) { bd = d; best = h; }
         }
-        if (best) { best.res++; s.arrived++; cache.pop++; CO.emit('colony'); }
+        if (best) { best.res++; s.arrived++; cache.pop++; jobT = 99; CO.emit('colony'); }
       }
     }
     if (rate < 0.4 && pop > 0) {
@@ -134,12 +154,14 @@
         if (s.leaveT >= C.LEAVE_EVERY) {
           s.leaveT = 0;
           const h = hs.filter(function (x) { return x.res > 0; }).sort(function (a, b) { return a.sat - b.sat; })[0];
-          if (h) { h.res--; s.left++; cache.pop--; CO.emit('toast', 'Un habitant a quitté la colonie (faim ou soif).', 'warn'); CO.emit('colony'); }
+          if (h) { h.res--; s.left++; cache.pop--; jobT = 99; CO.emit('toast', 'Un habitant a quitté la colonie (faim ou soif).', 'warn'); CO.emit('colony'); }
         }
       }
     } else { s.lowT = 0; s.leaveT = 0; s.warned = false; }
 
-    // jobs, every 2 s (or at once after a change of settings)
+    // jobs, every 2 s (or at once after a change of settings, or when the first site appears / the last one goes)
+    const anySite = world.sites.length > 0;
+    if (anySite !== hadSites) { hadSites = anySite; jobT = 99; }
     jobT += dt;
     if (jobT >= 2) { jobT = 0; allocate(); }
 
@@ -158,6 +180,25 @@
         if (b.toolT >= C.TOOL_WEAR && b.tools > 0) { b.toolT = 0; b.tools--; CO.sim.countUsed('tools', 1); }
       }
     }
+  };
+
+  /**
+   * A house is being removed: its residents move to the nearest houses with free beds (those who find none
+   * leave the colony), and its food and water go to the Port. Returns how many had to leave.
+   */
+  C.rehouse = function (h) {
+    if (!C.active() || h.kind !== 's_house' || h.site) return 0;
+    let n = h.res || 0;
+    const others = houses().filter(function (o) { return o !== h && o.res < o.def.beds; });
+    others.sort(function (a, b) { return Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y); });
+    for (let i = 0; i < others.length && n > 0; i++) { const o = others[i], k = Math.min(n, o.def.beds - o.res); o.res += k; n -= k; }
+    h.res = 0;
+    for (let i = 0; i < (h.water || 0); i++) CO.sim.insert(world.port, 'water_pail');
+    for (const k in (h.food || {})) for (let i = 0; i < h.food[k]; i++) CO.sim.insert(world.port, k);
+    h.water = 0; h.food = {};
+    if (n > 0) { S().left += n; CO.emit('toast', n + ' habitant(s) sans lit ont quitté la colonie.', 'warn'); }
+    jobT = 99;
+    return n;
   };
 
   /** First landing: residents in the two huts placed next to the Port, and the Port's starting stock. */

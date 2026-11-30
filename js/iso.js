@@ -260,6 +260,7 @@
       }
       ctx.globalAlpha = alpha;
       drawBody(b, spr, time);
+      if (b.prio && CO.colony.active()) { const q = P(b.x + 0.3, b.y + 0.3, heightOf(b) * (b.site ? 0.3 : 1) + 0.2); CO.render.prioFlag(q[0], q[1], Math.max(6, ts * 0.6), time); }
       if (!b.site) {
         decorate(b, time);
         if (CO.render.noPower(b)) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.45); CO.render.bolt(q[0], q[1], Math.max(8, ts * 0.5), time); }
@@ -296,7 +297,7 @@
     drawn.push({ b: b, s: spr, x: at[0], y: at[1] });
     ctx.globalAlpha = a;
     if (!b.site) return;
-    const working = !!(b.site.w && b.site.w.building), lw = Math.max(1, Math.round(ts / 16));
+    const working = !!(b.site.w && (b.site.w.building || b.site.w.working)), lw = Math.max(1, Math.round(ts / 16));
     if (!b.site.paid) {                                  // ghost: blue tint and frame, waiting for credits
       foot(b, 'rgba(110,160,255,0.18)', 'rgba(150,190,255,0.85)', lw, [Math.max(2, ts * 0.12), Math.max(2, ts * 0.12)]);
       return;
@@ -304,9 +305,11 @@
     ctx.save(); ctx.lineDashOffset = working ? -time * ts * 0.8 : 0;
     foot(b, null, working ? ACC : 'rgba(255,211,127,0.55)', lw, [Math.max(2, ts * 0.2), Math.max(2, ts * 0.14)]);
     ctx.restore();
-    if (b.site.p > 0) {
+    const mat = b.site.need ? CO.porters.delivered(b) : 1;
+    if (b.site.p > 0 || mat < 1) {                       // Sylve: the materials delivered (pale) under the work done
       const c = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.25), bw = Math.max(ts * 0.8, b.w * hw), bh = Math.max(2, Math.round(ts * 0.08));
       ctx.fillStyle = OUT; ctx.fillRect(Math.round(c[0] - bw / 2) - 1, Math.round(c[1]) - 1, Math.round(bw) + 2, bh + 2);
+      if (mat < 1) { ctx.fillStyle = 'rgba(232,224,200,0.45)'; ctx.fillRect(Math.round(c[0] - bw / 2), Math.round(c[1]), Math.round(bw * mat), bh); }
       ctx.fillStyle = ACC; ctx.fillRect(Math.round(c[0] - bw / 2), Math.round(c[1]), Math.round(bw * b.site.p / b.site.t), bh);
     }
   }
@@ -457,9 +460,10 @@
       ctx.fillStyle = '#84f491'; ctx.fillRect(x - Math.ceil(u / 2), y - u, u, u);
     }
   }
-  /** Sylve's colonists: porters (blue) with their load, builders (orange) hammering at their site. */
+  /** Sylve's colonists: porters (blue) with their load, builders (orange) hammering at their site, dockers (white). */
   function drawColonists(time) {
     const as = CO.porters.all();
+    CO.render.pinLinks(function (x, y) { return P(x, y, 0.5); });
     for (let i = 0; i < as.length; i++) {
       const a = as[i], g = P(a.x, a.y, 0);
       if (g[0] < -ts * 2 || g[0] > cw + ts * 2 || g[1] < -ts * 3 || g[1] > ch + ts) continue;
@@ -470,6 +474,11 @@
       const fr = a.moving ? Math.floor(time * 8 + i) % 2 : 0, hop = a.working ? Math.abs(Math.sin(time * 10 + i)) * 0.08 : 0;
       blit(V.villager(dir, a.role, a.load > 0, fr), a.x, a.y, hop, 2, 2, 0);
       if (a.load > 0 && a.task) { const q = P(a.x, a.y, 0.9); drawIcon(a.task.item, q[0], q[1], ts * 0.28); }
+      else if (a.pin && a.role !== 'docker') {           // attached by an order: a small white mark above the head
+        const q = P(a.x, a.y, 0.95), m = Math.max(2, Math.round(ts * 0.1));
+        ctx.fillStyle = OUT; ctx.fillRect(Math.round(q[0] - m / 2) - 1, Math.round(q[1]) - 1, m + 2, m + 2);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(q[0] - m / 2), Math.round(q[1]), m, m);
+      }
     }
   }
   function drawWorkers(time) {

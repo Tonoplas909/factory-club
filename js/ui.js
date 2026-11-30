@@ -134,7 +134,7 @@
       row('Sélection → Infos', 'Une recette (ou un filtre) par type de bâtiment sélectionné, appliquée à tous d’un coup (une seule annulation)'),
       row('Catapulte magnétique', 'Inspecte la catapulte de départ, « Choisir la cible », puis clique sur celle d’arrivée (48 cases max)'),
       row('Recherche', '« + File d’attente » enchaîne les recherches ; les laboratoires mettent en réserve ce qui servira plus tard'),
-      row('Sylve', 'Le 3e monde : pas d’électricité ni de convoyeurs. Les habitants construisent, produisent et portent tout ; nourris-les (eau et nourriture dans leurs maisons). Onglet Colonie pour les métiers, Chemins pour marcher plus vite, Entrepôts pour les surplus'),
+      row('Sylve', 'Le 3e monde : pas d’électricité ni de convoyeurs. Les habitants construisent, produisent et portent tout ; nourris-les (eau et nourriture dans leurs maisons). 4 dockers restent toujours au Port. Ordres : ⚑ Prioritaire (P) et habitants attitrés, dans Infos. Onglet Colonie pour les métiers, Chemins pour marcher plus vite, Entrepôts pour les surplus'),
       row('Programme orbital', 'Recherche Astronautique : le Pas de tir reçoit 10 Modules de fusée et un Satellite ou une Sonde profonde, assemble la fusée et la lance. Les missions (onglet Station) donnent des bonus permanents : machines, foreuses, terrains moins chers, générateurs'),
       row('Drones', 'Recherche Drones logistiques : un Port de drones (portée 24 cases) envoie ses 4 drones chercher les objets des Coffres d’envoi (remplis par convoyeur) pour les porter aux Coffres de demande (objet choisi dans Infos, jusqu’à 40), qui les sortent par leur flèche'),
       row('Planètes', 'Les 8 extensions de la station terminées, la flèche ▶ au-dessus de l’image (onglet Station) emmène sur Kéora, où rien de la Terre n’existe : autre carte, autres minerais, liquides en cartouches, autres machines et recherches, et un portail stellaire à construire. La flèche ◀ ramène sur la Terre ; la planète quittée est en pause. Argent et ouvriers suivent'),
@@ -148,6 +148,8 @@
       row('Plans', 'Onglet Plans : garde une sélection comme plan nommé (commun à toutes tes parties) et repose-la quand tu veux'),
       row('Fantômes', 'Sans assez de crédits, ce que tu poses devient un fantôme bleu : un ouvrier le paie et le construit dès que les crédits arrivent. Le supprimer ne rembourse rien (il n’a rien coûté)'),
       row('M', 'Afficher / masquer la minicarte (en haut à droite) : un clic ou un glissé dessus déplace la caméra'),
+      row('P (Sylve)', 'Rendre prioritaire le bâtiment inspecté ou la sélection (ou retirer la priorité) : ses matériaux, ses matières et son équipe passent avant le reste'),
+      row('Ordres (Sylve)', 'Dans Infos : ⚑ Prioritaire, et des habitants attitrés : constructeurs sur un chantier (ils n’en bougent pas et vont chercher eux-mêmes ce qui manque), transporteurs sur un bâtiment (ils ne portent que pour lui). Liste des ordres dans l’onglet Colonie'),
       row('Tab', 'Changer de vue : isométrique (voxels) ou vue de dessus — un bâtiment haut devient transparent quand la souris passe derrière'),
       row('Ouvriers', 'Un bâtiment posé est un chantier : un ouvrier part du Port le construire. Recrute-en d’autres dans l’onglet Station'),
       row('Terrain', 'Clic sur une parcelle assombrie qui touche ton terrain pour l’acheter (chaque achat coûte 25 % de plus que le précédent)'),
@@ -347,20 +349,45 @@
     return '';
   }
   /** Sylve: sites waiting for a material that is nowhere in stock, and who should make it. */
-  const RAW_MAKER = { wood: 's_lumber', stone_s: 's_quarry', clay: 's_claypit', copper_s: 's_mine', bog_iron: 's_mine', gold: 's_mine' };
+  function makerOf(item) {
+    for (const t in BUILDINGS) if (BUILDINGS[t].planet === 2 && CO.porters.makes(t).indexOf(item) >= 0) return t;
+    return null;
+  }
   function lackHint() {
     const lack = CO.porters.lacking;
     if (!lack || !lack.length) return '';
-    const item = lack[0], list = CO.world.list;
-    let maker = RAW_MAKER[item];
-    if (!maker) for (const r in CO.RECIPES) if (CO.RECIPES[r].out[item] && CO.BUILDINGS[CO.RECIPES[r].machine].planet === 2) { maker = CO.RECIPES[r].machine; break; }
-    const names = lack.map(function (k) { return CO.ITEMS[k].name.toLowerCase(); }).join(', ');
+    const list = CO.world.list, lname = function (k) { return itemName(k).toLowerCase(); }, names = lack.map(lname).join(', ');
+    // a deadlock: the building that would make a missing material is itself a site waiting for a missing
+    // material, whose own maker is stuck the same way… back to the first one
+    const stuckSite = function (item, seen) {
+      const mt = makerOf(item);
+      if (!mt || list.some(function (b) { return b.type === mt && !b.site; })) return null;
+      const site = list.find(function (b) { return b.type === mt && b.site; });
+      if (!site || !site.site.need) return null;
+      const miss = Object.keys(site.site.need).filter(function (k) { return (site.site.got[k] || 0) + ((site._inc && site._inc[k]) || 0) < site.site.need[k] && lack.indexOf(k) >= 0; });
+      if (!miss.length) return null;
+      seen = seen.concat([item]);
+      return miss.every(function (k) { return seen.indexOf(k) >= 0 || stuckSite(k, seen); }) ? { site: site, mt: mt, miss: miss } : null;
+    };
+    for (let i = 0; i < lack.length; i++) {
+      const dl = stuckSite(lack[i], []);
+      if (!dl) continue;
+      const mt = dl.mt, miss = dl.miss;
+      return '⛔ Blocage : plus de ' + lname(lack[i]) + ' en stock, et le chantier « ' + BUILDINGS[mt].name + ' », qui en ferait, attend lui-même : ' + miss.map(lname).join(', ') + '. Supprime un autre chantier (ses matériaux reviennent au Port) : ils iront d’abord à lui.';
+    }
+    const item = lack[0], maker = makerOf(item);
     let tip = '';
     if (maker) {
-      const mk = CO.BUILDINGS[maker], built = list.filter(function (b) { return b.type === maker && !b.site; });
-      if (!built.length) tip = ' Bâtiment qui en produit : ' + mk.name + '.';
-      else if (built.every(function (b) { return b.paused || !b.crew; })) tip = ' « ' + mk.name + ' » n’a aucun producteur : construis des Huttes, ou baisse les transporteurs (onglet Colonie).';
-      else tip = ' « ' + mk.name + ' » en produit : les chantiers seront servis dès qu’il y en aura.';
+      const mk = BUILDINGS[maker], built = list.filter(function (b) { return b.type === maker && !b.site; });
+      const working = built.filter(function (b) { return !b.paused && b.status === 'work'; });
+      if (!built.length) tip = list.some(function (b) { return b.type === maker && b.site; }) ? ' « ' + mk.name + ' » est en chantier : il passe avant les autres.' : ' Bâtiment qui en produit : ' + mk.name + '.';
+      else if (working.length) tip = ' « ' + mk.name + ' » en produit : les chantiers seront servis dès qu’il y en aura.';
+      else if (built.every(function (b) { return b.paused; })) tip = ' « ' + mk.name + ' » est en pause.';
+      else if (built.some(function (b) { return !b.paused && b.status === 'nopower'; })) tip = ' « ' + mk.name + ' » n’a aucun producteur : construis des Huttes, baisse les transporteurs (onglet Colonie) ou rends-le prioritaire (P).';
+      else {
+        const b0 = built.find(function (b) { return !b.paused && b.recipe; }), rec = b0 ? RECIPES[b0.recipe] : null;
+        tip = rec && Object.keys(rec.in).length ? ' « ' + mk.name + ' » attend ses matières : ' + Object.keys(rec.in).map(lname).join(', ') + '.' : ' « ' + mk.name + ' » ne produit pas : vérifie sa recette.';
+      }
     }
     return '⏳ Des chantiers attendent : ' + names + ' (plus rien en stock).' + tip;
   }
@@ -533,7 +560,10 @@
       h('div', { class: 'need-top' }, h('span', { text: owned + ' parcelles sur ' + st.land.length }), h('b', { text: 'Prochaine : ' + CO.fmt(CO.landPrice()) + ' ¢' })),
       h('p', { class: 'small', text: 'Clique sur une parcelle assombrie qui touche ton terrain pour l’acheter. Chaque achat coûte 25 % de plus que le précédent. ' + P.far }))));
     const wp = CO.workerPrice();
-    body.appendChild(section('Ouvriers', h('div', null,
+    if (CO.colony.active()) body.appendChild(section('Habitants', h('div', null,
+      h('p', { class: 'small', text: 'Sur Sylve, pas d’ouvriers volants : ce sont les habitants qui construisent, portent et produisent, plus les 4 dockers du Port. Métiers et ordres : onglet Colonie.' }),
+      ghostLine())));
+    else body.appendChild(section('Ouvriers', h('div', null,
       h('div', { class: 'need-top' }, h('span', { text: st.workers + ' ouvrier(s) sur ' + CO.WORKERS.max }), h('b', { text: wp == null ? 'Équipe au complet' : 'Recrue : ' + CO.fmt(wp) + ' ¢' })),
       h('p', { class: 'small', text: 'Chaque bâtiment posé est un chantier : un ouvrier part du Port, vole jusqu’à lui et le construit (de ' + fmtTime(CO.BUILD_TIME.belt) + ' pour un convoyeur à ' + fmtTime(CO.BUILD_TIME.spaceyard) + ' pour un Chantier spatial). Plus d’ouvriers = plus de chantiers en même temps.' }),
       h('p', { class: 'small', text: 'Sans assez de crédits, ce que tu poses devient un fantôme (bleu) : un ouvrier le paie et le construit dès que les crédits arrivent.' }),
@@ -614,7 +644,8 @@
           h('p', { text: Q.desc }),
           h('p', { class: 'small', text: 'Ni convoyeurs, ni électricité, ni ouvriers volants : six colons arrivent avec toi, dans deux huttes près du Port. Ce sont eux qui construisent, qui produisent et qui portent tout, à pied.' }),
           h('p', { class: 'small', text: 'Chaque habitant boit et mange une fois par minute, dans le stock de sa maison. Le bien-être (en haut) accélère ou ralentit tout le travail ; trop bas trop longtemps, des habitants s’en vont. Avec des lits libres et la colonie nourrie, il en arrive de nouveaux.' }),
-          h('p', { class: 'small', text: 'Onglet Colonie : constructeurs, transporteurs et producteurs, répartis automatiquement (ou à la main). Chaque bâtiment a besoin de son équipe et d’outils. Les transporteurs choisissent seuls quoi porter : les maisons d’abord, puis les chantiers (chaque bâtiment demande ses matériaux), les machines, le Port. Les Chemins les font marcher deux fois plus vite, les Entrepôts gardent les surplus.' }),
+          h('p', { class: 'small', text: 'Onglet Colonie : constructeurs, transporteurs et producteurs, répartis automatiquement (ou à la main). Chaque bâtiment a besoin de son équipe et d’outils. Les transporteurs choisissent seuls quoi porter : les maisons d’abord, puis les chantiers (dans l’ordre où tu les poses : ils sont finis l’un après l’autre), les machines, le Port. 4 dockers restent toujours au Port. Les Chemins les font marcher deux fois plus vite, les Entrepôts gardent les surplus.' }),
+          h('p', { class: 'small', text: 'Tu peux donner des ordres (panneau Infos) : ⚑ Prioritaire (touche P) fait passer un chantier ou un bâtiment avant tout le reste, et tu peux lui attitrer des constructeurs ou des transporteurs qui ne travaillent que pour lui.' }),
           h('p', { class: 'small', text: 'Pour commencer : un Cueilleur et un Puits près des huttes, une Cabane de bûcheron sur une forêt, une Scierie, puis des Huttes. Objectif : ' + Q.phases.length + ' étapes ' + Q.goalOf + '.' })),
           [{ label: 'C’est parti !', primary: true }]);
         UI.modalAnim = { cv: cv, phase: 0, planet: k };
@@ -871,7 +902,13 @@
   function pill(cls, text) { return h('span', { class: 'pill ' + cls }, h('i'), text); }
 
   function statusPill(b) {
-    if (b.site && b.site.need && !CO.porters.ready(b)) return pill('warn', 'Attend ses matériaux');
+    if (b.site && CO.colony.active()) {
+      if (!b.site.paid) return pill('info', 'Fantôme : attend des crédits');
+      const on = CO.porters.buildersOn(b), pct = Math.round(CO.porters.delivered(b) * 100), mat = pct < 100 ? ' · matériaux ' + pct + ' %' : '';
+      if (on) return pill('good', 'En construction' + (on > 1 ? ' (' + on + ')' : '') + mat);
+      if (CO.porters.workLeft(b) > 1e-3) return pill('warn', 'Attend un constructeur' + mat);
+      return pill('warn', 'Attend ses matériaux · ' + pct + ' %');
+    }
     if (b.paused) return pill('info', 'En pause');
     if (!b.site && b.def.crew && b.status === 'nopower') return pill('off', 'Pas d’équipe');
     if (b.kind === 's_house') return b.sat >= 0.9 ? pill('good', b.res + ' / ' + b.def.beds + ' habitants') : pill('warn', b.res + ' / ' + b.def.beds + ' · faim ou soif');
@@ -963,9 +1000,13 @@
     }
   }
   function statusHelp(b) {
-    if (b.site && b.site.need && !CO.porters.ready(b)) return 'Les transporteurs (et les constructeurs libres) apportent ses matériaux (ci-dessous) ; ensuite un constructeur vient le bâtir. S’ils manquent, produis-les ou garde-en au Port.';
-    if (CO.colony.active() && b.site) return CO.porters.busy('builder') >= CO.colony.jobs().builder ? 'Tous les constructeurs sont occupés : il sera bâti dès qu’un se libère (onglet Colonie).' : 'Un constructeur est en route.';
-    if (!b.site && b.def.crew && b.status === 'nopower' && !b.paused) return 'Pas assez de producteurs pour son équipe : construis des maisons et nourris la colonie, ou mets d’autres bâtiments en pause (onglet Colonie).';
+    if (CO.colony.active() && b.site) {
+      if (!b.site.paid) return 'Posé sans assez de crédits : un constructeur le paiera (' + CO.fmt(CO.fullCost(b.type, b.lvl)) + ' ¢) en s’y mettant, dès que tu les auras.';
+      if (!CO.porters.ready(b)) return 'Les transporteurs apportent ses matériaux (ci-dessous) : les chantiers prioritaires d’abord, puis dans l’ordre où tu les as posés. Un constructeur avance au fil des livraisons (la moitié des matériaux = la moitié du travail). ⚑ Prioritaire (ou touche P) pour le faire passer avant les autres.';
+      return CO.porters.buildersOn(b) ? 'Tous ses matériaux sont là : encore ' + fmtTime(Math.max(0, b.site.t - b.site.p)) + ' de travail (plus vite à plusieurs).' : 'Tous ses matériaux sont là : il attend un constructeur libre. Attitre-lui des constructeurs (ci-dessous) pour qu’il passe en premier.';
+    }
+    if (!b.site && b.def.crew && b.status === 'nopower' && !b.paused) return 'Pas assez de producteurs pour son équipe : construis des maisons et nourris la colonie, rends-le prioritaire (P), ou mets d’autres bâtiments en pause.';
+    if (CO.colony.active() && !b.site && b.def.crew && !b.paused && b.status === 'idle' && b.kind === 'machine' && b.recipe) return 'Il attend ses matières : sans travail, il ne garde pas d’équipe (les producteurs vont là où il y a du travail). Attitre-lui un transporteur pour qu’on le serve en premier.';
     if (!b.site && b.def.crew && b.tools === 0) return 'Plus d’outils : il travaille deux fois moins vite. Une Forge en fabrique (fer + planche), les transporteurs les apportent.';
     if (b.kind === 's_house' && b.sat < 0.9) return 'Il manque de l’eau ou de la nourriture : plus de Puits, de Cueilleurs ou de Pêcheurs près d’ici, et des transporteurs.';
     if (b.site && !b.site.paid) return 'Posé sans assez de crédits : un ouvrier viendra le payer (' + CO.fmt(b.def.cost) + ' ¢) et le construire dès que tu les auras.';
@@ -1086,6 +1127,17 @@
     });
     if (swaps.children.length) body.appendChild(section('Convoyeurs', h('div', null, swaps,
       h('div', { class: 'small', text: 'Remplacés sur place, sans attendre les ouvriers : ils gardent leur sens et les objets qu’ils portent. Ctrl+Z annule (remboursé).' }))));
+    if (CO.colony.active()) {                          // Sylve: priority for the whole selection
+      const pr = selection.filter(CO.porters.canPrio);
+      if (pr.length) {
+        const all = pr.every(function (b) { return b.prio; });
+        body.appendChild(section('Ordres', h('div', null,
+          h('button', { class: 'btn' + (all ? '' : ' primary'), text: all ? 'Retirer la priorité (' + pr.length + ')' : '⚑ Rendre prioritaires (' + pr.length + ')', onclick: function () {
+            CO.porters.setPrio(pr, !all); renderSide(true);
+          } }),
+          h('div', { class: 'small', text: 'Les prioritaires sont servis avant le reste : matériaux des chantiers, matières des bâtiments, équipes. Touche P.' }))));
+      }
+    }
     const byType = {};
     selection.forEach(function (b) { if (!b.dead) (byType[b.type] = byType[b.type] || []).push(b); });
     Object.keys(byType).forEach(function (t) {
@@ -1163,6 +1215,7 @@
 
     if (b.site && b.site.need && Object.keys(b.site.need).length) body.appendChild(section('Matériaux', costRow(b.site.need, b.site.got)));
     colonyInfo(body, b);
+    ordersInfo(body, b);
     if (b.site) {                                  // a site: only its progress (and, for machines, the recipe to preset)
       body.appendChild(section('Construction', progressBar(b, function () { return b.site ? b.site.p / b.site.t : 1; })));
       if (b.kind !== 'machine') return;
@@ -1374,7 +1427,7 @@
       if (net) rows.push(kv('Vitesse', Math.round((b.pw || 0) * 100) + ' %'));
       else rows.push(h('div', { class: 'small', style: 'color:#b9a8ff', text: tubes ? 'Aucun faisceau d’énergie ne le traverse, et il ne touche aucun bâtiment alimenté.' : 'Non raccordé : aucun poteau, générateur ou Port ne le touche, ni aucun bâtiment alimenté.' }));
       body.appendChild(section('Énergie', h('div', { class: 'icard flat' }, rows.concat(net ? netRows(net) : []))));
-    } else if (b.kind === 'generator' || b.kind === 'pole' || b.kind === 'port' || b.kind === 'kaccu' || b.kind === 'kprism' || b.kind === 'ksplit') {
+    } else if (!CO.colony.active() && (b.kind === 'generator' || b.kind === 'pole' || b.kind === 'port' || b.kind === 'kaccu' || b.kind === 'kprism' || b.kind === 'ksplit')) {
       const rows = [];
       if (b.def.gen) rows.push(kv('Puissance', CO.fmt(Math.round(b.def.gen * (b.kind === 'port' ? 1 : CO.lvlSpeed(b)))) + ' kW' + (b.def.light ? ' en plein jour' : '')));
       if (b.def.light) rows.push(kv('Lumière', Math.round(CO.daylight() * 100) + ' %'));
@@ -1454,6 +1507,31 @@
       kv('Vitesse', Math.round((b.pw || 0) * 100) + ' %'),
       h('button', { class: 'btn small', text: b.paused ? '▶ Reprendre' : '⏸ Mettre en pause', onclick: function () { b.paused = !b.paused; renderSide(true); } }))));
   }
+  /** Sylve: the player's orders on a building or a site (priority, colonists attached to it). */
+  function ordersInfo(body, b) {
+    if (!CO.colony.active()) return;
+    const Pt = CO.porters, canP = Pt.canPrio(b), canA = Pt.canAssign(b);
+    if (!canP && !canA) return;
+    const box = h('div', { class: 'icard flat' });
+    if (b.kind === 'port') box.appendChild(kv('Dockers du Port', Pt.count('docker') + ' · toujours là'));
+    if (canP) box.appendChild(h('div', { class: 'actions' }, h('button', { class: 'btn small' + (b.prio ? ' primary' : ''),
+      text: b.prio ? '⚑ Prioritaire · retirer' : '⚑ Rendre prioritaire', onclick: function () { Pt.setPrio([b], !b.prio); renderSide(true); } })));
+    if (canA) {
+      const n = b.assign || 0, here = Pt.pinnedTo(b).length;
+      box.appendChild(h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: b.site ? 'Constructeurs attitrés' : 'Transporteurs attitrés' }),
+        h('button', { class: 'btn small', text: '−', disabled: n <= 0, onclick: function () { Pt.setAssign(b, n - 1); renderSide(true); } }),
+        h('b', { text: n ? here + ' / ' + n : '0' }),
+        h('button', { class: 'btn small', text: '+', disabled: n >= Pt.MAX_ASSIGN, onclick: function () { Pt.setAssign(b, n + 1); renderSide(true); } })));
+    }
+    box.appendChild(h('p', { class: 'small', text: b.site
+      ? 'Prioritaire : ses matériaux arrivent avant ceux des autres chantiers et un constructeur le prend en premier. Constructeurs attitrés : ils ne travaillent que là, vont chercher eux-mêmes ce qui manque, et sont libérés une fois le bâtiment fini.'
+      : b.kind === 'port' ? 'Les 4 dockers ne vivent pas dans les maisons : ils distribuent le stock du Port et lui apportent ce que l’étape et les contrats demandent, puis aident ailleurs. Tu peux lui attitrer des transporteurs en plus.'
+      : 'Prioritaire : on lui apporte en premier ce qu’il demande, on emporte tout de suite ce qu’il produit, et son équipe passe avant les autres. Transporteurs attitrés : ils ne portent que pour lui (ses matières, ses produits, ' + (b.kind === 's_house' ? 'son eau et sa nourriture' : 'ses outils') + ').' }));
+    if (n0(b) > here0(b)) box.appendChild(h('div', { class: 'small warn-text', text: 'Pas assez de ' + (b.site ? 'constructeurs' : 'transporteurs') + ' libres pour tous : les autres viendront quand il y en aura (onglet Colonie).' }));
+    body.appendChild(section('Ordres', box));
+  }
+  function n0(b) { return b.assign || 0; }
+  function here0(b) { return CO.porters.pinnedTo(b).length; }
   /** Colonie tab (Sylve): population, well-being, jobs. */
   function renderColony(body) {
     const C = CO.colony, j = C.jobs(), hs = CO.world.list.filter(function (b) { return b.kind === 's_house' && !b.site; });
@@ -1474,9 +1552,27 @@
       h('label', { class: 'auto-row' }, h('input', { type: 'checkbox', checked: C.auto() ? true : null, onchange: function (e) { C.setAuto(e.target.checked); renderSide(true); } }), h('span', { text: ' Répartition automatique' })),
       row('builder', 'Constructeurs', 'Vont bâtir les chantiers dont les matériaux sont arrivés. En attendant, ils vont chercher eux-mêmes ce qui manque aux chantiers, ou aident les transporteurs.'),
       row('porter', 'Transporteurs', 'Portent tout : eau et nourriture des maisons, matériaux des chantiers, entrées des machines, livraisons au Port.'),
-      row('producer', 'Producteurs', 'Travaillent dans les bâtiments (équipe voulue / disponible). Ils prennent ceux qui restent.'),
+      row('producer', 'Producteurs', 'Travaillent dans les bâtiments qui ont du travail (équipe présente / voulue). Un bâtiment sans matières ou plein ne garde personne. Ils prennent ceux qui restent.'),
+      h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: 'Dockers du Port', 'data-tip': 'Dockers du Port|Toujours 4, en plus des habitants (ils ne mangent pas dans les maisons) : ils distribuent le stock du Port et lui apportent ce que l’étape demande, puis aident ailleurs.' }),
+        h('b', { text: String(CO.porters.count('docker')) })),
+      j.idleBuildings ? h('div', { class: 'small', text: j.idleBuildings + ' bâtiment(s) sans travail en ce moment (sans matières ou pleins) : ils ne retiennent aucun producteur.' }) : null,
       j.idle ? h('div', { class: 'small', text: j.idle + ' habitant(s) sans travail.' }) : null,
       h('p', { class: 'small', text: '+ ou − passe en répartition manuelle : tu fixes constructeurs et transporteurs, les producteurs prennent le reste.' }))));
+    const orders = CO.world.list.filter(function (b) { return b.prio || b.assign > 0; });
+    const box = h('div', null);
+    orders.slice(0, 30).forEach(function (b) {
+      const here = CO.porters.pinnedTo(b).length, tags = [];
+      if (b.prio) tags.push('⚑');
+      if (b.assign > 0) tags.push(here + '/' + b.assign + (b.site ? ' constr.' : ' transp.'));
+      box.appendChild(h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: b.def.name + (b.site ? ' (chantier)' : '') }),
+        h('b', { text: tags.join(' · ') }),
+        h('button', { class: 'btn small', text: 'Voir', onclick: function () { CO.input.focus(b); } })));
+    });
+    if (orders.length) box.appendChild(h('div', { class: 'actions' }, h('button', { class: 'btn small', text: 'Tout effacer', onclick: function () {
+      CO.porters.setPrio(orders, false); orders.forEach(function (b) { if (b.assign) CO.porters.setAssign(b, 0); }); renderSide(true);
+    } })));
+    else box.appendChild(h('p', { class: 'small', text: 'Aucun ordre. Inspecte un bâtiment ou un chantier : ⚑ Prioritaire (touche P) le fait servir avant le reste, et tu peux lui attitrer des habitants.' }));
+    body.appendChild(section('Ordres' + (orders.length ? ' (' + orders.length + ')' : ''), box));
   }
 
   /** Cheap signature of what the current tab displays: re-render only when it changes. */
@@ -1486,13 +1582,13 @@
       case 'station': return st.planet + ':' + st.reached + ':' + JSON.stringify(st.orbit) + st.phase + ':' + JSON.stringify(st.phaseHave) + ':' + JSON.stringify(st.tech) + ':' + CO.ghostStats().cost + ':' + contractSig();
       case 'research': return st.research + JSON.stringify(st.researchProg) + JSON.stringify(st.tech) + JSON.stringify(st.researchBank) + st.researchQueue.join() + CO.world.list.length;
       case 'stats': return Math.floor(simTime) + ':' + st.phase;
-      case 'colony': return CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto();
+      case 'colony': return CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto() + ':' + ordersSig();
       case 'plans': return CO.plans.rev + ':' + !!CO.input.blueprintOfSelection() + ':' + JSON.stringify(st.tech);
       case 'info': {
         const b = CO.input.get().inspected;
         const sel = CO.input.get().selection.length;
-        if (!b || b.dead) return 'none' + sel + ':' + CO.input.get().selection.reduce(function (s, x) { return s + (x.lvl || 1); }, 0) + ':' + Math.floor(st.money / 100);
-        const coSig = CO.colony.active() ? ':' + (b.crew || 0) + ':' + b.tools + ':' + !!b.paused + ':' + (b.res || 0) + ':' + (b.water || 0) + ':' + JSON.stringify(b.food || 0) + ':' + Math.round((b.sat || 0) * 100) + ':' + (b.q ? b.q.length : '') + ':' + (b.site && b.site.got ? JSON.stringify(b.site.got) : '') : '';
+        if (!b || b.dead) return 'none' + sel + ':' + CO.input.get().selection.reduce(function (s, x) { return s + (x.lvl || 1) + (x.prio ? 100 : 0); }, 0) + ':' + Math.floor(st.money / 100);
+        const coSig = CO.colony.active() ? ':' + (b.prio ? 1 : 0) + ':' + (b.assign || 0) + ':' + CO.porters.pinnedTo(b).length + ':' + CO.porters.count('docker') + (b.site ? ':' + CO.porters.buildersOn(b) + ':' + Math.round(CO.porters.workLeft(b) * 4) + ':' + Math.round(b.site.p * 2) : '') + ':' + (b.crew || 0) + ':' + b.tools + ':' + !!b.paused + ':' + (b.res || 0) + ':' + (b.water || 0) + ':' + JSON.stringify(b.food || 0) + ':' + Math.round((b.sat || 0) * 100) + ':' + (b.q ? b.q.length : '') + ':' + (b.site && b.site.got ? JSON.stringify(b.site.got) : '') : '';
         const labSig = coSig + (b.kind === 'lab' ? JSON.stringify(st.researchProg) + JSON.stringify(st.researchBank) + st.researchQueue.join() : '');
         const drvSig = b.kind === 'driver' ? (b.target || '') + ':' + !!CO.sim.driverTarget(b) : '';
         const fns = b.fnet ? [b.fnet] : b.fnets || [];
@@ -1506,6 +1602,12 @@
       }
     }
     return '';
+  }
+  function ordersSig() {
+    if (!CO.colony.active()) return '';
+    let s = '';
+    CO.world.list.forEach(function (b) { if (b.prio || b.assign > 0) s += b.id + (b.prio ? 'p' : '') + (b.assign || 0) + '/' + CO.porters.pinnedTo(b).length + ','; });
+    return s;
   }
   function renderSide(force) {
     const body = $('tabbody');
