@@ -9,6 +9,9 @@
  *   - or the zone of one touches the other (a generator right next to the Port, for example).
  * Wires are only drawn along a spanning tree of each network (shortest links first), so dense grids of
  * poles stay readable.
+ * Consumers pass the current on to the consumers they touch (side by side, not diagonally): a row of
+ * machines is powered by powering one of them. They never join two networks together, though: a row
+ * touching two networks is shared between them.
  *
  * Each tick: supply = what the generators can give (a thermal generator needs coal), demand = the
  * nominal power of every consumer that wants to work (`b.wants`, set by the simulation), and every
@@ -23,6 +26,32 @@
 
   function isNode(b) { return !b.site && (b.kind === 'pole' || b.kind === 'generator' || b.kind === 'port'); }
   PW.isConsumer = function (b) { return !!b.def.power; };
+  /** Calls fn(o) for every building sharing a side with `b` (each cell of its border; a building may come twice). */
+  function sides(b, fn) {
+    for (let i = 0; i < b.w; i++) {
+      const t = world.at(b.x + i, b.y - 1), d = world.at(b.x + i, b.y + b.h);
+      if (t && t !== b) fn(t); if (d && d !== b) fn(d);
+    }
+    for (let j = 0; j < b.h; j++) {
+      const l = world.at(b.x - 1, b.y + j), r = world.at(b.x + b.w, b.y + j);
+      if (l && l !== b) fn(l); if (r && r !== b) fn(r);
+    }
+  }
+  /**
+   * Spread the current from consumer to consumer: starting from `seeds` (consumers already powered),
+   * every built consumer touching one gets in too. `free(o)` tells whether `o` is not powered yet and
+   * `join(o, from)` puts it in the network of `from`.
+   */
+  function spread(seeds, free, join) {
+    const queue = seeds.slice();
+    while (queue.length) {
+      const c = queue.pop();
+      sides(c, function (o) {
+        if (o.site || !PW.isConsumer(o) || !free(o)) return;
+        join(o, c); queue.push(o);
+      });
+    }
+  }
   /** Coverage zone of a node: [x0, x1) × [y0, y1) in cells. */
   PW.zone = function (b) { const r = b.def.cover || 0; return { x0: b.x - r, y0: b.y - r, x1: b.x + b.w + r, y1: b.y + b.h + r }; };
   function touches(z, b) { return b.x < z.x1 && b.x + b.w > z.x0 && b.y < z.y1 && b.y + b.h > z.y0; }
@@ -128,6 +157,10 @@
         if (seg) segs.push(seg);
       }
     }
+    // a building lit by a beam powers the consumers it touches, and so on along the row
+    const litCons = [];
+    parent.forEach(function (_, b) { if (PW.isConsumer(b)) litCons.push(b); });
+    spread(litCons, function (o) { return !parent.has(o); }, function (o, from) { union(from, o); });
     const byRoot = new Map(), nets = [];
     parent.forEach(function (_, b) {
       const r = find(b);
@@ -200,6 +233,9 @@
       const c = cons[i];
       near(c, function (j) { if (!c.net && touches(PW.zone(nodes[j]), c)) { c.net = nodes[j].net; c.net.cons.push(c); } });
     }
+    // then from consumer to consumer, along rows of machines that touch each other
+    spread(cons.filter(function (c) { return c.net; }), function (o) { return !o.net; },
+      function (o, from) { o.net = from.net; o.net.cons.push(o); });
     PW.nets = nets; PW.links = links;
   }
 

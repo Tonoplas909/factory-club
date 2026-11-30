@@ -6,6 +6,9 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 15, date: '30 novembre 2026', title: 'Le courant passe d’un bâtiment à l’autre', items: [
+      'Un bâtiment alimenté passe le courant aux bâtiments collés à lui (côte à côte, pas en diagonale) : une rangée de machines ou de foreuses n’a besoin que d’un seul branchement. Sur la Terre comme sur Kéora, avec les faisceaux.'
+    ] },
     { v: 14, date: '30 novembre 2026', title: 'Convoyeurs plus rapides d’un clic', items: [
       'Sélectionne des convoyeurs : un bouton les passe tous en convoyeurs rapides (ou blindés, une fois la recherche faite). Ils sont remplacés sur place, gardent leur sens et ce qu’ils portent ; seule la différence de prix est payée, et Ctrl+Z annule.'
     ] },

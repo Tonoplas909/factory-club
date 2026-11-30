@@ -139,11 +139,11 @@
       row('Drones', 'Recherche Drones logistiques : un Port de drones (portée 24 cases) envoie ses 4 drones chercher les objets des Coffres d’envoi (remplis par convoyeur) pour les porter aux Coffres de demande (objet choisi dans Infos, jusqu’à 40), qui les sortent par leur flèche'),
       row('Planètes', 'Les 8 extensions de la station terminées, la flèche ▶ au-dessus de l’image (onglet Station) emmène sur Kéora, où rien de la Terre n’existe : autre carte, autres minerais, liquides en cartouches, autres machines et recherches, et un portail stellaire à construire. La flèche ◀ ramène sur la Terre ; la planète quittée est en pause. Argent et ouvriers suivent'),
       row('Réseau quantique (Kéora)', 'Les tubes qui se touchent forment un réseau ; tout bâtiment qui touche un tube y est relié et reçoit ce dont il a besoin. Une flèche de sortie pointée sur un tube dépose la production dans le réseau. 6 transferts/s, plus avec les accélérateurs ; silos pour le surplus, relais pour relier deux réseaux au loin'),
-      row('Faisceaux d’énergie (Kéora)', 'Pas de poteaux : générateurs, accumulateurs et Spatioport (4 côtés) envoient un faisceau en ligne droite, dans le sens de leur flèche (R pour tourner), sur 24 cases. Tout bâtiment traversé est alimenté. Un Prisme renvoie le faisceau dans le sens de sa flèche, un Diffracteur le divise en trois. Faisceau cyan : assez d’énergie ; orange : pas assez ; rouge : aucune'),
+      row('Faisceaux d’énergie (Kéora)', 'Pas de poteaux : générateurs, accumulateurs et Spatioport (4 côtés) envoient un faisceau en ligne droite, dans le sens de leur flèche (R pour tourner), sur 24 cases. Tout bâtiment traversé est alimenté, et il alimente à son tour les bâtiments collés à lui. Un Prisme renvoie le faisceau dans le sens de sa flèche, un Diffracteur le divise en trois. Faisceau cyan : assez d’énergie ; orange : pas assez ; rouge : aucune'),
       row('Contrats', 'Après ta première livraison, le Port propose des contrats (onglet Station) : livre une quantité d’un objet avant la fin du temps pour une grosse récompense. Deux à la fois ; les livraisons au Port les remplissent avant la station'),
       row('Améliorations', 'Recherches Améliorations I et II : dans Infos, un bouton fait passer foreuses, machines, pompes et générateurs au niveau II (×1,5, coûte 2× le bâtiment) puis III (×2, 4× le bâtiment). Ils consomment plus de courant. Marche aussi sur toute une sélection'),
       row('Fluides', 'Recherche Hydraulique : une Pompe à eau posée sur un lac remplit les tuyaux qui la touchent. Les tuyaux qui se touchent partagent leur contenu (un seul fluide par réseau). La Centrale à vapeur (eau + charbon) donne 400 kW ; la Raffinerie transforme le pétrole en plastique et carburant'),
-      row('Énergie', 'Foreuses, machines et laboratoires ont besoin de courant. Le Port fournit 150 kW autour de lui ; les Poteaux électriques alimentent ce qui touche leur zone et se relient tout seuls ; les Générateurs thermiques brûlent du charbon. Un réseau trop chargé ralentit toutes ses machines'),
+      row('Énergie', 'Foreuses, machines et laboratoires ont besoin de courant. Le Port fournit 150 kW autour de lui ; les Poteaux électriques alimentent ce qui touche leur zone et se relient tout seuls ; un bâtiment alimenté passe le courant aux bâtiments collés à lui (une rangée de machines n’a besoin que d’un branchement) ; les Générateurs thermiques brûlent du charbon. Un réseau trop chargé ralentit toutes ses machines'),
       row('F', 'Pendant un collage ou la pose d’un plan : retourner la disposition (miroir gauche ↔ droite)'),
       row('Plans', 'Onglet Plans : garde une sélection comme plan nommé (commun à toutes tes parties) et repose-la quand tu veux'),
       row('Fantômes', 'Sans assez de crédits, ce que tu poses devient un fantôme bleu : un ouvrier le paie et le construit dès que les crédits arrivent. Le supprimer ne rembourse rien (il n’a rien coûté)'),
@@ -953,7 +953,7 @@
     if (CO.planet().transport === 'tubes') {
       const linked = !!b.knet;
       if (CO.render.noPower(b)) return b.net ? 'Les faisceaux qui le traversent n’apportent aucune énergie : leurs générateurs n’ont plus de combustible, ou c’est la nuit pour les collecteurs (pense aux accumulateurs).'
-        : 'Aucun faisceau d’énergie ne le traverse : aligne-le avec un côté du Spatioport, ou tourne vers lui un générateur, un accumulateur ou un Prisme placé sur un faisceau.';
+        : 'Aucun faisceau d’énergie ne le traverse : aligne-le avec un côté du Spatioport, tourne vers lui un générateur, un accumulateur ou un Prisme placé sur un faisceau, ou colle-le à un bâtiment déjà alimenté.';
       if (b.kind === 'generator' && b.status === 'nofuel') return linked ? 'Le réseau de tubes lui apporte du ' + itemName(b.def.fuel).toLowerCase() + ' dès qu’il en circule : pointe la flèche d’une foreuse (ou d’un extracteur) sur un tube du même réseau.'
         : 'Il ne touche aucun tube : pose un tube contre lui pour qu’il reçoive son combustible.';
       if ((b.kind === 'machine' || b.kind === 'drill') && b.status === 'blocked') return 'Sa production ne sort pas : pointe sa flèche jaune sur un tube (ou sur un bâtiment qui la prend). Si le réseau est saturé, relie un silo ou un comptoir d’échange.';
@@ -971,7 +971,7 @@
       if ((b.kind === 'kprism' || b.kind === 'ksplit') && !b.net) return 'Aucun faisceau ne l’atteint : place-le sur la trajectoire d’un faisceau (Spatioport, générateur, accumulateur ou autre prisme).';
     }
     if (CO.render.noPower(b)) return b.net ? 'Son réseau ne produit rien : ajoute un générateur (et son combustible), ou relie le réseau au Port avec des poteaux.'
-      : 'Aucun réseau électrique ne l’atteint : pose un Poteau électrique à moins de 2 cases de lui, relié au Port ou à un générateur.';
+      : 'Aucun réseau électrique ne l’atteint : pose un Poteau électrique à moins de 2 cases de lui, relié au Port ou à un générateur, ou colle-le à un bâtiment déjà alimenté.';
     if (b.kind === 'generator' && b.status === 'nofuel') return 'Amène du ' + itemName(b.def.fuel).toLowerCase() + ' par convoyeur, sur n’importe quel côté.';
     if (b.kind === 'generator' && b.status === 'nowater') return 'Relie la centrale à une pompe à eau par des tuyaux (un tuyau doit toucher la centrale).';
     if (b.kind === 'launch_pad' && b.phase === 'load') {
@@ -1352,7 +1352,7 @@
     if (b.def.power) {
       const rows = [kv('Consommation', b.def.power + ' kW en marche')];
       if (net) rows.push(kv('Vitesse', Math.round((b.pw || 0) * 100) + ' %'));
-      else rows.push(h('div', { class: 'small', style: 'color:#b9a8ff', text: tubes ? 'Aucun faisceau d’énergie ne le traverse.' : 'Non raccordé : aucun poteau, générateur ou Port ne le touche.' }));
+      else rows.push(h('div', { class: 'small', style: 'color:#b9a8ff', text: tubes ? 'Aucun faisceau d’énergie ne le traverse, et il ne touche aucun bâtiment alimenté.' : 'Non raccordé : aucun poteau, générateur ou Port ne le touche, ni aucun bâtiment alimenté.' }));
       body.appendChild(section('Énergie', h('div', { class: 'icard flat' }, rows.concat(net ? netRows(net) : []))));
     } else if (b.kind === 'generator' || b.kind === 'pole' || b.kind === 'port' || b.kind === 'kaccu' || b.kind === 'kprism' || b.kind === 'ksplit') {
       const rows = [];
@@ -1535,7 +1535,7 @@
       setTimeout(function () { UI.whenFree(function () {
         openModal('Nouveau : l’électricité', h('div', null,
           h('p', { text: 'Les foreuses, machines et laboratoires ont maintenant besoin de courant pour fonctionner.' }),
-          h('p', { text: 'Le Port fournit 150 kW autour de lui. Plus loin, pose des Poteaux électriques (4 ¢, catégorie Énergie de la palette) : chacun alimente les bâtiments qui touchent sa zone et se relie tout seul aux poteaux voisins.' }),
+          h('p', { text: 'Le Port fournit 150 kW autour de lui. Plus loin, pose des Poteaux électriques (4 ¢, catégorie Énergie de la palette) : chacun alimente les bâtiments qui touchent sa zone et se relie tout seul aux poteaux voisins. Un bâtiment alimenté passe le courant aux bâtiments collés à lui.' }),
           h('p', { text: 'Pour produire plus, construis des Générateurs thermiques et nourris-les de charbon par convoyeur. Le compteur ⚡ en haut indique la production et la demande.' })),
           [{ label: 'Compris', primary: true }]);
       }); }, 300);
