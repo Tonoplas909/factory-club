@@ -12,14 +12,15 @@
  * on roads, in straight lines over everything. If the destination disappears on the way, the load goes
  * to the Port.
  * Builders: take the nearest site whose materials are all delivered (paying a ghost when credits allow),
- * walk there and work BUILD_TIME seconds (× colony rate).
+ * walk there and work BUILD_TIME seconds (× colony rate). While no site is ready they do not stand still:
+ * they fetch what the sites lack, like a porter, or else help the porters with any task.
  * Agents are not saved: on load they start again from the houses (carried loads are counted in the Port,
  * see colony.pack).
  */
 (function (CO) {
   'use strict';
   const world = CO.world, ITEMS = CO.ITEMS, RECIPES = CO.RECIPES;
-  const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5 };
+  const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5, lacking: [] };
   const agents = [];
   let ver = -1, scanT = 0, demands = [], sources = {}, houses = [];
 
@@ -110,6 +111,9 @@
     }
     out.sort(function (a, b) { return a.prio - b.prio; });
     demands = out; sources = src;
+    const lack = {};
+    for (let i = 0; i < out.length; i++) if (out[i].prio === 2 && !(src[out[i].item] && src[out[i].item].length)) lack[out[i].item] = true;
+    P.lacking = Object.keys(lack);
   }
 
   /** Nearest place to drop a surplus `item` from `b`: a warehouse with room, the Port, or a market. */
@@ -129,12 +133,13 @@
     return best;
   }
 
-  /** Best task for a porter standing at `pos`, or null. */
-  function findTask(pos) {
+  /** Best task for a porter standing at `pos` (only demands of priority `only`, when given), or null. */
+  function findTask(pos, only) {
     const cap = P.carry();
     let level = -1, best = null, bs = Infinity;
     for (let i = 0; i < demands.length; i++) {
       const d = demands[i];
+      if (only && d.prio !== only) continue;
       if (level >= 0 && d.prio > level) break;     // only the most urgent level that can be served
       if (d.n <= 0 || (d.b && d.b.dead) || (d.from && d.from.dead)) continue;
       if (d.prio === 5) {
@@ -218,9 +223,10 @@
       const mine = agents.filter(function (a) { return a.role === role; });
       for (let i = mine.length; i < want[role]; i++) { const h = home(); agents.push({ role: role, x: h.x, y: h.y, state: 'idle', task: null, load: 0, face: 1, moving: false, working: false }); }
       for (let i = mine.length - 1; i >= want[role]; i--) {          // too many: idle ones leave first
-        const a = mine.slice().sort(function (p, q) { return (p.state === 'idle' ? 0 : 1) - (q.state === 'idle' ? 0 : 1); })[0];
-        if (a.role === 'porter') { if (a.state === 'deliver' && a.task) toPort(a.task.item, a.load); release(a); }
-        if (a.role === 'builder' && a.task && a.task.site) a.task.w = null;
+        const a = mine.slice().sort(function (p, q) { return (p.task ? 1 : 0) - (q.task ? 1 : 0); })[0];
+        if (a.state === 'deliver' && a.task) toPort(a.task.item, a.load);
+        if (a.state === 'build' && a.task && a.task.site && a.task.site.w === a) a.task.site.w = null;
+        release(a);
         agents.splice(agents.indexOf(a), 1); mine.splice(mine.indexOf(a), 1);
       }
     }
@@ -252,6 +258,11 @@
       if (best && bd > 2) walk(a, centre(best), dt); else a.moving = false;
       return;
     }
+    carry(a, dt);
+  }
+
+  /** Walk to the source of the task, take the load, walk to the destination and deliver it. */
+  function carry(a, dt) {
     const t = a.task;
     if (a.state === 'fetch') {
       if (!t || t.src.dead || t.dst.dead) { release(a); a.state = 'idle'; return; }
@@ -276,32 +287,47 @@
     }
   }
 
-  function stepBuilder(a, dt) {
-    a.working = false;
-    const s = a.task;
-    if (s && (s.dead || !s.site || s.site.w !== a)) a.task = null;
-    if (!a.task) {
-      const sites = world.sites;
-      let best = null, bd = Infinity;
-      for (let i = 0; i < sites.length; i++) {
-        const b = sites[i];
-        if (b.site.w && !b.site.w.gone && agents.indexOf(b.site.w) >= 0) continue;
-        if (!ready(b)) continue;
-        if (!b.site.paid && CO.state.money < CO.fullCost(b.type, b.lvl)) continue;
-        const d = dist(a, centre(b)) + (b.site.paid ? 0 : 0.5);
-        if (d < bd) { bd = d; best = b; }
-      }
-      if (best) {
-        if (!best.site.paid) { CO.state.money -= CO.fullCost(best.type, best.lvl); best.site.paid = true; }
-        best.site.w = a; a.task = best;
-      }
+  /** Nearest ready site nobody builds (a ghost is paid here when credits allow), claimed by `a`; or null. */
+  function claimSite(a) {
+    const sites = world.sites;
+    let best = null, bd = Infinity;
+    for (let i = 0; i < sites.length; i++) {
+      const b = sites[i];
+      if (b.site.w && !b.site.w.gone && agents.indexOf(b.site.w) >= 0) continue;
+      if (!ready(b)) continue;
+      if (!b.site.paid && CO.state.money < CO.fullCost(b.type, b.lvl)) continue;
+      const d = dist(a, centre(b)) + (b.site.paid ? 0 : 0.5);
+      if (d < bd) { bd = d; best = b; }
     }
-    if (!a.task) { const h = a.homeAt || (a.homeAt = home()); if (dist(a, h) > 1.5) walk(a, h, dt); else a.moving = false; return; }
-    if (!walk(a, centre(a.task), dt)) return;
+    if (!best) return null;
+    if (!best.site.paid) { CO.state.money -= CO.fullCost(best.type, best.lvl); best.site.paid = true; }
+    best.site.w = a;
+    return best;
+  }
+
+  function stepBuilder(a, dt, canAssign) {
+    a.working = false;
+    if (a.state === 'fetch' || a.state === 'deliver') { carry(a, dt); return; }
+    let s = a.state === 'build' ? a.task : null;
+    if (s && (s.dead || !s.site || s.site.w !== a)) s = null;
+    if (!s) { a.task = null; a.state = 'idle'; s = claimSite(a); }
+    if (!s) {
+      // nothing ready to build: bring what a site lacks, or else lend the porters a hand
+      if (canAssign.n > 0) {
+        canAssign.n--;
+        const t = findTask(a, 2) || findTask(a);
+        if (t) { a.task = t; a.state = 'fetch'; return; }
+      }
+      const h = a.homeAt || (a.homeAt = home());
+      if (dist(a, h) > 1.5) walk(a, h, dt); else a.moving = false;
+      return;
+    }
+    a.task = s; a.state = 'build';
+    if (!walk(a, centre(s), dt)) return;
     a.working = true;
-    const site = a.task.site;
+    const site = s.site;
     site.p += dt * Math.max(0.2, CO.colony.rate());
-    if (site.p >= site.t) { world.finishSite(a.task); a.task = null; }
+    if (site.p >= site.t) { world.finishSite(s); a.task = null; a.state = 'idle'; }
   }
   /** Are all the materials of a site delivered? */
   function ready(b) {
@@ -319,7 +345,7 @@
     for (let i = 0; i < list.length; i++) { list[i]._res = null; list[i]._inc = null; }
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i], t = a.task;
-      if (a.role !== 'porter' || !t) continue;
+      if (!t || (a.state !== 'fetch' && a.state !== 'deliver')) continue;
       if (a.state === 'fetch') { if (t.src.dead || t.dst.dead) { a.task = null; a.state = 'idle'; continue; } book('_res', t.src, t.item, t.n); }
       if (!t.dst.dead) book('_inc', t.dst, t.item, t.n);
     }
@@ -333,7 +359,7 @@
     const canAssign = { n: P.ASSIGN_PER_STEP };
     for (let i = 0; i < agents.length; i++) {
       const a = agents[i];
-      if (a.role === 'porter') stepPorter(a, dt, canAssign); else stepBuilder(a, dt);
+      if (a.role === 'porter') stepPorter(a, dt, canAssign); else stepBuilder(a, dt, canAssign);
     }
   };
 
@@ -345,13 +371,17 @@
   };
   /** Every agent, for the renderers. */
   P.all = function () { return agents; };
-  /** Busy porters / builders. */
-  P.busy = function (role) { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].role === role && (agents[i].task)) n++; return n; };
+  /** Busy porters / builders (a builder only counts while it is on a site). */
+  P.busy = function (role) {
+    let n = 0;
+    for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.role === role && a.task && (role !== 'builder' || a.state === 'build')) n++; }
+    return n;
+  };
   /** A building removed: what its site had received (or half of its materials, once built) goes to the Port. */
   P.refund = function (b) {
     if (!b.def.build || CO.planet(world.planet).transport !== 'walkers') return;
     if (b.site) { for (const k in (b.site.got || {})) toPort(k, b.site.got[k]); }
     else for (const k in b.def.build) toPort(k, Math.floor(b.def.build[k] / 2));
   };
-  CO.on('loaded', function () { agents.length = 0; ver = -1; scanT = P.SCAN; });
+  CO.on('loaded', function () { agents.length = 0; ver = -1; scanT = P.SCAN; P.lacking = []; });
 })(window.CO = window.CO || {});

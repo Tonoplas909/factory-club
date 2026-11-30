@@ -6,6 +6,10 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 16, date: '30 novembre 2026', title: 'Sylve : les constructeurs ne restent plus plantés', items: [
+      'Tant qu’aucun chantier n’a reçu tous ses matériaux, les constructeurs (chemise orange) vont chercher eux-mêmes ce qui manque aux chantiers, ou aident les transporteurs, au lieu d’attendre immobiles près des huttes.',
+      'Quand des chantiers attendent un matériau qui n’est plus en stock nulle part (souvent les planches), un message en bas de l’écran le dit, avec le bâtiment qui le produit, et prévient s’il n’a pas de producteurs.'
+    ] },
     { v: 15, date: '30 novembre 2026', title: 'Le courant passe d’un bâtiment à l’autre', items: [
       'Un bâtiment alimenté passe le courant aux bâtiments collés à lui (côte à côte, pas en diagonale) : une rangée de machines ou de foreuses n’a besoin que d’un seul branchement. Sur la Terre comme sur Kéora, avec les faisceaux.'
     ] },

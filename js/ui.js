@@ -346,10 +346,30 @@
     if (!st.stats.delivered) return '⑥ Livre des plaques de fer et des engrenages au Port : c’est la première pièce de la station.';
     return '';
   }
+  /** Sylve: sites waiting for a material that is nowhere in stock, and who should make it. */
+  const RAW_MAKER = { wood: 's_lumber', stone_s: 's_quarry', clay: 's_claypit', copper_s: 's_mine', bog_iron: 's_mine', gold: 's_mine' };
+  function lackHint() {
+    const lack = CO.porters.lacking;
+    if (!lack || !lack.length) return '';
+    const item = lack[0], list = CO.world.list;
+    let maker = RAW_MAKER[item];
+    if (!maker) for (const r in CO.RECIPES) if (CO.RECIPES[r].out[item] && CO.BUILDINGS[CO.RECIPES[r].machine].planet === 2) { maker = CO.RECIPES[r].machine; break; }
+    const names = lack.map(function (k) { return CO.ITEMS[k].name.toLowerCase(); }).join(', ');
+    let tip = '';
+    if (maker) {
+      const mk = CO.BUILDINGS[maker], built = list.filter(function (b) { return b.type === maker && !b.site; });
+      if (!built.length) tip = ' Bâtiment qui en produit : ' + mk.name + '.';
+      else if (built.every(function (b) { return b.paused || !b.crew; })) tip = ' « ' + mk.name + ' » n’a aucun producteur : construis des Huttes, ou baisse les transporteurs (onglet Colonie).';
+      else tip = ' « ' + mk.name + ' » en produit : les chantiers seront servis dès qu’il y en aura.';
+    }
+    return '⏳ Des chantiers attendent : ' + names + ' (plus rien en stock).' + tip;
+  }
   /** First steps on Sylve, until the first delivery to its Port. */
   function sylveHint() {
     const st = CO.state;
     if (CO.colony.rate() < 0.6 && CO.colony.pop() > 0) return '🍞 La colonie a faim ou soif : des Cueilleurs (baies) et des Puits, près des maisons, et assez de transporteurs (onglet Colonie).';
+    const lack = lackHint();
+    if (lack) return lack;
     if (st.phase > 0 || Object.keys(st.phaseHave).length) return '';
     const list = CO.world.list, has = function (t) { return list.some(function (b) { return b.type === t; }); };
     if (!has('s_gatherer')) return '① Pose un Cueilleur et un Puits près des huttes : la colonie doit manger et boire. Les transporteurs apportent tout, à pied.';
@@ -943,7 +963,7 @@
     }
   }
   function statusHelp(b) {
-    if (b.site && b.site.need && !CO.porters.ready(b)) return 'Les transporteurs apportent ses matériaux (ci-dessous) ; ensuite un constructeur vient le bâtir. S’ils manquent, produis-les ou garde-en au Port.';
+    if (b.site && b.site.need && !CO.porters.ready(b)) return 'Les transporteurs (et les constructeurs libres) apportent ses matériaux (ci-dessous) ; ensuite un constructeur vient le bâtir. S’ils manquent, produis-les ou garde-en au Port.';
     if (CO.colony.active() && b.site) return CO.porters.busy('builder') >= CO.colony.jobs().builder ? 'Tous les constructeurs sont occupés : il sera bâti dès qu’un se libère (onglet Colonie).' : 'Un constructeur est en route.';
     if (!b.site && b.def.crew && b.status === 'nopower' && !b.paused) return 'Pas assez de producteurs pour son équipe : construis des maisons et nourris la colonie, ou mets d’autres bâtiments en pause (onglet Colonie).';
     if (!b.site && b.def.crew && b.tools === 0) return 'Plus d’outils : il travaille deux fois moins vite. Une Forge en fabrique (fer + planche), les transporteurs les apportent.';
@@ -1452,7 +1472,7 @@
     };
     body.appendChild(section('Métiers', h('div', null,
       h('label', { class: 'auto-row' }, h('input', { type: 'checkbox', checked: C.auto() ? true : null, onchange: function (e) { C.setAuto(e.target.checked); renderSide(true); } }), h('span', { text: ' Répartition automatique' })),
-      row('builder', 'Constructeurs', 'Vont bâtir les chantiers dont les matériaux sont arrivés.'),
+      row('builder', 'Constructeurs', 'Vont bâtir les chantiers dont les matériaux sont arrivés. En attendant, ils vont chercher eux-mêmes ce qui manque aux chantiers, ou aident les transporteurs.'),
       row('porter', 'Transporteurs', 'Portent tout : eau et nourriture des maisons, matériaux des chantiers, entrées des machines, livraisons au Port.'),
       row('producer', 'Producteurs', 'Travaillent dans les bâtiments (équipe voulue / disponible). Ils prennent ceux qui restent.'),
       j.idle ? h('div', { class: 'small', text: j.idle + ' habitant(s) sans travail.' }) : null,
