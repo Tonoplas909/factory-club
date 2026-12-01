@@ -21,7 +21,7 @@
   'use strict';
   const world = CO.world;
   const C = CO.colony = {
-    MEAL: 60, STOCK: 12, ARRIVE: 30, LEAVE_AFTER: 90, LEAVE_EVERY: 30, TOOLS_MAX: 2, TOOL_WEAR: 600,
+    MEAL: 60, STOCK: 12, ARRIVE: 30, ARRIVALS: 10, LEAVE_AFTER: 90, LEAVE_EVERY: 30, TOOLS_MAX: 2, TOOL_WEAR: 600,
     CREW_LVL: [1, 1.5, 2]
   };
   let hadSites = false, rate = 1, jobs = { builder: 0, porter: 0, producer: 0, idle: 0, need: 0 }, jobT = 0, cache = { pop: 0, beds: 0 };
@@ -229,16 +229,21 @@
     s.arrT += dt;
     if (s.arrT >= C.ARRIVE) {
       s.arrT = 0;
-      if (pop < beds && rate >= 0.9) {
+      if (pop < beds && rate >= 0.9) {                // up to ARRIVALS newcomers, each in the house nearest the Port with a free bed
         const port = world.port, px = port.x + port.w / 2, py = port.y + port.h / 2;
-        let best = null, bd = Infinity;
-        for (let i = 0; i < hs.length; i++) {
-          const h = hs[i];
-          if (h.res >= h.def.beds) continue;
-          const d = Math.hypot(h.x - px, h.y - py);
-          if (d < bd) { bd = d; best = h; }
+        let came = 0;
+        for (let n = 0; n < C.ARRIVALS && cache.pop < beds; n++) {
+          let best = null, bd = Infinity;
+          for (let i = 0; i < hs.length; i++) {
+            const h = hs[i];
+            if (h.res >= h.def.beds) continue;
+            const d = Math.hypot(h.x - px, h.y - py);
+            if (d < bd) { bd = d; best = h; }
+          }
+          if (!best) break;
+          best.res++; s.arrived++; cache.pop++; came++;
         }
-        if (best) { best.res++; s.arrived++; cache.pop++; jobT = 99; CO.emit('colony'); }
+        if (came) { jobT = 99; CO.emit('colony'); }
       }
     }
     if (rate < 0.4 && pop > 0) {

@@ -6,6 +6,9 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 25, date: '1er décembre 2026', title: 'Sylve : la colonie grandit dix fois plus vite', items: [
+      'Avec des lits libres et un bien-être d’au moins 90 %, jusqu’à 10 habitants arrivent toutes les 30 s (au lieu d’un seul), chacun dans la maison la plus proche du Port qui a un lit libre.'
+    ] },
     { v: 24, date: '1er décembre 2026', title: 'Sylve : des maisons attribuées à un poste, et plus de production oubliée', items: [
       'Une maison peut être attribuée à un poste : Eau, Cueillette, Pêche et fumoir, Bois et scierie, Pierre-argile-briques, Champs-moulin-pain, Cuisine, Mines et forge, Tissage et navire, Bibliothèque. Ses habitants font d’abord tourner les bâtiments de ce poste ; ceux qui n’y ont pas de place portent pour lui (ils emportent sa production et lui apportent ses matières). La pastille de la maison montre le produit du poste.',
       'Onglet Colonie : pour chaque poste, combien d’habitants y sont, au travail et en train de porter ; « Pourquoi c’est lent ? » signale un poste dont aucun bâtiment n’est construit. Le panneau d’un bâtiment indique combien de ses producteurs viennent de son poste.',

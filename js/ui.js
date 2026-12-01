@@ -1731,7 +1731,7 @@
     body.appendChild(h('div', { class: 'icard flat' },
       kv('Habitants', C.pop() + ' / ' + C.beds() + ' lits'), kv('Bien-être', Math.round(C.rate() * 100) + ' %'),
       kv('Eau dans les maisons', String(water)), kv('Nourriture dans les maisons', String(food)),
-      h('p', { class: 'small', text: 'Le bien-être règle la vitesse de tout le travail. Avec des lits libres et un bien-être d’au moins 90 %, un habitant arrive toutes les 30 s ; sous 40 % pendant 90 s, ils commencent à partir. Deux sortes de nourriture dans une maison : +10 %.' })));
+      h('p', { class: 'small', text: 'Le bien-être règle la vitesse de tout le travail. Avec des lits libres et un bien-être d’au moins 90 %, jusqu’à 10 habitants arrivent toutes les 30 s ; sous 40 % pendant 90 s, ils commencent à partir. Deux sortes de nourriture dans une maison : +10 %.' })));
     const why = slowReasons(), wbox = h('div', { class: 'icard flat' });
     if (!why.length) wbox.appendChild(h('div', { class: 'small', text: 'Rien ne ralentit la colonie en ce moment.' }));
     why.forEach(function (r) {
