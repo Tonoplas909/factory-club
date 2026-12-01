@@ -83,10 +83,14 @@
   function allowed(b) { return ready(b) ? b.site.t : b.site.t * delivered(b); }
   /** Work that can be done on a site right now, in seconds. */
   function workLeft(b) { return Math.max(0, allowed(b) - b.site.p); }
+  /** Open demands (not counting the surplus) and porters, for the Colony tab's "why is it slow". */
+  P.backlog = 0;
   P.workLeft = function (b) { return b.site ? workLeft(b) : 0; };
   /** Worth walking to: with what is there and on its way, at least a quarter of its work (or all that is left). */
   function worthIt(b, now) {
-    const s = b.site, f = delivered(b, !now), w = (f >= 1 ? s.t : s.t * f) - s.p;
+    const s = b.site;
+    if (ready(b)) return s.p < s.t;                  // everything is there: always worth finishing, however little is left
+    const f = delivered(b, !now), w = (f >= 1 ? s.t : s.t * f) - s.p;
     return w > 1e-3 && (f >= 1 || w >= Math.min(s.t - s.p, s.t * 0.25));
   }
   function affordable(b) { return b.site.paid || CO.state.money >= CO.fullCost(b.type, b.lvl); }
@@ -164,6 +168,9 @@
     const rank = {};
     for (let i = 0; i < sites.length; i++) {
       const b = sites[i];
+      // a site with all its materials and only a few hundredths of a second of work left (a save rounds the work
+      // done up): it is finished
+      if (b.site.paid && ready(b) && b.site.p >= b.site.t - 0.02) { world.finishSite(b); continue; }
       if (!b.site.need) continue;
       for (const k in b.site.need) {
         const n = b.site.need[k] - (b.site.got[k] || 0) - coming(b, k);
@@ -183,6 +190,11 @@
     }
     out.sort(function (a, b) { return a.prio - b.prio; });
     demands = out; sources = src;
+    // what is asked and could be carried right now (a source holds it): the porters' backlog
+    const anyFood = Object.keys(src).some(isFood);
+    let open = 0;
+    for (let i = 0; i < out.length; i++) { const d = out[i]; if (d.b && d.prio <= INPUT && (d.item === 'food' ? anyFood : src[d.item] && src[d.item].length)) open += d.n; }
+    P.backlog = open;
     // for colony.js: what is asked (outside surplus) and what is in stock, by item
     const asked = {}, stock = {};
     for (let i = 0; i < out.length; i++) { const d = out[i]; if (d.b && d.item !== 'food') asked[d.item] = (asked[d.item] || 0) + d.n; }

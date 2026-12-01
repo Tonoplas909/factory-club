@@ -6,6 +6,13 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 21, date: '1er décembre 2026', title: 'Sylve : « Pourquoi c’est lent ? », des chantiers qui ne restent plus bloqués, des textes de chaque monde', items: [
+      'Onglet Colonie : un encart « Pourquoi c’est lent ? » liste ce qui freine la colonie en ce moment (bien-être et maisons qui ont manqué d’eau ou de nourriture, une seule sorte de nourriture, lits vides sans arrivées, bâtiments sans outils ou avec une équipe incomplète, habitants sans travail, aucun constructeur, transporteurs débordés, matériaux introuvables, pas de chemins), avec un bouton Voir vers le bâtiment concerné.',
+      'Un chantier sauvegardé tout près de la fin (fréquent avec les chemins, si courts à bâtir) restait bloqué sur « Attend ses matériaux · 100 % » après un rechargement : il se termine maintenant tout seul, et un chantier qui a tous ses matériaux indique « Attend un constructeur ».',
+      'Plus de textes d’un autre monde : sur Sylve, un atelier plein dit « Réserve pleine » (les transporteurs viennent la vider) au lieu de « relie la flèche jaune à un convoyeur », un bâtiment sans recette ou sans matières explique ce que font les transporteurs, l’onglet Production parle de « Récolte » et de bâtiments « Sans équipe », la Recherche de la Bibliothèque, et les infobulles du haut (constructeurs, habitants) sont celles de Sylve. Sur Kéora, les sources d’énergie ont une section « Faisceaux d’énergie » et l’onglet Station cite des bâtiments de Kéora.',
+      'Une cabane ou un puits indique ce que sa production nourrit vraiment : « Abreuve / Nourrit N habitants » pour l’eau et la nourriture, ou l’atelier qui utilise ce qu’il récolte (et plus « Alimente 0,8 × Scierie » pour un puits).',
+      'L’onglet Production ne plante plus quand une cabane ou une foreuse vient d’être posée.'
+    ] },
     { v: 20, date: '1er décembre 2026', title: 'Sylve : la recherche Mines débloquée, et de vrais chemins', items: [
       'En vue 3D, les Chemins et les Routes pavées ne ressemblent plus à de petites maisons : ce sont des chemins de terre (cailloux, touffes d’herbe) et des routes de pavés avec leur bordure, posés à plat et raccordés à leurs voisins (lignes, virages, croisements).',
       'La recherche Mines demandait des outils, alors que les outils ne se fabriquent qu’à la Forge, débloquée par… Mines. Elle demande maintenant 40 planches, 30 pierres et 10 briques (Four à briques).',

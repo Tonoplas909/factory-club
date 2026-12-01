@@ -216,7 +216,8 @@
       } else {
         const dr = CO.BUILD_ORDER.filter(function (t) { return BUILDINGS[t].yields === id; })[0] || CO.planet().drill, rate = BUILDINGS[dr].rate * CO.mods.drill;
         right.appendChild(h('div', { class: 'gline' }, h('span', { class: 'garrow', 'data-bld': dr }, thumb(dr, 30), h('small', { text: BUILDINGS[dr].name })), h('span', { class: 'gop', text: '➜' }), chip(id, 1)));
-        right.appendChild(h('div', { class: 'small', text: 'Se récolte sur un gisement de ce minerai : ' + fmtRate(rate / 4) + ' par case couverte (' + fmtRate(rate) + ' pour une foreuse 2×2 entière).' }));
+        right.appendChild(h('div', { class: 'small', text: BUILDINGS[dr].anywhere ? 'Se récolte n’importe où : ' + fmtRate(rate) + ' par ' + BUILDINGS[dr].name + '.'
+          : 'Se récolte sur un gisement de ce minerai : ' + fmtRate(rate / (BUILDINGS[dr].w * BUILDINGS[dr].h)) + ' par case couverte (' + fmtRate(rate) + ' pour ' + BUILDINGS[dr].name + ' entièrement posé dessus).' }));
       }
       if (used[id]) {
         const u = h('div', { class: 'guse' }, h('span', { class: 'small', text: 'Sert à :' }));
@@ -323,6 +324,13 @@
     const busy = colony ? CO.porters.busy('builder') : CO.sim.busyWorkers(), wait = CO.world.sites.length - busy;
     $('workers-val').textContent = busy + '/' + (colony ? CO.colony.jobs().builder : st.workers);
     const PWR = CO.power, pc = $('power');
+    const tips = colony ? ['Constructeurs|Au travail / présents|Les habitants constructeurs, et les 4 dockers du Port, bâtissent les chantiers|Plus de constructeurs : onglet Colonie, ou une maison sur Constructeurs',
+      'Habitants|Habitants / lits, et bien-être|Le bien-être règle la vitesse de tout le travail ; sous 90 %, plus personne n’arrive|Nourris-les : de l’eau et deux sortes de nourriture dans chaque maison']
+      : CO.planet().grid === 'beams' ? [null, 'Énergie|Production / demande des faisceaux|Un bâtiment qu’aucun faisceau ne traverse s’arrête|Générateurs, accumulateurs, prismes et diffracteurs (catégorie Énergie)'] : [null, null];
+    if (!tips[0]) tips[0] = 'Ouvriers|Au travail / dans l’équipe|Chaque bâtiment posé attend qu’un ouvrier vienne le construire|Recrute-en d’autres dans l’onglet Station';
+    if (!tips[1]) tips[1] = 'Énergie|Production / demande de tous les réseaux électriques|Une machine sans courant s’arrête ; un réseau trop chargé ralentit toutes ses machines|Pose des poteaux et des générateurs (catégorie Énergie)';
+    if ($('workers').getAttribute('data-tip') !== tips[0]) $('workers').setAttribute('data-tip', tips[0]);
+    if (pc.getAttribute('data-tip') !== tips[1]) pc.setAttribute('data-tip', tips[1]);
     if (colony) {                                    // Sylve: population and well-being instead of power
       const rt = CO.colony.rate();
       $('power').querySelector('.pw-ico').textContent = '👥';
@@ -589,7 +597,11 @@
       ghostLine())));
     else body.appendChild(section('Ouvriers', h('div', null,
       h('div', { class: 'need-top' }, h('span', { text: st.workers + ' ouvrier(s) sur ' + CO.WORKERS.max }), h('b', { text: wp == null ? 'Équipe au complet' : 'Recrue : ' + CO.fmt(wp) + ' ¢' })),
-      h('p', { class: 'small', text: 'Chaque bâtiment posé est un chantier : un ouvrier part du Port, vole jusqu’à lui et le construit (de ' + fmtTime(CO.BUILD_TIME.belt) + ' pour un convoyeur à ' + fmtTime(CO.BUILD_TIME.spaceyard) + ' pour un Chantier spatial). Plus d’ouvriers = plus de chantiers en même temps.' }),
+      h('p', { class: 'small', text: (function () {
+        const ts = CO.BUILD_ORDER.filter(function (t) { return CO.BUILD_TIME[t]; }).sort(function (a, b) { return CO.BUILD_TIME[a] - CO.BUILD_TIME[b]; });
+        const lo = ts[0], hi = ts[ts.length - 1];
+        return 'Chaque bâtiment posé est un chantier : un ouvrier part du Port, vole jusqu’à lui et le construit' + (lo && hi ? ' (de ' + fmtTime(CO.BUILD_TIME[lo]) + ' pour « ' + BUILDINGS[lo].name + ' » à ' + fmtTime(CO.BUILD_TIME[hi]) + ' pour « ' + BUILDINGS[hi].name + ' »)' : '') + '. Plus d’ouvriers = plus de chantiers en même temps.';
+      })() }),
       h('p', { class: 'small', text: 'Sans assez de crédits, ce que tu poses devient un fantôme (bleu) : un ouvrier le paie et le construit dès que les crédits arrivent.' }),
       ghostLine(),
       wp == null ? null : h('button', { class: 'btn primary', text: 'Recruter un ouvrier · ' + CO.fmt(wp) + ' ¢', onclick: function () {
@@ -748,8 +760,12 @@
   function renderResearch(body) {
     const st = CO.state, memo = {};
     let labs = 0; CO.world.list.forEach(function (b) { if (b.kind === 'lab') labs++; });
-    if (!labs) body.appendChild(h('p', { class: 'note', text: 'Construis un Laboratoire (palette, « Autres ») et amène-lui, par convoyeur, les objets demandés par la recherche active.' }));
-    else if (!st.research) body.appendChild(h('p', { class: 'note', text: 'Choisis une recherche : tes laboratoires consommeront les objets demandés. Ce qui servira plus tard est mis en réserve.' }));
+    const labType = CO.BUILD_ORDER.filter(function (t) { return BUILDINGS[t].kind === 'lab'; })[0], labName = labType ? BUILDINGS[labType].name : 'Laboratoire';
+    const tr = CO.planet().transport;
+    if (!labs) body.appendChild(h('p', { class: 'note', text: tr === 'walkers' ? 'Construis une ' + labName + ' (palette, « Autres ») : les transporteurs lui apporteront les objets demandés par la recherche active.'
+      : tr === 'tubes' ? 'Construis un ' + labName + ' (palette, « Autres ») contre le réseau quantique : il recevra les objets demandés par la recherche active.'
+      : 'Construis un Laboratoire (palette, « Autres ») et amène-lui, par convoyeur, les objets demandés par la recherche active.' }));
+    else if (!st.research) body.appendChild(h('p', { class: 'note', text: 'Choisis une recherche : ' + (tr === 'walkers' ? 'les transporteurs apporteront à ta ' + labName + ' les objets demandés.' : 'tes laboratoires consommeront les objets demandés.') + ' Ce qui servira plus tard est mis en réserve.' }));
     if (st.planet > 0) body.appendChild(h('p', { class: 'small', text: 'Recherches de ' + CO.planet().name + ', avec ses propres objets. Ce que tu as appris sur ' + CO.PLANETS[0].the + ' reste acquis.' }));
     const qb = queueBlock(), bb = bankBlock();
     if (qb) body.appendChild(qb);
@@ -837,7 +853,7 @@
       if (b.status === 'work' || b.status === 'heat') g.work++; else if (b.status === 'blocked') g.blocked++; else if (b.status === 'nopower') g.off++;
       else {
         g.idle++;
-        if (b.status === 'day') return;                  // a crystalliser waiting for the night lacks nothing
+        if (b.status === 'day' || b.kind === 'drill') return;   // a crystalliser waiting for the night, an extractor: they lack nothing
         const rec = RECIPES[b.recipe];
         for (const k in rec.in) if ((b.inBuf[k] || 0) < rec.in[k]) g.miss[k] = (g.miss[k] || 0) + 1;
         if (rec.cat && !(b.wear > 0) && !((b.inBuf[rec.cat] || 0) >= 1)) g.miss[rec.cat] = (g.miss[rec.cat] || 0) + 1;
@@ -881,21 +897,21 @@
           h('div', { class: 'legend' }, h('span', { class: 'lg-p', text: '— produit' }), h('span', { class: 'lg-u', text: '— utilisé' }), h('span', { class: 'muted', text: 'par minute' })))));
       }
     });
-    body.appendChild(any ? tbl : h('p', { class: 'note', text: 'Rien produit pour l’instant. Pose une Foreuse sur un gisement !' }));
+    body.appendChild(any ? tbl : h('p', { class: 'note', text: 'Rien produit pour l’instant. Pose une ' + BUILDINGS[CO.planet().drill].name + ' sur un gisement !' }));
 
     const groups = machineGroups();
     if (!groups.length) return;
     body.appendChild(h('div', { class: 'tier', text: 'Machines par recette' }));
     const list = h('div', { class: 'mgroups' });
     groups.forEach(function (g) {
-      const head = g.item ? h('span', { class: 'mg-name' }, itemIcon(g.item, 2), h('span', { text: (g.drill ? 'Foreuses · ' : '') + itemName(g.item) }))
+      const head = g.item ? h('span', { class: 'mg-name' }, itemIcon(g.item, 2), h('span', { text: (g.drill ? (CO.colony.active() ? 'Récolte · ' : 'Foreuses · ') : '') + itemName(g.item) }))
         : h('span', { class: 'mg-name' }, h('span', { class: 'qmark', text: '?' }), h('span', { text: 'Sans recette' }));
       const counts = h('span', { class: 'mg-counts', 'data-tip': 'État des machines|En production · en attente de matières · sortie bloquée' },
         h('b', { text: '×' + g.n }),
         g.item ? h('span', { class: 'c good' }, h('i', { class: 'dot good' }), String(g.work)) : null,
         g.item ? h('span', { class: 'c warn' }, h('i', { class: 'dot warn' }), String(g.idle)) : null,
         g.item ? h('span', { class: 'c bad' }, h('i', { class: 'dot bad' }), String(g.blocked)) : null,
-        g.off ? h('span', { class: 'c off', 'data-tip': 'Sans courant|Ces machines attendent de l’électricité' }, h('i', { class: 'dot off' }), String(g.off)) : null);
+        g.off ? h('span', { class: 'c off', 'data-tip': CO.colony.active() ? 'Sans équipe|Ces bâtiments attendent leurs producteurs' : CO.planet().grid === 'beams' ? 'Sans énergie|Aucun faisceau d’énergie ne les traverse' : 'Sans courant|Ces machines attendent de l’électricité' }, h('i', { class: 'dot off' }), String(g.off)) : null);
       const row = h('div', { class: 'mgroup' }, head, counts);
       const miss = Object.keys(g.miss);
       if (miss.length) {
@@ -924,13 +940,28 @@
     return ITEMS[id].place || 'Gisement : ' + itemName(id);
   }
   function pill(cls, text) { return h('span', { class: 'pill ' + cls }, h('i'), text); }
+  /**
+   * What `rate` items/s of an extracted `item` are worth: water and food feed residents on Sylve; otherwise how
+   * many of the first workshop of that planet using it they keep busy. Null when nothing uses it.
+   */
+  function feeds(item, rate, planet) {
+    if (planet === 2 && (item === 'water_pail' || (ITEMS[item] && ITEMS[item].food)))
+      return [item === 'water_pail' ? 'Abreuve' : 'Nourrit', fmtNum(rate * 60, 1) + ' habitant(s) (un repas par minute)'];
+    for (const id in RECIPES) {
+      const r = RECIPES[id], m = BUILDINGS[r.machine];
+      if (!m || (m.planet || 0) !== planet || !r.in[item]) continue;
+      const out = Object.keys(r.out)[0], use = CO.machineRate(r, out) * r.in[item] / r.out[out];
+      if (use > 0) return ['Alimente', fmtNum(rate / use, 2) + ' × ' + m.name + ' (' + itemName(out).toLowerCase() + ')'];
+    }
+    return null;
+  }
 
   function statusPill(b) {
     if (b.site && CO.colony.active()) {
       if (!b.site.paid) return pill('info', 'Fantôme : attend des crédits');
       const on = CO.porters.buildersOn(b), pct = Math.round(CO.porters.delivered(b) * 100), mat = pct < 100 ? ' · matériaux ' + pct + ' %' : '';
       if (on) return pill('good', 'En construction' + (on > 1 ? ' (' + on + ')' : '') + mat);
-      if (CO.porters.workLeft(b) > 1e-3) return pill('warn', 'Attend un constructeur' + mat);
+      if (CO.porters.ready(b) || CO.porters.workLeft(b) > 1e-3) return pill('warn', 'Attend un constructeur' + mat);
       return pill('warn', 'Attend ses matériaux · ' + pct + ' %');
     }
     if (b.paused) return pill('info', 'En pause');
@@ -993,10 +1024,10 @@
         }
         if (rec.cat && !(b.wear > 0) && !((b.inBuf[rec.cat] || 0) >= 1) && b.status !== 'work') return pill('bad', 'Plus de catalyseur');
       }
-        return b.status === 'work' ? pill('good', 'En production') : b.status === 'blocked' ? pill('bad', 'Sortie bloquée') : pill('warn', 'Attend des matières');
+        return b.status === 'work' ? pill('good', 'En production') : b.status === 'blocked' ? pill('bad', CO.colony.active() ? 'Réserve pleine' : 'Sortie bloquée') : pill('warn', 'Attend des matières');
       case 'drill':
         if (!b.ore) return pill('bad', 'Hors gisement');
-        return b.status === 'blocked' ? pill('bad', 'Sortie bloquée') : pill('good', 'Extraction');
+        return b.status === 'blocked' ? pill('bad', CO.colony.active() ? 'Réserve pleine' : 'Sortie bloquée') : pill('good', 'Extraction');
       case 'lab': return CO.state.research ? pill('good', 'Recherche en cours') : pill('warn', 'Aucune recherche (mise en réserve)');
       case 'driver': {
         const tg = CO.sim.driverTarget(b);
@@ -1035,6 +1066,14 @@
     if (b.kind === 's_house' && b.sat < 0.9) return 'Il manque de l’eau ou de la nourriture : plus de Puits, de Cueilleurs ou de Pêcheurs près d’ici, et des transporteurs.';
     if (b.site && !b.site.paid) return 'Posé sans assez de crédits : un ouvrier viendra le payer (' + CO.fmt(b.def.cost) + ' ¢) et le construire dès que tu les auras.';
     if (b.site) return b.site.w ? 'Un ouvrier s’en occupe : ' + fmtTime(b.site.t) + ' de travail une fois sur place.' : 'Tous les ouvriers sont occupés : il sera construit dès qu’un se libère (recrute-en d’autres dans l’onglet Station).';
+    if (CO.planet().transport === 'walkers') {        // Sylve: everything is carried by the colonists
+      if ((b.kind === 'machine' || b.kind === 'drill') && b.status === 'blocked') return 'Sa réserve de production est pleine : il s’arrête jusqu’à ce que les transporteurs viennent la vider (vers ce qui en a besoin, un Entrepôt, le Port ou un Marché). Un Entrepôt tout près, ou un transporteur attitré, l’aide à suivre.';
+      if (b.kind === 'machine' && !b.recipe) return 'Choisis sa recette ci-dessous : les transporteurs lui apporteront ensuite ses matières.';
+      if (b.kind === 'machine' && b.status === 'idle') return 'Les transporteurs lui apportent ses matières dès qu’il y en a quelque part (sortie d’un bâtiment, Entrepôt, Port).';
+      if (b.kind === 'drill' && !b.ore) return 'Rien à extraire ici : ' + (b.def.ores ? 'il doit couvrir ' + b.def.ores.map(function (k) { return itemName(k).toLowerCase(); }).join(' ou ') + '.' : 'déplace-le sur son gisement.');
+      if (b.kind === 'lab' && !CO.state.research) return 'Choisis une recherche dans l’onglet Recherche. En attendant, ce qui servira à une recherche future est mis en réserve.';
+      return '';
+    }
     if (CO.planet().transport === 'tubes') {
       const linked = !!b.knet;
       if (CO.render.noPower(b)) return b.net ? 'Les faisceaux qui le traversent n’apportent aucune énergie : leurs générateurs n’ont plus de combustible, ou c’est la nuit pour les collecteurs (pense aux accumulateurs).'
@@ -1285,11 +1324,11 @@
         body.appendChild(h('div', { class: 'two' }, section('Stock entrant', stockChips(b.inBuf)), section('Prêt à sortir', stockChips(countBy(b.outBuf)))));
       }
     } else if (b.kind === 'drill') {
-      const total = b.w * b.h, P = CO.planet(), ref = RECIPES[P.refRecipe], eq = CO.drillRate(b) / (CO.machineRate(ref, P.refRecipe) * ref.in[Object.keys(ref.in)[0]] / ref.out[P.refRecipe]);   // how many smelters (current research) it can feed
+      const total = b.w * b.h;
       body.appendChild(section('Extraction', h('div', { class: 'icard flat' },
-        b.ore ? h('div', { class: 'ore-row' }, itemIcon(b.ore, 4), h('div', null, h('b', { text: itemName(b.ore) }), h('div', { class: 'small', text: fmtRate(CO.drillRate(b)) + ' · ' + b.n + '/' + total + ' cases' }))) : h('div', { class: 'small', text: 'Aucun gisement sous la foreuse.' }),
+        b.ore ? h('div', { class: 'ore-row' }, itemIcon(b.ore, 4), h('div', null, h('b', { text: itemName(b.ore) }), h('div', { class: 'small', text: fmtRate(CO.drillRate(b)) + ' · ' + b.n + '/' + total + ' cases' }))) : h('div', { class: 'small', text: 'Aucun gisement dessous.' }),
         kv('Couverture', Math.round(b.n / total * 100) + ' %'),
-        kv('Alimente', fmtNum(eq, 2) + ' × ' + BUILDINGS[P.smelter].name),
+        (function () { const f = b.ore ? feeds(b.ore, CO.drillRate(b), CO.planetIndex()) : null; return f ? kv(f[0], f[1]) : null; })(),
         progressBar(b, function () { return Math.min(1, b.acc); }))));
     } else if (b.kind === 'chest') {
       const f = b.q.length / CO.chestCap(b.def);
@@ -1460,7 +1499,7 @@
       if (tubes) rows.push(kv('Faisceau', (b.kind === 'port' ? '4 côtés' : b.kind === 'ksplit' ? 'devant, gauche, droite' : 'vers ' + CO.DIR_ARROWS[b.dir]) + ' · ' + CO.power.RANGE + ' cases'));
       if (b.def.fuel) rows.push(kv(itemName(b.def.fuel), b.fuel + ' / ' + CO.power.FUEL_CAP + (b.burn > 0 ? ' · en cours : ' + fmtNum(b.burn, 1) + ' s' : '')));
       if (b.kind === 'pole') rows.push(kv('Portée', 'zone ' + (b.def.cover * 2 + 1) + '×' + (b.def.cover * 2 + 1) + ' · liaisons ' + b.def.reach + ' cases'));
-      body.appendChild(section('Réseau électrique', h('div', { class: 'icard flat' }, rows.concat(net ? netRows(net) : []))));
+      body.appendChild(section(tubes ? 'Faisceaux d’énergie' : 'Réseau électrique', h('div', { class: 'icard flat' }, rows.concat(net ? netRows(net) : []))));
     }
   }
 
@@ -1571,6 +1610,37 @@
   }
   function n0(b) { return b.assign || 0; }
   function here0(b) { return CO.porters.pinnedTo(b).length; }
+  /** Sylve: what slows the colony down right now, the most important first; each may name a building to look at. */
+  function slowReasons() {
+    const C = CO.colony, Pt = CO.porters, list = CO.world.list, out = [];
+    const hs = list.filter(function (b) { return b.kind === 's_house' && !b.site; });
+    const rate = C.rate(), pop = C.pop(), beds = C.beds(), j = C.jobs(), pc = Math.round(rate * 100);
+    const kinds = function (h) { let n = 0; for (const k in h.food) if (h.food[k] > 0) n++; return n; };
+    if (pop && rate < 0.995) {
+      const hungry = hs.filter(function (h) { return h.res && h.sat < 0.99; });
+      out.push({ t: 'Bien-être ' + pc + ' % : tout le travail (marche, construction, production) va à ' + pc + ' % de sa vitesse.' + (hungry.length ? ' ' + hungry.length + ' maison(s) ont manqué d’eau ou de nourriture au dernier repas : plus de Puits et de Cueilleurs près d’elles, et des transporteurs.' : ''), b: hungry[0] });
+    }
+    const mono = hs.filter(function (h) { return h.res && kinds(h) < 2; });
+    if (pop && mono.length) out.push({ t: mono.length + ' maison(s) n’ont qu’une sorte de nourriture : avec deux (baies, poisson fumé, pain…), +10 % de bien-être.', b: mono[0] });
+    if (pop < beds && rate < 0.9) out.push({ t: (beds - pop) + ' lit(s) libre(s), mais aucun habitant n’arrive sous 90 % de bien-être.' });
+    const crewed = list.filter(function (b) { return !b.site && b.def.crew && !b.paused && C.canWork(b); });
+    const noTools = crewed.filter(function (b) { return b.tools === 0; });
+    if (noTools.length) out.push({ t: noTools.length + ' bâtiment(s) sans outils : deux fois moins vite. ' + (CO.state.tech.s_mining ? 'La Forge en fabrique (lingot de fer + planche).' : 'Les outils se font à la Forge (recherche Mines).'), b: noTools[0] });
+    const partial = crewed.filter(function (b) { return (b.crew || 0) < C.crewNeed(b); });
+    if (partial.length) {
+      const miss = partial.reduce(function (s, b) { return s + C.crewNeed(b) - (b.crew || 0); }, 0);
+      out.push({ t: partial.length + ' bâtiment(s) avec une équipe incomplète (' + miss + ' producteur(s) manquent) : ils tournent au ralenti. Il faut plus d’habitants, une maison sur Producteurs, ou moins de transporteurs.', b: partial[0] });
+    }
+    if (j.idle) out.push({ t: j.idle + ' habitant(s) sans travail : leurs maisons ont le métier Producteurs, mais aucun bâtiment n’a de place pour eux. Remets-en en Automatique.', b: hs.find(function (h) { return h.job === 'producer'; }) });
+    const sites = CO.world.sites;
+    if (sites.length && !j.builder) out.push({ t: 'Aucun constructeur parmi les habitants' + (pop && hs.every(function (h) { return h.job || !h.res; }) && !C.fixedJobs().builder ? ' (toutes les maisons ont un métier, aucune sur Constructeurs)' : '') + ' : seuls les 4 dockers bâtissent les ' + sites.length + ' chantier(s).', b: sites[0] });
+    const np = Pt.count('porter');
+    if (np && Pt.busy('porter') >= np && Pt.backlog > np * 4) out.push({ t: 'Transporteurs débordés : tous occupés, environ ' + Math.round(Pt.backlog / 10) * 10 + ' objets attendus. Plus de transporteurs (maisons sur Transporteurs), des Entrepôts près des ateliers, des Chemins.' });
+    if (Pt.lacking.length) out.push({ t: 'Introuvable pour les chantiers : ' + Pt.lacking.map(function (k) { return itemName(k).toLowerCase(); }).join(', ') + ' (voir le message en bas de l’écran).' });
+    if (list.length > 12 && !list.some(function (b) { return b.kind === 's_road' && !b.site; })) out.push({ t: 'Aucun chemin : sur un Chemin on marche deux fois plus vite (trois sur une Route pavée).' });
+    return out;
+  }
+  UI.slowReasons = slowReasons;
   /** Colonie tab (Sylve): population, well-being, jobs. */
   function renderColony(body) {
     const C = CO.colony, j = C.jobs(), hs = CO.world.list.filter(function (b) { return b.kind === 's_house' && !b.site; });
@@ -1580,6 +1650,13 @@
       kv('Habitants', C.pop() + ' / ' + C.beds() + ' lits'), kv('Bien-être', Math.round(C.rate() * 100) + ' %'),
       kv('Eau dans les maisons', String(water)), kv('Nourriture dans les maisons', String(food)),
       h('p', { class: 'small', text: 'Le bien-être règle la vitesse de tout le travail. Avec des lits libres et un bien-être d’au moins 90 %, un habitant arrive toutes les 30 s ; sous 40 % pendant 90 s, ils commencent à partir. Deux sortes de nourriture dans une maison : +10 %.' })));
+    const why = slowReasons(), wbox = h('div', { class: 'icard flat' });
+    if (!why.length) wbox.appendChild(h('div', { class: 'small', text: 'Rien ne ralentit la colonie en ce moment.' }));
+    why.forEach(function (r) {
+      wbox.appendChild(h('div', { class: 'why-row' }, h('span', { class: 'small', text: '• ' + r.t }),
+        r.b ? h('button', { class: 'btn small', text: 'Voir', onclick: function () { CO.input.focus(r.b); } }) : null));
+    });
+    body.appendChild(section('Pourquoi c’est lent ?', wbox));
     const row = function (role, label, help) {
       const editable = role !== 'producer';
       return h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: label, 'data-tip': label + '|' + help }),
@@ -1625,7 +1702,7 @@
       case 'station': return st.planet + ':' + st.reached + ':' + JSON.stringify(st.orbit) + st.phase + ':' + JSON.stringify(st.phaseHave) + ':' + JSON.stringify(st.tech) + ':' + CO.ghostStats().cost + ':' + contractSig();
       case 'research': return st.research + JSON.stringify(st.researchProg) + JSON.stringify(st.tech) + JSON.stringify(st.researchBank) + st.researchQueue.join() + CO.world.list.length;
       case 'stats': return Math.floor(simTime) + ':' + st.phase;
-      case 'colony': return CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto() + ':' + ordersSig() + JSON.stringify(CO.colony.fixedJobs());
+      case 'colony': return slowReasons().map(function (r) { return r.t; }).join('|') + ':' + CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto() + ':' + ordersSig() + JSON.stringify(CO.colony.fixedJobs());
       case 'plans': return CO.plans.rev + ':' + !!CO.input.blueprintOfSelection() + ':' + JSON.stringify(st.tech);
       case 'info': {
         const b = CO.input.get().inspected;
@@ -1836,7 +1913,10 @@
         out.push('Extraction : ' + fmtRate(r) + ' à pleine couverture (' + fmtRate(r / (def.w * def.h)) + ' par case)');
         const P = CO.planet(def.planet || 0);
         const ref = RECIPES[P.refRecipe];
-        if (!def.yields) out.push('Alimente ' + fmtNum(r / (CO.machineRate(ref, P.refRecipe) * ref.in[Object.keys(ref.in)[0]] / ref.out[P.refRecipe]), 2) + ' × ' + BUILDINGS[P.smelter].name + ' à pleine couverture');
+        const item = def.yields || (def.ores && def.ores[0]);
+        const f = item ? feeds(item, r, def.planet || 0) : null;
+        if (f) out.push(f[0] + ' ' + f[1] + ' à pleine couverture');
+        else if (!def.yields && !def.ores && ref) out.push('Alimente ' + fmtNum(r / (CO.machineRate(ref, P.refRecipe) * ref.in[Object.keys(ref.in)[0]] / ref.out[P.refRecipe]), 2) + ' × ' + BUILDINGS[P.smelter].name + ' à pleine couverture');
         break;
       }
       case 'machine':
