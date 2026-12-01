@@ -6,6 +6,13 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 20, date: '1er décembre 2026', title: 'Sylve : la recherche Mines débloquée, et de vrais chemins', items: [
+      'En vue 3D, les Chemins et les Routes pavées ne ressemblent plus à de petites maisons : ce sont des chemins de terre (cailloux, touffes d’herbe) et des routes de pavés avec leur bordure, posés à plat et raccordés à leurs voisins (lignes, virages, croisements).',
+      'La recherche Mines demandait des outils, alors que les outils ne se fabriquent qu’à la Forge, débloquée par… Mines. Elle demande maintenant 40 planches, 30 pierres et 10 briques (Four à briques).',
+      'Si elle était déjà en cours, elle attend ses briques ; les outils déjà livrés pour elle retournent dans la réserve de recherche.',
+      'Routes pavées, qui coûte des outils, se recherche après Mines.',
+      'Une recherche dont tout est livré se termine d’elle-même, même sans nouvelle livraison au laboratoire.'
+    ] },
     { v: 19, date: '30 novembre 2026', title: 'Sylve : la scierie n’est plus oubliée, et des maisons à métier', items: [
       'Les producteurs vont d’abord aux bâtiments qui fabriquent ce qui manque : avec trois cabanes de bûcheron, la scierie n’est plus laissée sans équipe pendant que le bois s’entasse au Port (et que plus rien ne se construit faute de planches).',
       'Chaque bâtiment qui a du travail reçoit au moins un producteur avant que les équipes des autres soient complétées.',

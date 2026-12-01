@@ -120,6 +120,7 @@
   function heightOf(b) {
     if (b.kind === 'belt') return 0.25;
     if (b.kind === 'pipe' || b.kind === 'ktube') return 0.5;
+    if (b.kind === 's_road') return 0.1;
     return V.building(b.type, b.dir || 0, 0).top;
   }
   function drawIcon(id, x, y, size) {
@@ -215,6 +216,7 @@
         ? V.belt(b.def.tier || 0, b.dir, beltShape(b), Math.floor(time * b.def.speed * V.VT) % 4)
         : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null)
         : b.kind === 'ktube' ? V.tube(CO.render.tubeMask(b), CO.render.tubeGlow(b))
+        : b.kind === 's_road' ? V.road(b.type, CO.render.roadMask(b))
         : V.building(b.type, b.dir, 0);
       drawBody(b, spr, time);
       if (b.items && !b.site) {

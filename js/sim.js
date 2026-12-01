@@ -691,6 +691,7 @@
       buckets.push(cur); moneyBuckets.push(curMoney);
       pushHistory(cur, curMoney);
       CO.contracts.update();                         // deadlines and new offers
+      if (CO.state.research && CO.researchDone()) CO.completeResearch();   // e.g. a cost lowered by an update
       cur ={ p: {}, u: {}, s: {} }; curMoney = 0;
       if (buckets.length > 60) { buckets.shift(); moneyBuckets.shift(); }
     }

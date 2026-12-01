@@ -511,8 +511,8 @@
     // ================= Sylve
     s_farming:       { planet: 2, name: 'Agriculture',           desc: 'Champ (blé), Moulin et Boulangerie : du pain.', cost: { planks: 30, berries: 30 }, req: [] },
     s_houses:        { planet: 2, name: 'Maisons',               desc: 'Maison : 8 habitants.', cost: { planks: 30, bricks_s: 20 }, req: [] },
-    s_mining:        { planet: 2, name: 'Mines',                 desc: 'Mine (cuivre, fer des marais, or) et Forge : lingots et outils.', cost: { planks: 40, stone_s: 30, tools: 4 }, req: [] },
-    s_paving:        { planet: 2, name: 'Routes pavées',         desc: 'Route pavée : on y marche trois fois plus vite.', cost: { stone_s: 40, tools: 6 }, req: [] },
+    s_mining:        { planet: 2, name: 'Mines',                 desc: 'Mine (cuivre, fer des marais, or) et Forge : lingots et outils.', cost: { planks: 40, stone_s: 30, bricks_s: 10 }, req: [] },
+    s_paving:        { planet: 2, name: 'Routes pavées',         desc: 'Route pavée : on y marche trois fois plus vite.', cost: { stone_s: 40, tools: 6 }, req: ['s_mining'] },
     s_pump:          { planet: 2, name: 'Pompe à bras',          desc: 'Pompe à bras : beaucoup d’eau au bord d’un lac.', cost: { planks: 20, ingot_cu: 10 }, req: ['s_mining'] },
     s_carts:         { planet: 2, name: 'Brouettes',             desc: 'Les transporteurs portent 6 objets au lieu de 4.', cost: { planks: 40, ingot_fe: 20 }, req: ['s_mining'] },
     s_weaving:       { planet: 2, name: 'Tissage',               desc: 'Lin (champ) et Tisserand : de la toile.', cost: { planks: 20, wheat: 20 }, req: ['s_farming'] },

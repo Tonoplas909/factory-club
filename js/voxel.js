@@ -665,6 +665,7 @@
   V.building = function (type, dir, frame) {
     if (type === 'pipe') return V.pipe(dir & 1 ? 10 : 5, null);
     if (BUILDINGS[type].kind === 'ktube') return V.tube(5, 0);
+    if (BUILDINGS[type].kind === 's_road') return V.road(type, 5);
     const def = BUILDINGS[type], nf = V.frames[type] || 1, f = (frame || 0) % nf, d = def.fixed ? 0 : dir || 0;
     const k = 'b' + type + d + ':' + f;
     let s = cache.get(k);
@@ -720,6 +721,42 @@
       if (mask & 8) m.box(2, 0, 1, 4, 3, 3, KB2).box(3, 0, 4, 2, 3, 1, core);
       m.box(2, 2, 0, 4, 4, 1, KB).box(2, 2, 1, 4, 4, 3, '#5a5480').box(3, 3, 4, 2, 2, 1, glow ? '#e0ffff' : core);
       s = raster(m);
+      cache.set(k, s);
+    }
+    return s;
+  };
+  /**
+   * Sylve's paths, lying flat on the ground: a band through the middle of the cell that reaches out to the
+   * neighbouring paths (mask: 1 E, 2 S, 4 W, 8 N), the grass showing in the corners. A dirt path (trodden earth,
+   * a few pebbles) or a paved road (cobbles, a low kerb along its edges).
+   */
+  V.road = function (type, mask) {
+    const k = 'S' + type + ':' + mask;
+    let s = cache.get(k);
+    if (!s) {
+      const paved = type === 's_paved', m = new Model(8);
+      const lo = 1, hi = 6;                                                       // the band: cells lo..hi across
+      const on = function (x, y) {
+        const mid = x >= lo && x <= hi && y >= lo && y <= hi;
+        return mid || ((mask & 1) && x > hi && y >= lo && y <= hi) || ((mask & 4) && x < lo && y >= lo && y <= hi)
+          || ((mask & 2) && y > hi && x >= lo && x <= hi) || ((mask & 8) && y < lo && x >= lo && x <= hi);
+      };
+      const edge = function (x, y) { return on(x, y) && (!on(x + 1, y) && x < 7 || !on(x - 1, y) && x > 0 || !on(x, y + 1) && y < 7 || !on(x, y - 1) && y > 0); };
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        if (!on(x, y)) continue;
+        const hsh = ((x * 7 + y * 13 + mask * 3) % 11);
+        if (paved) {
+          if (edge(x, y)) { m.set(x, y, 0, '#6a6a60'); m.set(x, y, 1, '#9a9a8e'); continue; }        // kerb
+          const cob = (x + (y % 2) * 1) % 2 === 0;
+          m.set(x, y, 0, cob ? (hsh < 4 ? '#a8a89c' : '#9a9a8e') : '#7a7a70');
+        } else {
+          m.set(x, y, 0, edge(x, y) ? '#5e4c30' : hsh < 2 ? '#8a7454' : hsh < 4 ? '#6e5a3a' : '#7a6444');
+          if (hsh === 7 && !edge(x, y)) m.set(x, y, 0, '#a09078');                                  // a pebble
+        }
+      }
+      if (!paved) for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++)                       // tufts of grass along the edges
+        if (!on(x, y) && ((x * 5 + y * 3 + mask) % 9 === 0) && (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1))) m.set(x, y, 0, '#4a7a3a');
+      s = raster(m, { outline: false });                                            // no outline: the pieces join seamlessly
       cache.set(k, s);
     }
     return s;

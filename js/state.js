@@ -279,7 +279,11 @@
     return true;
   };
   CO.completeResearch = function () {
-    const st = CO.state, id = st.research;
+    const st = CO.state, id = st.research, cost = CO.TECHS[id].cost;
+    for (const k in st.researchProg) {                // delivered beyond the cost (a cost changed since): back to the reserve
+      const extra = st.researchProg[k] - (cost[k] || 0);
+      if (extra > 0) st.researchBank[k] = (st.researchBank[k] || 0) + extra;
+    }
     st.tech[id] = true; st.research = null; st.researchProg = {};
     CO.recalcMods();
     CO.emit('toast', 'Recherche terminée : ' + CO.TECHS[id].name, 'good');

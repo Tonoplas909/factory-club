@@ -152,6 +152,12 @@
     return m;
   };
   Rn.tubeGlow = function (b) { return b.knet && b.knet.flow > 0.05 ? 1 : 0; };
+  /** Sylve: sides where a path meets another path (1 E, 2 S, 4 W, 8 N); a lone path piece runs east–west. */
+  Rn.roadMask = function (b) {
+    let m = 0;
+    for (let d = 0; d < 4; d++) { const o = world.at(b.x + DX[d], b.y + DY[d]); if (o && o.kind === 's_road') m |= 1 << d; }
+    return m || 5;
+  };
   /** Sides a pipe connects to: 1 E, 2 S, 4 W, 8 N. */
   Rn.pipeMask = function (b) {
     let m = 0;
