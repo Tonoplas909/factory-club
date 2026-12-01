@@ -39,7 +39,8 @@
   'use strict';
   const world = CO.world, ITEMS = CO.ITEMS, RECIPES = CO.RECIPES;
   const P = CO.porters = { WALK: 2, CARRY: 4, CARRY_CARTS: 6, ASSIGN_PER_STEP: 20, SCAN: 0.5, RANK_W: 10, MAX_ASSIGN: 8, DOCKERS: 4, lacking: [], wanted: {}, stock: {} };
-  const URGENT = 1, PRIORITY = 1.5, SITE = 2, PRIO_OUT = 2.5, INPUT = 3, PORT = 4, SURPLUS = 5;
+  const URGENT = 1, PRIORITY = 1.5, SITE = 2, PRIO_OUT = 2.5, INPUT = 3, PORT = 4, SURPLUS = 5, TIDY = 5.5;
+  let postSets = {};                                  // post key → Set of its finished buildings (colony.js POSTS)
   const agents = [];
   let ver = -1, scanT = 0, demands = [], sources = {}, houses = [];
 
@@ -179,14 +180,18 @@
         out.push({ b: b, item: k, n: n, prio: urgentSite(b) ? PRIORITY : SITE, rank: r });
       }
     }
-    // outputs: the priority buildings' as soon as there is one, the others' once nearly full
+    // outputs: the priority buildings' as soon as there is one, the others' once nearly full; and, for porters
+    // with nothing better to do (TIDY), anything from 2 items: no production is left lying around
+    postSets = {};
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
+      if (!b.site && CO.colony.postOf(b.type)) { const k = CO.colony.postOf(b.type); (postSets[k] = postSets[k] || new Set()).add(b); }
       if (b.site || (b.kind !== 'drill' && b.kind !== 'machine')) continue;
       const s = stockOf(b), full = b.prio ? 1 : b.kind === 'drill' ? 3 : 6;
-      if (!s || s.length < full) continue;
+      if (!s || s.length < Math.min(full, 2)) continue;
       let free = s.length; for (const k in (b._res || {})) free -= b._res[k];
       if (free >= full) out.push({ b: null, from: b, item: s[0], n: free, prio: b.prio ? PRIO_OUT : SURPLUS });
+      else if (free >= 2) out.push({ b: null, from: b, item: s[0], n: free, prio: TIDY });
     }
     out.sort(function (a, b) { return a.prio - b.prio; });
     demands = out; sources = src;
@@ -235,11 +240,12 @@
 
   /**
    * Best task for a colonist standing at `pos`, or null. Options: `pin` (attached to a building: only what
-   * it needs, or what it holds), `dst` (only what this building needs), `sites` (only materials of sites).
+   * it needs, or what it holds), `set` (a post's carrier: only what its buildings need or hold), `dst` (only
+   * what this building needs), `sites` (only materials of sites).
    */
   function findTask(pos, o) {
     o = o || {};
-    const cap = P.carry(), pin = o.pin || null;
+    const cap = P.carry(), pin = o.pin || null, set = o.set || null;
     let level = -1, best = null, bs = Infinity;
     for (let i = 0; i < demands.length; i++) {
       const d = demands[i];
@@ -249,6 +255,7 @@
       if (o.sites && !(d.b && d.b.site)) continue;
       if (d.from) {                                  // outputs to take away
         if (pin && d.from !== pin) continue;
+        if (set && !set.has(d.from)) continue;
         const s = d.from, avail = count(stockOf(s) || [], d.item) - booked(s, d.item);
         if (avail <= 0) continue;
         const dst = sinkFor(s, d.item);
@@ -267,6 +274,7 @@
           const s = list[k];
           if (s === d.b || s.dead || (d.noPort && s.kind === 'port')) continue;
           if (pin && d.b !== pin && s !== pin) continue;
+          if (set && !set.has(d.b) && !set.has(s)) continue;
           const avail = count(stockOf(s) || [], items[q]) - booked(s, items[q]);
           if (avail <= 0) continue;
           const score = dist(pos, centre(s)) + dist(centre(s), dc) + extra;
@@ -275,11 +283,14 @@
       }
     }
     // a porter attached to a workshop or an extractor keeps its outputs flowing, even when nobody asks for them
-    if (!best && pin && (pin.kind === 'machine' || pin.kind === 'drill')) {
-      const s = stockOf(pin) || [];
+    const flowing = pin ? [pin] : set ? Array.from(set) : [];
+    for (let f = 0; f < flowing.length && !best; f++) {
+      const fb = flowing[f];
+      if (fb.kind !== 'machine' && fb.kind !== 'drill') continue;
+      const s = stockOf(fb) || [];
       for (let i = 0; i < s.length && !best; i++) {
-        const avail = count(s, s[i]) - booked(pin, s[i]), dst = avail > 0 ? sinkFor(pin, s[i]) : null;
-        if (dst && dst !== pin) best = { src: pin, dst: dst, item: s[i], n: Math.min(cap, avail), d: null };
+        const avail = count(s, s[i]) - booked(fb, s[i]), dst = avail > 0 ? sinkFor(fb, s[i]) : null;
+        if (dst && dst !== fb) best = { src: fb, dst: dst, item: s[i], n: Math.min(cap, avail), d: null };
       }
     }
     if (!best) return null;
@@ -331,8 +342,9 @@
 
   // ------------------------------------------------------------- agents
   /** Where a new colonist starts: a house given its job if there is one, else any house (or the Port). */
-  function home(role) {
-    const mine = houses.filter(function (h) { return h.job === role && h.res > 0; }), pool = mine.length ? mine : houses;
+  function home(role, post) {
+    const job = post ? 'post:' + post : role;
+    const mine = houses.filter(function (h) { return h.job === job && h.res > 0; }), pool = mine.length ? mine : houses;
     if (pool.length) { const h = pool[Math.floor(Math.random() * pool.length)]; return centre(h); }
     return centre(world.port);
   }
@@ -346,15 +358,25 @@
   }
   function syncAgents() {
     const j = CO.colony.jobs();
-    const want = { builder: j.builder, porter: j.porter, docker: world.port ? P.DOCKERS : 0 };
-    for (const role in want) {
-      const mine = agents.filter(function (a) { return a.role === role; });
-      for (let i = mine.length; i < want[role]; i++) {
-        const p = role === 'docker' ? centre(world.port) : home(role);
+    // slots: builders, porters, dockers, and the carriers of each post (porters working for one post only)
+    const slots = [{ role: 'builder', post: null, n: j.builder }, { role: 'porter', post: null, n: j.porter }, { role: 'docker', post: null, n: world.port ? P.DOCKERS : 0 }];
+    const carry = j.carry || {};
+    for (const k in carry) slots.push({ role: 'porter', post: k, n: carry[k] });
+    agents.forEach(function (a) { if (a.post && !carry[a.post]) slots.push({ role: 'porter', post: a.post, n: 0 }); });
+    const done = {};
+    for (let si = 0; si < slots.length; si++) {
+      const sl = slots[si], role = sl.role, key = role + ':' + (sl.post || '');
+      if (done[key]) continue;
+      done[key] = true;
+      const mine = agents.filter(function (a) { return a.role === role && (a.post || null) === sl.post; });
+      for (let i = mine.length; i < sl.n; i++) {
+        const p = role === 'docker' ? centre(world.port) : home(role, sl.post);
         if (role === 'docker') { const ang = i / P.DOCKERS * Math.PI * 2; p.x += Math.cos(ang) * 1.2; p.y += Math.sin(ang) * 1.2; }
-        agents.push(newAgent(role, p));
+        const ag = newAgent(role, p);
+        if (sl.post) ag.post = sl.post;
+        agents.push(ag);
       }
-      for (let i = mine.length - 1; i >= want[role]; i--) {          // too many: free and idle ones leave first
+      for (let i = mine.length - 1; i >= sl.n; i--) {          // too many: free and idle ones leave first
         const a = mine.slice().sort(function (p, q) { return (p.pin ? 2 : 0) + (p.task ? 1 : 0) - (q.pin ? 2 : 0) - (q.task ? 1 : 0); })[0];
         if (a.state === 'deliver' && a.task) toPort(a.task.item, a.load);
         if (a.state === 'build') leave(a, a.task);
@@ -375,7 +397,7 @@
       while (mine.length > b.assign) mine.pop().pin = null;
       const k = b.assign - mine.length;
       if (k <= 0) continue;
-      const c = centre(b), free = agents.filter(function (a) { return a.role === role && !a.pin; });
+      const c = centre(b), free = agents.filter(function (a) { return a.role === role && !a.pin && !a.post; });
       free.sort(function (p, q) { return dist(p, c) - dist(q, c); });
       for (let n = 0; n < k && n < free.length; n++) pin(free[n], b);
     }
@@ -394,20 +416,26 @@
     return false;
   }
   // ------------------------------------------------------------- paths
-  // Colonists still walk anywhere, but they take the paths when it pays: for each trip (to a building) they
-  // compare the straight line with "walk to a nearby path, follow the path network, leave it near the target",
-  // the time on paths counted at ROAD_BIAS of its real value (they prefer the paths a little). A* over the path
-  // cells only; the route is kept as a list of corners.
-  P.ROAD_REACH = 8; P.ROAD_BIAS = 0.8; P.ROAD_MAX_NODES = 5000;
-  let roadVer = -1, roads = null;
+  // Colonists can walk anywhere, but they keep to the paths whenever they can: for each trip (to a building)
+  // they compare the straight line with "walk to a path within ROAD_REACH cells, follow the path network
+  // (diagonally across wide paved areas), leave it near the target", the time on paths counted at ROAD_BIAS
+  // of its real value: they take a path even for a fair detour, but never one that would take more than
+  // ROAD_DETOUR times as long as the straight line. A* over the path cells only; the route is kept as a list
+  // of corners.
+  P.ROAD_REACH = 12; P.ROAD_BIAS = 0.4; P.ROAD_DETOUR = 1.6; P.ROAD_MAX_NODES = 30000;
+  let roadVer = -1, roads = null, roadFast = 2;
   /** Finished path cells: cell index → walking factor. */
   function roadMap() {
     if (roads && roadVer === world.version) return roads;
-    roadVer = world.version; roads = new Map();
+    roadVer = world.version; roads = new Map(); roadFast = 1;
     const list = world.list;
-    for (let i = 0; i < list.length; i++) { const b = list[i]; if (b.kind === 's_road' && !b.site) roads.set(b.y * world.W + b.x, b.def.walk || 2); }
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.kind === 's_road' && !b.site) { const wk = b.def.walk || 2; roads.set(b.y * world.W + b.x, wk); if (wk > roadFast) roadFast = wk; }
+    }
     return roads;
   }
+  const NB = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [-1, -1], [1, -1]];
   /** Tiny binary heap of [priority, value]. */
   function Heap() { this.a = []; }
   Heap.prototype.push = function (p, v) {
@@ -427,16 +455,16 @@
     const rm = roadMap();
     if (!rm.size) return null;
     const straight = Math.hypot(tx - a.x, ty - a.y);
-    if (straight < 3) return null;
+    if (straight < 2) return null;
     const Wd = world.W, R = P.ROAD_REACH, B = P.ROAD_BIAS, ax = Math.floor(a.x), ay = Math.floor(a.y);
-    const g = new Map(), prev = new Map(), heap = new Heap(), hmin = B / 3;
+    const g = new Map(), rt = new Map(), prev = new Map(), heap = new Heap(), hmin = B / roadFast, maxT = straight * P.ROAD_DETOUR;
     const h = function (k) { const x = k % Wd + 0.5, y = Math.floor(k / Wd) + 0.5; return Math.hypot(tx - x, ty - y) * hmin; };
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {              // ways onto the network near the start
       const k = (ay + dy) * Wd + ax + dx;
       if (!rm.has(k)) continue;
       const c = Math.hypot(ax + dx + 0.5 - a.x, ay + dy + 0.5 - a.y);
       if (c > R) continue;
-      g.set(k, c); prev.set(k, -1); heap.push(c + h(k), k);
+      g.set(k, c); rt.set(k, c); prev.set(k, -1); heap.push(c + h(k), k);
     }
     if (!heap.a.length) return null;
     let best = straight, bestK = -1, n = 0;
@@ -445,13 +473,15 @@
       if (top[0] >= best) break;
       if (top[0] - h(k) > gk + 1e-9) continue;                                       // stale entry
       const x = k % Wd, y = Math.floor(k / Wd), off = Math.hypot(tx - x - 0.5, ty - y - 0.5);
-      if (off <= R * 1.5 && gk + off < best) { best = gk + off; bestK = k; }         // leave the network here
+      if (off <= R * 1.5 && gk + off < best && rt.get(k) + off <= maxT) { best = gk + off; bestK = k; }   // leave the network here
+      if (rt.get(k) > maxT) continue;                                                // already slower than allowed
       const wk = rm.get(k);
-      for (let d = 0; d < 4; d++) {
-        const nx = x + CO.DX[d], ny = y + CO.DY[d], nk = ny * Wd + nx;
+      for (let d = 0; d < 8; d++) {
+        const nx = x + NB[d][0], ny = y + NB[d][1], nk = ny * Wd + nx;
         if (nx < 0 || ny < 0 || nx >= Wd || ny >= world.H || !rm.has(nk)) continue;
-        const ng = gk + B * (0.5 / wk + 0.5 / rm.get(nk));
-        if (!g.has(nk) || ng < g.get(nk) - 1e-9) { g.set(nk, ng); prev.set(nk, k); heap.push(ng + h(nk), nk); }
+        if (d >= 4 && !(rm.has(y * Wd + nx) && rm.has(ny * Wd + x))) continue;      // diagonals only inside a paved area
+        const real = (d >= 4 ? Math.SQRT2 : 1) * (0.5 / wk + 0.5 / rm.get(nk)), ng = gk + B * real;
+        if (!g.has(nk) || ng < g.get(nk) - 1e-9) { g.set(nk, ng); rt.set(nk, rt.get(k) + real); prev.set(nk, k); heap.push(ng + h(nk), nk); }
       }
     }
     if (bestK < 0) return null;
@@ -510,13 +540,21 @@
         const s = claimSite(a, ctx);
         if (s) { a.task = s; a.state = 'build'; a.spot = null; a.idleT = 0; return; }
       }
+      const set = a.post ? postSets[a.post] : null;
       if (ctx.n > 0) {
         ctx.n--;
-        const t = findTask(a, a.pin ? { pin: a.pin } : null) || (a.role === 'docker' ? findTask(a) : null);
+        const t = a.post ? (set ? findTask(a, { set: set }) : null)
+          : findTask(a, a.pin ? { pin: a.pin } : null) || (a.role === 'docker' ? findTask(a) : null);
         if (t) { a.task = t; a.state = 'fetch'; a.spot = null; a.idleT = 0; return; }
       }
       if (a.role === 'docker') { dockIdle(a, dt); return; }
       if (a.pin) { waitBy(a, a.pin, dt); return; }
+      if (set && set.size) {                             // a post's carrier waits by the nearest building of its post
+        let nb = null, nd = Infinity;
+        set.forEach(function (b) { const d = dist(a, centre(b)); if (d < nd) { nd = d; nb = b; } });
+        waitBy(a, nb, dt);
+        return;
+      }
       // nothing to do: wait near the nearest warehouse (or the Port)
       const w = world.list.filter(function (b) { return b.kind === 's_store' && !b.site; }).concat([world.port]);
       let best = null, bd = Infinity;
@@ -642,9 +680,13 @@
       if (a.state === 'build' && a.task) ctx.taken.add(a.task);
       if (a.role === 'builder' && a.pin) ctx.pinned.add(a.pin);
     }
-    for (let i = 0; i < agents.length; i++) {
-      const a = agents[i];
-      if (a.role === 'builder' || (a.role === 'docker' && a.state === 'build')) stepBuilder(a, dt, ctx); else stepPorter(a, dt, ctx);
+    // the carriers of a post choose first, so that their post's work is theirs; then everybody else
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < agents.length; i++) {
+        const a = agents[i];
+        if (!!a.post !== (pass === 0)) continue;
+        if (a.role === 'builder' || (a.role === 'docker' && a.state === 'build')) stepBuilder(a, dt, ctx); else stepPorter(a, dt, ctx);
+      }
     }
   };
 
@@ -662,6 +704,8 @@
     for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a.role === role && a.task && (role !== 'builder' || a.state === 'build')) n++; }
     return n;
   };
+  /** Carriers of a post walking around right now. */
+  P.postCarriers = function (post) { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].post === post) n++; return n; };
   /** How many colonists of a role there are right now. */
   P.count = function (role) { let n = 0; for (let i = 0; i < agents.length; i++) if (agents[i].role === role) n++; return n; };
   /** Builders working on site `b` right now. */
@@ -712,4 +756,6 @@
     else for (const k in b.def.build) toPort(k, Math.floor(b.def.build[k] / 2));
   };
   CO.on('loaded', function () { agents.length = 0; ver = -1; scanT = P.SCAN; P.lacking = []; });
+  // a site's order (builders attached to it) ends with the site, however it is finished
+  CO.on('built', function (b) { if (b && b.assign) { b.assign = undefined; scanT = P.SCAN; } });
 })(window.CO = window.CO || {});

@@ -485,7 +485,7 @@
         if (o.s != null) this.makeSite(b, Number(o.s) || 0, !o.g);
         if (b.site && b.site.got && o.sg && typeof o.sg === 'object') for (const k in o.sg) if (b.site.need[k]) b.site.got[k] = Math.min(b.site.need[k], o.sg[k] | 0);
         if (o.pr) b.prio = true;
-        if (b.kind === 's_house' && (o.jb === 'builder' || o.jb === 'porter' || o.jb === 'producer')) b.job = o.jb;
+        if (b.kind === 's_house' && CO.colony && CO.colony.validJob(o.jb)) b.job = o.jb;
         if (o.as > 0) b.assign = Math.min(8, o.as | 0);
         if (o.pa) b.paused = true;
         if (b.def.crew && o.to != null) { b.tools = CO.clamp(o.to | 0, 0, 2); b.toolT = Math.max(0, Number(o.tt) || 0); }

@@ -552,10 +552,13 @@
   };
   /** Sylve: the job given to a house's residents, as a small square in the job's shirt colour. */
   Rn.jobBadge = function (x, y, s, job) {
+    const post = job.indexOf('post:') === 0 ? CO.colony.POSTS[job.slice(5)] : null;
+    if (post) s = Math.round(s * 1.4);               // a post: the green square carries the post's product
     x = Math.round(x); y = Math.round(y); s = Math.round(s);
     ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
-    ctx.fillStyle = Rn.shirt(job); ctx.fillRect(x, y, s, s);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x, y, s, Math.max(1, Math.round(s / 4)));
+    ctx.fillStyle = Rn.shirt(post ? 'producer' : job); ctx.fillRect(x, y, s, s);
+    if (post) drawIcon(post.icon, x + s / 2, y + s / 2, s * 0.8);
+    else { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x, y, s, Math.max(1, Math.round(s / 4))); }
   };
   /** Sylve: dashed links from the inspected building to the colonists attached to it. */
   Rn.pinLinks = function (proj) {

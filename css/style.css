@@ -286,6 +286,7 @@ kbd { background: #101013; border: 1px solid var(--line); border-bottom-width: 2
 .actions .btn { flex: 1; margin: 0; }
 .job-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .job-pick .btn { margin: 0; }
+.job-pick.posts .btn { display: flex; align-items: center; justify-content: flex-start; gap: 4px; text-align: left; }
 .why-row { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0; }
 .why-row span { flex: 1; }
 .why-row .btn { flex: none; }

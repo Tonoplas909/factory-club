@@ -416,7 +416,7 @@
   function updateDrill(b, dt) {
     if (b.out.length) flush(b, b.out);
     if (!b.ore) { b.status = 'idle'; b.wants = false; return; }
-    if (b.out.length >= 4) { b.status = 'blocked'; b.wants = false; b.acc = Math.min(b.acc, 1); return; }
+    if (b.out.length >= (sim.walkers ? 8 : 4)) { b.status = 'blocked'; b.wants = false; b.acc = Math.min(b.acc, 1); return; }   // Sylve: a bigger heap waits for the porters
     b.wants = true;
     const pw = b.pw || 0;
     if (pw <= 0) { b.status = 'nopower'; return; }

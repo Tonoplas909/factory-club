@@ -6,6 +6,16 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 24, date: '1er décembre 2026', title: 'Sylve : des maisons attribuées à un poste, et plus de production oubliée', items: [
+      'Une maison peut être attribuée à un poste : Eau, Cueillette, Pêche et fumoir, Bois et scierie, Pierre-argile-briques, Champs-moulin-pain, Cuisine, Mines et forge, Tissage et navire, Bibliothèque. Ses habitants font d’abord tourner les bâtiments de ce poste ; ceux qui n’y ont pas de place portent pour lui (ils emportent sa production et lui apportent ses matières). La pastille de la maison montre le produit du poste.',
+      'Onglet Colonie : pour chaque poste, combien d’habitants y sont, au travail et en train de porter ; « Pourquoi c’est lent ? » signale un poste dont aucun bâtiment n’est construit. Le panneau d’un bâtiment indique combien de ses producteurs viennent de son poste.',
+      'La production n’est plus laissée de côté : un transporteur sans tâche plus urgente vient vider une cabane ou un atelier dès 2 objets, et une cabane peut garder 8 objets (au lieu de 4) avant de s’arrêter.',
+      'Correction : un chantier avec des constructeurs attitrés, terminé tout juste avant une sauvegarde, gardait l’ordre une fois construit.'
+    ] },
+    { v: 23, date: '1er décembre 2026', title: 'Sylve : les routes d’abord, et les besoins de la colonie', items: [
+      'Les habitants, et surtout les transporteurs chargés, gardent beaucoup plus les chemins et les routes pavées : ils vont chercher une route jusqu’à 12 cases, acceptent un vrai détour pour rester dessus (jamais plus de 1,6 fois le temps de la ligne droite), traversent les grandes places pavées en diagonale et ne coupent plus à travers champs dès que la route est un peu plus longue. Mesuré sur une grille de chemins : 44 % de leur marche sur les chemins au lieu de 17 %, pour autant de livraisons.',
+      'Onglet Colonie, « Besoins de la colonie » : le nombre de producteurs qu’il faut pour faire tourner tous tes bâtiments (eau, nourriture, bois et matériaux, mines, tissage, recherche), les puits et cueilleurs à ajouter pour que tout le monde boive et mange, les constructeurs et transporteurs, le total d’habitants nécessaires, les lits qui manquent (en huttes, maisons ou longères), et l’eau et la nourriture nécessaires et produites par minute.'
+    ] },
     { v: 22, date: '1er décembre 2026', title: 'Sylve : les habitants prennent les chemins', items: [
       'Pour chaque trajet, un habitant compare la ligne droite et un itinéraire par les chemins : rejoindre un chemin proche, le suivre (deux fois plus vite, trois sur une route pavée), le quitter près de sa destination. Il préfère les chemins dès que le détour reste raisonnable.',
       'Un réseau de chemins bien placé entre le Port, les entrepôts, les ateliers et les maisons accélère donc vraiment tout le transport.'

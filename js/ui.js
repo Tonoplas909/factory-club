@@ -1569,7 +1569,7 @@
     if (!b.def.crew) return;
     const need = CO.colony.crewNeed(b);
     body.appendChild(section('Équipe', h('div', { class: 'icard flat' },
-      kv('Producteurs', (b.crew || 0) + ' / ' + need), kv('Outils', (b.tools == null ? 1 : b.tools) + ' / ' + CO.colony.TOOLS_MAX),
+      kv('Producteurs', (b.crew || 0) + ' / ' + need + (b.postCrew ? ' (dont ' + b.postCrew + ' du poste « ' + CO.colony.POSTS[CO.colony.postOf(b.type)].name + ' »)' : '')), kv('Outils', (b.tools == null ? 1 : b.tools) + ' / ' + CO.colony.TOOLS_MAX),
       kv('Vitesse', Math.round((b.pw || 0) * 100) + ' %'),
       h('button', { class: 'btn small', text: b.paused ? '▶ Reprendre' : '⏸ Mettre en pause', onclick: function () { b.paused = !b.paused; renderSide(true); } }))));
   }
@@ -1583,7 +1583,15 @@
         CO.colony.setHouseJob(list, j); renderSide(true);
       } }));
     });
-    return h('div', null, row, h('p', { class: 'small', text: 'Les habitants d’une maison à métier font tous ce métier (et partent de chez eux) ; ceux des maisons « Automatique » sont répartis selon les besoins (onglet Colonie). Pastille de couleur sur la maison : orange constructeurs, bleu transporteurs, vert producteurs.' }));
+    const posts = h('div', { class: 'job-pick posts' });
+    Object.keys(CO.colony.POSTS).forEach(function (k) {
+      const P = CO.colony.POSTS[k], j = 'post:' + k;
+      posts.appendChild(h('button', { class: 'btn small' + (cur === j ? ' primary' : ''), 'data-tip': P.name + '|' + P.types.map(function (t) { return BUILDINGS[t].name; }).join(', '),
+        onclick: function () { CO.colony.setHouseJob(list, j); renderSide(true); } }, itemIcon(P.icon, 2), h('span', { text: ' ' + P.name })));
+    });
+    return h('div', null, row,
+      h('div', { class: 'small', style: 'margin-top:8px', text: 'Ou un poste précis :' }), posts,
+      h('p', { class: 'small', text: 'Les habitants d’une maison à métier font tous ce métier (et partent de chez eux) ; ceux des maisons « Automatique » sont répartis selon les besoins (onglet Colonie). Sur un poste, ils font d’abord tourner les bâtiments de ce poste ; ceux qui n’y ont pas de place portent pour lui : ils emportent sa production et lui apportent ses matières. Pastille sur la maison : orange constructeurs, bleu transporteurs, vert producteurs (avec le produit du poste).' }));
   }
   /** Sylve: the player's orders on a building or a site (priority, colonists attached to it). */
   function ordersInfo(body, b) {
@@ -1631,7 +1639,12 @@
       const miss = partial.reduce(function (s, b) { return s + C.crewNeed(b) - (b.crew || 0); }, 0);
       out.push({ t: partial.length + ' bâtiment(s) avec une équipe incomplète (' + miss + ' producteur(s) manquent) : ils tournent au ralenti. Il faut plus d’habitants, une maison sur Producteurs, ou moins de transporteurs.', b: partial[0] });
     }
-    if (j.idle) out.push({ t: j.idle + ' habitant(s) sans travail : leurs maisons ont le métier Producteurs, mais aucun bâtiment n’a de place pour eux. Remets-en en Automatique.', b: hs.find(function (h) { return h.job === 'producer'; }) });
+    if (j.idle) out.push({ t: j.idle + ' habitant(s) sans travail : leurs maisons ont le métier Producteurs, mais aucun bâtiment n’a de place pour eux. Remets-en en Automatique, ou donne-leur un poste.', b: hs.find(function (h) { return h.job === 'producer'; }) });
+    const fxp = C.fixedJobs().posts;
+    for (const k in fxp) {
+      const PO = C.POSTS[k];
+      if (!list.some(function (b) { return !b.site && PO.types.indexOf(b.type) >= 0; })) out.push({ t: fxp[k] + ' habitant(s) au poste « ' + PO.name + ' », mais aucun de ses bâtiments n’est construit : ils n’ont rien à faire.', b: hs.find(function (h) { return h.job === 'post:' + k; }) });
+    }
     const sites = CO.world.sites;
     if (sites.length && !j.builder) out.push({ t: 'Aucun constructeur parmi les habitants' + (pop && hs.every(function (h) { return h.job || !h.res; }) && !C.fixedJobs().builder ? ' (toutes les maisons ont un métier, aucune sur Constructeurs)' : '') + ' : seuls les 4 dockers bâtissent les ' + sites.length + ' chantier(s).', b: sites[0] });
     const np = Pt.count('porter');
@@ -1641,6 +1654,75 @@
     return out;
   }
   UI.slowReasons = slowReasons;
+
+  /** Sylve: the family a crewed building belongs to, for the colony's needs. */
+  const NEED_GROUP = { s_well: 'Eau', s_pump: 'Eau', s_gatherer: 'Nourriture', s_fisher: 'Nourriture', s_smokehouse: 'Nourriture', s_mill: 'Nourriture',
+    s_bakery: 'Nourriture', s_kitchen: 'Nourriture', s_lumber: 'Bois et matériaux', s_quarry: 'Bois et matériaux', s_claypit: 'Bois et matériaux',
+    s_sawmill: 'Bois et matériaux', s_kiln: 'Bois et matériaux', s_mine: 'Mines et métaux', s_forge: 'Mines et métaux', s_goldsmith: 'Mines et métaux',
+    s_weaver: 'Tissage et navire', s_shipyard: 'Tissage et navire', s_lab: 'Recherche' };
+  /**
+   * Sylve: how many residents the colony needs to run every building with a full crew, counting the porters
+   * (30 % kept by the automatic split), the builders, and the wells and gatherers to add so that all of them
+   * drink and eat (1 water + 1 food per minute each). Production capacities are at full crew and well-being.
+   */
+  function colonyNeeds() {
+    const C = CO.colony, list = CO.world.list, pop = C.pop(), beds = C.beds(), j = C.jobs();
+    const groups = {}, order = ['Eau', 'Nourriture', 'Bois et matériaux', 'Mines et métaux', 'Tissage et navire', 'Recherche', 'Autres'];
+    let producers = 0, waterCap = 0, foodCap = 0, waterUse = 0;
+    list.forEach(function (b) {
+      if (b.site || !b.def.crew) return;
+      const n = C.crewNeed(b);
+      let g = NEED_GROUP[b.type] || 'Autres';
+      if (b.type === 's_field') g = b.recipe === 'flax' ? 'Tissage et navire' : 'Nourriture';
+      (groups[g] = groups[g] || { n: 0, c: 0 }); groups[g].n += n; groups[g].c++;
+      if (!b.paused) producers += n;
+      if (b.paused) return;
+      if (b.kind === 'drill' && b.ore) {
+        const r = b.n / (b.w * b.h) * b.def.rate * CO.mods.drill * CO.lvlSpeed(b);
+        if (b.ore === 'water_pail') waterCap += r; else if (ITEMS[b.ore] && ITEMS[b.ore].food) foodCap += r;
+      } else if (b.kind === 'machine' && b.recipe) {
+        const rec = RECIPES[b.recipe], k = CO.lvlSpeed(b);
+        for (const o in rec.out) if (ITEMS[o].food) foodCap += CO.machineRate(rec, o) * k;
+        if (rec.in.water_pail) { const o = Object.keys(rec.out)[0]; waterUse += CO.machineRate(rec, o) * k * rec.in.water_pail / rec.out[o]; }
+      }
+    });
+    const builders = j.builder, wellRate = BUILDINGS.s_well.rate * CO.mods.drill, gathRate = BUILDINGS.s_gatherer.rate * CO.mods.drill;
+    let N = Math.max(1, pop), addW = 0, addF = 0;
+    for (let i = 0; i < 12; i++) {                     // residents need water and food, which need producers, who are residents…
+      const people = Math.max(N, pop);
+      addW = Math.max(0, Math.ceil((people / 60 + waterUse - waterCap) / wellRate));
+      addF = Math.max(0, Math.ceil((people / 60 - foodCap) / gathRate));
+      const prod = producers + addW * BUILDINGS.s_well.crew + addF * BUILDINGS.s_gatherer.crew;
+      N = Math.ceil((prod + builders) / 0.7);
+    }
+    const prod = producers + addW * BUILDINGS.s_well.crew + addF * BUILDINGS.s_gatherer.crew;
+    return { groups: order.filter(function (g) { return groups[g]; }).map(function (g) { return { name: g, n: groups[g].n, c: groups[g].c }; }),
+      producers: producers, builders: builders, porters: Math.max(0, N - prod - builders), N: N, pop: pop, beds: beds,
+      waterCap: waterCap * 60, foodCap: foodCap * 60, waterUse: waterUse * 60, addW: addW, addF: addF };
+  }
+  UI.colonyNeeds = colonyNeeds;
+  function needsSection(body) {
+    const d = colonyNeeds(), box = h('div', { class: 'icard flat' });
+    box.appendChild(h('p', { class: 'small', text: 'Pour faire tourner tous tes bâtiments avec leur équipe complète :' }));
+    d.groups.forEach(function (g) { box.appendChild(kv(g.name, g.n + ' producteur' + (g.n > 1 ? 's' : '') + ' · ' + g.c + ' bâtiment' + (g.c > 1 ? 's' : ''))); });
+    if (d.addW) box.appendChild(kv('Puits à ajouter', d.addW + ' (' + d.addW * BUILDINGS.s_well.crew + ' producteurs)'));
+    if (d.addF) box.appendChild(kv('Cueilleurs à ajouter', d.addF + ' (' + d.addF * BUILDINGS.s_gatherer.crew + ' producteurs)'));
+    box.appendChild(kv('Constructeurs', String(d.builders)));
+    box.appendChild(kv('Transporteurs (30 % au moins)', String(d.porters)));
+    box.appendChild(h('div', { class: 'need-top' }, h('b', { text: 'Habitants nécessaires' }), h('b', { text: String(d.N) })));
+    const extra = d.N - d.beds;
+    box.appendChild(h('p', { class: 'small', text: extra > 0
+      ? 'Il manque ' + extra + ' lit(s) : environ ' + Math.ceil(extra / 4) + ' hutte(s), ou ' + Math.ceil(extra / 8) + ' maison(s), ou ' + Math.ceil(extra / 16) + ' longère(s) de plus. Tu as ' + d.pop + ' habitant(s) pour ' + d.beds + ' lits.'
+      : d.N > d.pop ? 'Assez de lits (' + d.beds + ') : il faut que la colonie grandisse jusqu’à ' + d.N + ' habitants (bien-être d’au moins 90 % pour que de nouveaux arrivent).'
+      : 'Tes ' + d.pop + ' habitants suffisent' + (d.pop > d.N ? ' (' + (d.pop - d.N) + ' de plus que nécessaire : ils deviennent transporteurs)' : '') + '.' }));
+    const people = Math.max(d.N, d.pop), wNeed = people + d.waterUse;
+    box.appendChild(kv('Eau nécessaire', CO.fmt(wNeed) + ' seaux/min'));
+    box.appendChild(kv('Eau produite (au mieux)', CO.fmt(d.waterCap) + ' seaux/min'));
+    box.appendChild(kv('Nourriture nécessaire', CO.fmt(people) + '/min'));
+    box.appendChild(kv('Nourriture produite (au mieux)', CO.fmt(d.foodCap) + '/min'));
+    box.appendChild(h('p', { class: 'small', text: 'Chaque habitant boit 1 seau et mange 1 portion par minute' + (d.waterUse ? ' (et les boulangeries et cuisines utilisent de l’eau)' : '') + '. Capacités à équipe complète et 100 % de bien-être : à ' + Math.round(CO.colony.rate() * 100) + ' %, tout va ' + (CO.colony.rate() < 0.995 ? 'moins vite.' : 'à pleine vitesse.') + ' Un Puits fait ' + CO.fmt(BUILDINGS.s_well.rate * 60) + ' seaux/min, un Cueilleur ' + CO.fmt(BUILDINGS.s_gatherer.rate * 60) + ' baies/min.' }));
+    body.appendChild(section('Besoins de la colonie', box));
+  }
   /** Colonie tab (Sylve): population, well-being, jobs. */
   function renderColony(body) {
     const C = CO.colony, j = C.jobs(), hs = CO.world.list.filter(function (b) { return b.kind === 's_house' && !b.site; });
@@ -1657,6 +1739,7 @@
         r.b ? h('button', { class: 'btn small', text: 'Voir', onclick: function () { CO.input.focus(r.b); } }) : null));
     });
     body.appendChild(section('Pourquoi c’est lent ?', wbox));
+    needsSection(body);
     const row = function (role, label, help) {
       const editable = role !== 'producer';
       return h('div', { class: 'job-row' }, h('span', { class: 'job-name', text: label, 'data-tip': label + '|' + help }),
@@ -1674,7 +1757,18 @@
       j.idleBuildings ? h('div', { class: 'small', text: j.idleBuildings + ' bâtiment(s) sans travail en ce moment (sans matières ou pleins) : ils ne retiennent aucun producteur.' }) : null,
       (function () {
         const fx = C.fixedJobs(), parts = C.JOBS.filter(function (k) { return fx[k]; }).map(function (k) { return fx[k] + ' ' + JOB_LABEL[k].toLowerCase(); });
-        return h('div', { class: 'small', text: parts.length ? 'Fixés par les maisons à métier : ' + parts.join(', ') + '.' : 'Astuce : inspecte une maison pour donner un métier à ses habitants.' });
+        return h('div', { class: 'small', text: parts.length ? 'Fixés par les maisons à métier : ' + parts.join(', ') + '.' : 'Astuce : inspecte une maison pour donner un métier ou un poste à ses habitants.' });
+      })(),
+      (function () {
+        const fx = C.fixedJobs(), carry = C.postCarriers(), keys = Object.keys(fx.posts);
+        if (!keys.length) return null;
+        const box = h('div', null, h('div', { class: 'small', style: 'margin-top:6px', text: 'Postes (maisons attribuées) :' }));
+        keys.forEach(function (k) {
+          const P = C.POSTS[k], n = fx.posts[k], c = carry[k] || 0, built = CO.world.list.filter(function (b) { return !b.site && P.types.indexOf(b.type) >= 0; }).length;
+          box.appendChild(h('div', { class: 'job-row' }, itemIcon(P.icon, 2), h('span', { class: 'job-name', text: P.name }),
+            h('b', { text: n + ' hab.' }), h('span', { class: 'small', text: built ? (n - c) + ' au travail · ' + c + ' portent' : 'aucun bâtiment : ils portent' })));
+        });
+        return box;
       })(),
       j.idle ? h('div', { class: 'small', text: j.idle + ' habitant(s) sans travail.' }) : null,
       h('p', { class: 'small', text: '+ ou − passe en répartition manuelle : tu fixes constructeurs et transporteurs, les producteurs prennent le reste.' }))));
@@ -1702,7 +1796,7 @@
       case 'station': return st.planet + ':' + st.reached + ':' + JSON.stringify(st.orbit) + st.phase + ':' + JSON.stringify(st.phaseHave) + ':' + JSON.stringify(st.tech) + ':' + CO.ghostStats().cost + ':' + contractSig();
       case 'research': return st.research + JSON.stringify(st.researchProg) + JSON.stringify(st.tech) + JSON.stringify(st.researchBank) + st.researchQueue.join() + CO.world.list.length;
       case 'stats': return Math.floor(simTime) + ':' + st.phase;
-      case 'colony': return slowReasons().map(function (r) { return r.t; }).join('|') + ':' + CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto() + ':' + ordersSig() + JSON.stringify(CO.colony.fixedJobs());
+      case 'colony': return slowReasons().map(function (r) { return r.t; }).join('|') + ':' + JSON.stringify(colonyNeeds()) + ':' + CO.colony.pop() + ':' + CO.colony.beds() + ':' + Math.round(CO.colony.rate() * 100) + ':' + JSON.stringify(CO.colony.jobs()) + CO.colony.auto() + ':' + ordersSig() + JSON.stringify(CO.colony.fixedJobs());
       case 'plans': return CO.plans.rev + ':' + !!CO.input.blueprintOfSelection() + ':' + JSON.stringify(st.tech);
       case 'info': {
         const b = CO.input.get().inspected;

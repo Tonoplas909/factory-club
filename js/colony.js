@@ -90,20 +90,63 @@
     return best;
   }
   C.JOBS = ['builder', 'porter', 'producer'];
-  /** Residents of the houses given a job by the player (b.job), by job. */
+  /**
+   * Posts a house can be given (job 'post:<key>'): its residents crew the buildings of that post first, and the
+   * ones these buildings do not need carry for the post (its outputs to where they are wanted, its inputs in).
+   * `icon`: the item shown on the house's badge.
+   */
+  C.POSTS = {
+    water:   { name: 'Eau', types: ['s_well', 's_pump'], icon: 'water_pail' },
+    gather:  { name: 'Cueillette', types: ['s_gatherer'], icon: 'berries' },
+    fish:    { name: 'Pêche et fumoir', types: ['s_fisher', 's_smokehouse'], icon: 'fish' },
+    wood:    { name: 'Bois et scierie', types: ['s_lumber', 's_sawmill'], icon: 'wood' },
+    stone:   { name: 'Pierre, argile, briques', types: ['s_quarry', 's_claypit', 's_kiln'], icon: 'bricks_s' },
+    farm:    { name: 'Champs, moulin, pain', types: ['s_field', 's_mill', 's_bakery'], icon: 'wheat' },
+    kitchen: { name: 'Cuisine', types: ['s_kitchen'], icon: 'stew' },
+    mine:    { name: 'Mines et forge', types: ['s_mine', 's_forge', 's_goldsmith'], icon: 'bog_iron' },
+    craft:   { name: 'Tissage et navire', types: ['s_weaver', 's_shipyard'], icon: 'cloth' },
+    lab:     { name: 'Bibliothèque', types: ['s_lab'], icon: 'tools' }
+  };
+  const POST_OF = {};
+  for (const k in C.POSTS) C.POSTS[k].types.forEach(function (t) { POST_OF[t] = k; });
+  /** Post of a building type (null: none). */
+  C.postOf = function (type) { return POST_OF[type] || null; };
+  /** Post key of a house's job ('post:wood' → 'wood'), or null. */
+  C.housePost = function (h) { return h.job && h.job.indexOf('post:') === 0 && C.POSTS[h.job.slice(5)] ? h.job.slice(5) : null; };
+  C.validJob = function (job) { return job === 'builder' || job === 'porter' || job === 'producer' || (typeof job === 'string' && job.indexOf('post:') === 0 && !!C.POSTS[job.slice(5)]); };
+  /** Residents of the houses given a job by the player (b.job), by job; `posts`: by post. */
   function fixedJobs() {
-    const out = { builder: 0, porter: 0, producer: 0 };
-    houses().forEach(function (h) { if (h.job && out[h.job] != null) out[h.job] += h.res; });
+    const out = { builder: 0, porter: 0, producer: 0, post: 0, posts: {} };
+    houses().forEach(function (h) {
+      const p = C.housePost(h);
+      if (p) { out.post += h.res; out.posts[p] = (out.posts[p] || 0) + h.res; }
+      else if (h.job && out[h.job] != null) out[h.job] += h.res;
+    });
     return out;
   }
   C.fixedJobs = fixedJobs;
-  /** Give the residents of houses a job (null: automatic). */
+  /** Give the residents of houses a job (null: automatic; 'post:<key>': a post). */
   C.setHouseJob = function (list, job) {
     let n = 0;
+    if (job && !C.validJob(job)) return 0;
     list.forEach(function (h) { if (h.kind === 's_house' && (h.job || null) !== (job || null)) { h.job = job || undefined; n++; } });
     if (n) { jobT = 99; CO.emit('orders'); }
     return n;
   };
+  /** Carriers of each post (residents of post houses its buildings do not need), from the last split. */
+  C.postCarriers = function () { return jobs.carry || {}; };
+
+  /** Fill the crews of `list` (in order) with up to `n` producers: one each first, then complete crews. Returns what is left. */
+  function fillCrews(list, n) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < list.length && n > 0; i++) {
+        const b = list[i], need = canWork(b) ? C.crewNeed(b) : 0;
+        const k = Math.min(pass === 0 ? Math.min(1, need - b.crew) : need - b.crew, n);
+        if (k > 0) { b.crew += k; n -= k; }
+      }
+    }
+    return n;
+  }
 
   function allocate() {
     const s = S(), pop = cache.pop;
@@ -111,18 +154,31 @@
     // crews: the player's priorities, then food and water, then what the colony lacks most (a sawmill when the
     // sites wait for planks goes before a third lumber camp whose wood piles up at the Port), then the oldest
     const use = {};
-    crewed.forEach(function (b) { use[b.id] = usefulness(b); });
+    crewed.forEach(function (b) { use[b.id] = usefulness(b); b.crew = 0; b.postCrew = 0; });
     crewed.sort(function (a, b) { return (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (vital(b) ? 1 : 0) - (vital(a) ? 1 : 0) || use[b.id] - use[a.id] || a.id - b.id; });
-    let need = 0, active = 0, idleB = 0;
+    let need = 0, idleB = 0;
     for (let i = 0; i < crewed.length; i++) {
       const b = crewed[i];
       if (b.paused) continue;
       need += C.crewNeed(b);
-      if (canWork(b)) active += C.crewNeed(b); else idleB++;
+      if (!canWork(b)) idleB++;
     }
+    const fx = fixedJobs();
+    // 1. the residents of post houses crew their post's buildings; the rest of them carry for the post
+    const carry = {};
+    let postCrew = 0;
+    for (const k in fx.posts) {
+      const mine = crewed.filter(function (b) { return POST_OF[b.type] === k; });
+      const left = fillCrews(mine, fx.posts[k]);
+      mine.forEach(function (b) { b.postCrew = b.crew; });
+      postCrew += fx.posts[k] - left;
+      if (left > 0) carry[k] = left;
+    }
+    let active = 0;
+    for (let i = 0; i < crewed.length; i++) { const b = crewed[i]; if (canWork(b)) active += C.crewNeed(b) - b.crew; }
+    // 2. the others: residents of houses with a job keep it, the "automatic" ones are split as below
     const ord = CO.porters ? CO.porters.ordered() : { builder: 0, porter: 0, sites: 0 };
-    // residents of houses with a job keep it; the others ("auto" houses) are split as below
-    const fx = fixedJobs(), A = Math.max(0, pop - fx.builder - fx.porter - fx.producer);
+    const own = pop - fx.post, A = Math.max(0, own - fx.builder - fx.porter - fx.producer);
     let B, T, P, a = A;
     if (s.auto) {
       // builders: one per site that can move forward (not stuck on a material nowhere in stock), at most 30 %;
@@ -132,7 +188,7 @@
       let bw = sites && pop > 0 ? Math.max(1, Math.min(live - 1, Math.ceil(pop * 0.3))) : 0;
       bw = Math.max(bw, ord.builder);
       B = fx.builder + Math.min(a, Math.max(0, bw - fx.builder)); a -= B - fx.builder;
-      const R = Math.max(0, pop - B);
+      const R = Math.max(0, own - B);
       const reserve = Math.min(R, Math.max(1, ord.porter + (ord.porter ? 1 : 0), Math.ceil(R * 0.3)));
       const pw = Math.min(active, R - reserve), pa = Math.min(a, Math.max(0, pw - fx.producer));
       a -= pa;
@@ -144,17 +200,12 @@
       T = fx.porter + ta;
       P = Math.min(active, fx.producer + a);
     }
-    jobs = { builder: B, porter: T, producer: P, idle: Math.max(0, pop - B - T - P), need: active, needAll: need, idleBuildings: idleB };
-    // two passes: every building with work gets one producer first, then the crews are filled in order
-    let left = P;
-    for (let i = 0; i < crewed.length; i++) crewed[i].crew = 0;
-    for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < crewed.length && left > 0; i++) {
-        const b = crewed[i], n = canWork(b) ? C.crewNeed(b) : 0;
-        const k = Math.min(pass === 0 ? Math.min(1, n) : n - b.crew, left);
-        if (k > 0) { b.crew += k; left -= k; }
-      }
-    }
+    let carried = 0;
+    for (const k in carry) carried += carry[k];
+    jobs = { builder: B, porter: T, producer: P + postCrew, idle: Math.max(0, own - B - T - P), need: active + postCrew, needAll: need, idleBuildings: idleB,
+      carry: carry, postCarry: carried, postCrew: postCrew };
+    // 3. the general producers fill what the posts left
+    fillCrews(crewed, P);
   }
 
   C.update = function (dt) {
