@@ -6,6 +6,10 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 22, date: '1er décembre 2026', title: 'Sylve : les habitants prennent les chemins', items: [
+      'Pour chaque trajet, un habitant compare la ligne droite et un itinéraire par les chemins : rejoindre un chemin proche, le suivre (deux fois plus vite, trois sur une route pavée), le quitter près de sa destination. Il préfère les chemins dès que le détour reste raisonnable.',
+      'Un réseau de chemins bien placé entre le Port, les entrepôts, les ateliers et les maisons accélère donc vraiment tout le transport.'
+    ] },
     { v: 21, date: '1er décembre 2026', title: 'Sylve : « Pourquoi c’est lent ? », des chantiers qui ne restent plus bloqués, des textes de chaque monde', items: [
       'Onglet Colonie : un encart « Pourquoi c’est lent ? » liste ce qui freine la colonie en ce moment (bien-être et maisons qui ont manqué d’eau ou de nourriture, une seule sorte de nourriture, lits vides sans arrivées, bâtiments sans outils ou avec une équipe incomplète, habitants sans travail, aucun constructeur, transporteurs débordés, matériaux introuvables, pas de chemins), avec un bouton Voir vers le bâtiment concerné.',
       'Un chantier sauvegardé tout près de la fin (fréquent avec les chemins, si courts à bâtir) restait bloqué sur « Attend ses matériaux · 100 % » après un rechargement : il se termine maintenant tout seul, et un chantier qui a tous ses matériaux indique « Attend un constructeur ».',

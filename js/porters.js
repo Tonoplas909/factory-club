@@ -384,15 +384,109 @@
     const b = world.at(Math.floor(x), Math.floor(y));
     return P.WALK * Math.max(0.2, CO.colony.rate()) * (b && b.kind === 's_road' && !b.site ? b.def.walk : 1);
   }
-  function walk(a, t, dt) {
+  /** Straight towards `t` (a planned route is forgotten: the colonist is going somewhere else). */
+  function walk(a, t, dt) { a.goal = null; return stepTo(a, t, dt); }
+  function stepTo(a, t, dt) {
     const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy), step = speedAt(a.x, a.y) * dt;
     if (Math.abs(dx) > 0.01) a.face = dx > 0 ? 1 : -1;
     if (d <= step) { a.x = t.x; a.y = t.y; a.moving = false; return true; }
     a.x += dx / d * step; a.y += dy / d * step; a.moving = true;
     return false;
   }
+  // ------------------------------------------------------------- paths
+  // Colonists still walk anywhere, but they take the paths when it pays: for each trip (to a building) they
+  // compare the straight line with "walk to a nearby path, follow the path network, leave it near the target",
+  // the time on paths counted at ROAD_BIAS of its real value (they prefer the paths a little). A* over the path
+  // cells only; the route is kept as a list of corners.
+  P.ROAD_REACH = 8; P.ROAD_BIAS = 0.8; P.ROAD_MAX_NODES = 5000;
+  let roadVer = -1, roads = null;
+  /** Finished path cells: cell index → walking factor. */
+  function roadMap() {
+    if (roads && roadVer === world.version) return roads;
+    roadVer = world.version; roads = new Map();
+    const list = world.list;
+    for (let i = 0; i < list.length; i++) { const b = list[i]; if (b.kind === 's_road' && !b.site) roads.set(b.y * world.W + b.x, b.def.walk || 2); }
+    return roads;
+  }
+  /** Tiny binary heap of [priority, value]. */
+  function Heap() { this.a = []; }
+  Heap.prototype.push = function (p, v) {
+    const a = this.a; a.push([p, v]); let i = a.length - 1;
+    while (i > 0) { const j = (i - 1) >> 1; if (a[j][0] <= a[i][0]) break; const t = a[i]; a[i] = a[j]; a[j] = t; i = j; }
+  };
+  Heap.prototype.pop = function () {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last; let i = 0;
+      for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; const t = a[i]; a[i] = a[m]; a[m] = t; i = m; }
+    }
+    return top;
+  };
+  /** Corners of the best route from (a.x, a.y) to (tx, ty) through the paths, or null when the straight line is as good. */
+  function plan(a, tx, ty) {
+    const rm = roadMap();
+    if (!rm.size) return null;
+    const straight = Math.hypot(tx - a.x, ty - a.y);
+    if (straight < 3) return null;
+    const Wd = world.W, R = P.ROAD_REACH, B = P.ROAD_BIAS, ax = Math.floor(a.x), ay = Math.floor(a.y);
+    const g = new Map(), prev = new Map(), heap = new Heap(), hmin = B / 3;
+    const h = function (k) { const x = k % Wd + 0.5, y = Math.floor(k / Wd) + 0.5; return Math.hypot(tx - x, ty - y) * hmin; };
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {              // ways onto the network near the start
+      const k = (ay + dy) * Wd + ax + dx;
+      if (!rm.has(k)) continue;
+      const c = Math.hypot(ax + dx + 0.5 - a.x, ay + dy + 0.5 - a.y);
+      if (c > R) continue;
+      g.set(k, c); prev.set(k, -1); heap.push(c + h(k), k);
+    }
+    if (!heap.a.length) return null;
+    let best = straight, bestK = -1, n = 0;
+    while (heap.a.length && n++ < P.ROAD_MAX_NODES) {
+      const top = heap.pop(), k = top[1], gk = g.get(k);
+      if (top[0] >= best) break;
+      if (top[0] - h(k) > gk + 1e-9) continue;                                       // stale entry
+      const x = k % Wd, y = Math.floor(k / Wd), off = Math.hypot(tx - x - 0.5, ty - y - 0.5);
+      if (off <= R * 1.5 && gk + off < best) { best = gk + off; bestK = k; }         // leave the network here
+      const wk = rm.get(k);
+      for (let d = 0; d < 4; d++) {
+        const nx = x + CO.DX[d], ny = y + CO.DY[d], nk = ny * Wd + nx;
+        if (nx < 0 || ny < 0 || nx >= Wd || ny >= world.H || !rm.has(nk)) continue;
+        const ng = gk + B * (0.5 / wk + 0.5 / rm.get(nk));
+        if (!g.has(nk) || ng < g.get(nk) - 1e-9) { g.set(nk, ng); prev.set(nk, k); heap.push(ng + h(nk), nk); }
+      }
+    }
+    if (bestK < 0) return null;
+    const cells = [];
+    for (let k = bestK; k >= 0; k = prev.get(k)) cells.push(k);
+    cells.reverse();
+    const pts = [];                                                                // keep the corners only
+    for (let i = 0; i < cells.length; i++) {
+      const k = cells[i], x = k % Wd + 0.5, y = Math.floor(k / Wd) + 0.5;
+      if (i > 0 && i < cells.length - 1) {
+        const p0 = cells[i - 1], p1 = cells[i + 1];
+        if ((k - p0) === (p1 - k)) continue;                                       // straight on
+      }
+      pts.push({ x: x, y: y });
+    }
+    return pts;
+  }
+  /** Walk to building `b` along the best route (planned once per trip); true once there. */
+  function goTo(a, b, dt) {
+    const c = centre(b), key = b.id + ':' + a.state;
+    if (a.goal !== key) { a.goal = key; a.route = plan(a, c.x, c.y) || []; }
+    if (a.route.length) {
+      if (stepTo(a, a.route[0], dt)) a.route.shift();
+      return false;
+    }
+    return stepTo(a, c, dt);
+  }
+  P.plan = function (from, to) { return plan(from, to.x, to.y); };
+
   /** Stand next to building `b` (an attached colonist with nothing to do waits by its building). */
-  function waitBy(a, b, dt) { const c = centre(b); if (dist(a, c) > Math.max(b.w, b.h) / 2 + 0.6) walk(a, c, dt); else a.moving = false; }
+  function waitBy(a, b, dt) {
+    const c = centre(b), d = dist(a, c), r = Math.max(b.w, b.h) / 2 + 0.6;
+    if (d <= r) { a.moving = false; return; }
+    if (d > r + 4) goTo(a, b, dt); else walk(a, c, dt);              // far: along the paths, like any trip
+  }
 
   /** A docker with nothing to carry keeps busy around the Port: walks from crate to crate and handles them. */
   function dockIdle(a, dt) {
@@ -438,7 +532,7 @@
     const t = a.task;
     if (a.state === 'fetch') {
       if (!t || t.src.dead || t.dst.dead) { release(a); a.state = 'idle'; return; }
-      if (!walk(a, centre(t.src), dt)) return;
+      if (!goTo(a, t.src, dt)) return;
       book('_res', t.src, t.item, -t.n);
       const got = take(t.src, t.item, t.n);
       if (got < t.n) book('_inc', t.dst, t.item, got - t.n);
@@ -451,7 +545,7 @@
         book('_inc', t.dst, t.item, -t.n);
         t.dst = world.port; book('_inc', t.dst, t.item, t.n);
       }
-      if (!walk(a, centre(t.dst), dt)) return;
+      if (!goTo(a, t.dst, dt)) return;
       book('_inc', t.dst, t.item, -t.n);
       const done = give(t.dst, t.item, a.load);
       if (done < a.load) toPort(t.item, a.load - done);
@@ -513,7 +607,7 @@
       return;
     }
     a.task = s; a.state = 'build';
-    if (!walk(a, centre(s), dt)) return;
+    if (!goTo(a, s, dt)) return;
     a.working = true;
     const site = s.site;
     site.w = a;
