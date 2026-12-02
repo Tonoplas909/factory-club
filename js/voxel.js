@@ -670,7 +670,7 @@
     b_leach: ['tanks', '#a0a060'], b_wire: ['shop', '#c0c8d8'], b_liquefier: ['cold', '#b8a8e0'], b_gasmix: ['tanks', '#7a6aa0'], b_reducer: ['furnace', '#6a5a4a'],
     b_autoclave: ['furnace', '#b0c0d0'], b_cascade: ['cold', '#6aa8e0'], b_bench: ['shop', '#a0a8b8'], b_hammer: ['shop', '#6a6a70'], b_winder: ['cold', '#4a7ae8'],
     b_assembler: ['shop', '#5a6a8a'], b_drill: ['drill', '#7aa0c0'], b_drill_heavy: ['hammer', '#8a7a6a'], b_corer: ['tower', '#4a80c0'],
-    b_vent: ['vent', '#5a4a44'], b_burner: ['burner', '#6a5a50'], b_lab: ['dome', IWH], b_port: ['port', IB2], b_rail_st: ['platform', '#8a6a4a'],
+    b_vent: ['vent', '#5a4a44'], b_burner: ['burner', '#6a5a50'], b_flare: ['burner', '#8a6a7a'], b_lab: ['dome', IWH], b_port: ['port', IB2], b_rail_st: ['platform', '#8a6a4a'],
     b_cable: ['pylon', IB2], b_airship: ['mast', '#c8b8a0'], b_airship2: ['mast', '#b8a8e0'], b_pneu: ['hatch', IB1], b_dump: ['pit', '#22303e']
   };
   function iceBase(m, n) { m.box(0, 0, 0, n, n, 1, IB0).box(1, 1, 1, n - 2, n - 2, 1, IB1); return m; }
@@ -840,7 +840,7 @@
   V.frames = { s_mill: 2, s_kiln: 2, s_forge: 2, s_bakery: 2, s_field: 3, s_port: 2, k_grower: 3, k_crusher: 2, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 2,
     k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 2, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 4, refinery: 4, generator: 4, drill: 2, drill_heavy: 2, smelter: 4, assembler: 4, steelmill: 4, fabricator: 4, spaceyard: 2, lab: 4, port: 2,
     b_boiler: 4, b_evap: 4, b_mixer: 2, b_calciner: 4, b_digester: 4, b_h2oven: 4, b_press: 4, b_arc: 2, b_liquefier: 2, b_reducer: 4, b_autoclave: 4, b_cascade: 2, b_winder: 2,
-    b_drill: 4, b_drill_heavy: 4, b_corer: 4, b_vent: 2, b_burner: 2, b_port: 2, b_cable: 2, b_airship: 2, b_airship2: 2, b_turbine: 4, b_brinepump: 2, b_geyser: 2, b_crawler_hub: 2 };
+    b_drill: 4, b_drill_heavy: 4, b_corer: 4, b_vent: 2, b_burner: 2, b_flare: 2, b_port: 2, b_cable: 2, b_airship: 2, b_airship2: 2, b_turbine: 4, b_brinepump: 2, b_geyser: 2, b_crawler_hub: 2 };
 
   const cache = new Map();
   V.building = function (type, dir, frame) {

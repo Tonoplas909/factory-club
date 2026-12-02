@@ -274,7 +274,7 @@
   // in small LRU caches; at most a few new chunks are baked per frame so zooming out never stalls.
   const TCH = 32, TLODS = [{ f: 1, cap: 48 }, { f: 0.5, cap: 120 }, { f: 0.25, cap: 170 }];
   const tcache = TLODS.map(function () { return new Map(); });
-  let bakeBudget = 0;
+  let bakeBudget = 0, bakeStart = 0;
   function ensureTerrain() {
     const key = world.seed + ':' + world.oreRev;
     if (terrainKey === key) return;
@@ -284,7 +284,7 @@
     const m = tcache[li], k = cx + ',' + cy;
     let c = m.get(k);
     if (c) { m.delete(k); m.set(k, c); return c; }
-    if (bakeBudget-- <= 0) return null;
+    if (bakeBudget-- <= 0 || performance.now() - bakeStart > 10) return null;   // at most ~10 ms of baking per frame
     const full = sprites.terrainChunk(cx * TCH, cy * TCH, TCH), f = TLODS[li].f;
     if (f === 1) c = full;
     else {
@@ -296,7 +296,7 @@
     return c;
   }
   function drawTerrain(x0, y0, x1, y1) {
-    bakeBudget = 4;
+    bakeBudget = 4; bakeStart = performance.now();
     const s = ts / T, li = s >= 0.75 ? 0 : s >= 0.375 ? 1 : 2;
     for (let cy = Math.floor(y0 / TCH); cy <= Math.floor(y1 / TCH); cy++) for (let cx = Math.floor(x0 / TCH); cx <= Math.floor(x1 / TCH); cx++) {
       const c = terrainChunk(cx, cy, li);

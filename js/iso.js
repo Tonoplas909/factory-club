@@ -66,14 +66,14 @@
   // Chunks of 16×16 tiles are baked once into canvases, at full or reduced resolution depending on the
   // zoom, and kept in small LRU caches.
   const LODS = [{ f: 1, cap: 90 }, { f: 0.5, cap: 260 }, { f: 0.25, cap: 640 }];
-  let bakeBudget = 0;                                    // new chunks baked per frame (zooming out never stalls)
+  let bakeBudget = 0, bakeStart = 0;                     // new chunks baked per frame (zooming out never stalls)
   const chunkCache = LODS.map(function () { return new Map(); });
   let groundKey = '';
   function chunk(cx, cy, li) {
     const lod = LODS[li], m = chunkCache[li], k = cx + ',' + cy;
     let c = m.get(k);
     if (c) { m.delete(k); m.set(k, c); return c; }
-    if (bakeBudget-- <= 0) return null;
+    if (bakeBudget-- <= 0 || performance.now() - bakeStart > 10) return null;   // at most ~10 ms of baking per frame
     const full = V.chunk(cx * CH, cy * CH, CH);
     if (lod.f === 1) c = full;
     else {
@@ -91,7 +91,7 @@
     const gk = world.seed + ':' + world.oreRev;
     if (gk !== groundKey) { groundKey = gk; chunkCache.forEach(function (m) { m.clear(); }); }
     const li = sc >= 0.7 ? 0 : sc >= 0.35 ? 1 : 2, f = LODS[li].f;
-    bakeBudget = 6;
+    bakeBudget = 6; bakeStart = performance.now();
     const NX = Math.ceil(world.W / CH), NY = Math.ceil(world.H / CH);
     for (let s = 0; s <= NX + NY - 2; s++) {
       for (let cx = Math.max(0, s - NY + 1); cx <= Math.min(NX - 1, s); cx++) {
@@ -646,7 +646,7 @@
     }
   }
   /** Height (tiles) where wires hook on a power node. */
-  function hookZ(b) { return b.type === 'pole' ? 1.5 : b.type === 'pylon' ? 2.15 : heightOf(b) * 0.85; }
+  function hookZ(b) { const t = b.def.art || b.type; return t === 'pole' ? 1.5 : t === 'pylon' ? 2.15 : heightOf(b) * 0.85; }
   /** Power wires, sagging a little between their two ends. */
   function drawWires() {
     const L = CO.power.links;

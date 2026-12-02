@@ -464,8 +464,8 @@
     if (!has('b_brinepump')) return '② Un Puits de saumure sur un lac de saumure (vert-bleu), puis des Tuyaux jusqu’à un Évaporateur : il fait du sel, du chlorure de magnésium et du borax.';
     if (!has('b_evap')) return '③ Un Évaporateur collé au captage (ou relié par des Caloducs), un tuyau de saumure sur un côté. Sa flèche doit mener à des glissières : ses trois produits doivent sortir.';
     if (!has('b_drill_heavy')) return '④ Une Foreuse à percussion sur la magnésite, en haut de la terrasse : les glissières descendent seules, mais ne montent jamais.';
-    if (!has('b_calciner')) return '⑤ Un Four de calcination chauffé : magnésite → magnésie. Attention, la chaleur fait fondre les glissières à 2 cases (zones rouges).';
-    if (!has('b_mixer')) return '⑥ Un Malaxeur froid (glace + sel → cryogel), à plus de 3 cases de toute chaleur. Le cryogel fond en 90 s sur une glissière : livre-le vite au Port.';
+    if (!has('b_calciner')) return '⑤ Un Four de calcination chauffé : magnésite → magnésie. Les glissières qui entrent dans un four ou qui partent de sa sortie ne fondent pas ; celles qui passent à côté fondent (zones rouges).';
+    if (!has('b_mixer')) return '⑥ Un Malaxeur froid (glace + sel → cryogel), à plus de 3 cases de toute chaleur. Sur la ligne de l’évaporateur, un Trieur (filtre : sel, dans Infos) envoie le sel sur le côté vers le malaxeur, le reste continue. Le cryogel fond en 90 s sur une glissière : livre-le vite au Port.';
     if (!has('b_lab')) return '⑦ Un Observatoire, puis l’onglet Recherche. Livre sel, magnésie et cryogel au Port : c’est le camp de base de la sonde.';
     return '⑧ Livre sel, magnésie et cryogel au Port de Borée : le camp de base de la sonde.';
   }
@@ -710,7 +710,7 @@
         openModal('Bienvenue sur ' + Q.name, h('div', null, cv,
           h('p', { text: Q.desc }),
           h('p', { class: 'small', text: 'Rien des autres mondes n’existe ici. La glace est en terrasses : vallée, versants et plateaux. Les objets glissent seuls vers le bas sur les Glissières de glace, mais ne montent jamais tout seuls : il faut un Monte-charge ou une Noria, qui brûlent de la vapeur. La saumure ne monte pas non plus dans les tuyaux sans Vis d’Archimède. Les crevasses sont infranchissables : la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.' }),
-          h('p', { class: 'small', text: 'La chaleur fait tout marcher : un Captage de fumerolle ou un Brûleur à clathrate chauffe, par des Caloducs, les fours, les chaudières et les évaporateurs. Mais toute machine chaude fait fondre les glissières à 2 cases (4 pour le four à arc), et empêche les machines froides (malaxeur, liquéfacteur, bobineuse, cascade) de marcher à 3 cases. Sépare ton usine en quartiers chauds et froids ; les Glissières isolées traversent la chaleur.' }),
+          h('p', { class: 'small', text: 'La chaleur fait tout marcher : un Captage de fumerolle ou un Brûleur à clathrate chauffe, par des Caloducs, les fours, les chaudières et les évaporateurs. Mais toute machine chaude fait fondre les glissières qui passent à 2 cases (4 pour le four à arc) ; celles qui entrent dans la machine ou partent de sa sortie ne fondent pas, et empêche les machines froides (malaxeur, liquéfacteur, bobineuse, cascade) de marcher à 3 cases. Sépare ton usine en quartiers chauds et froids ; les Glissières isolées traversent la chaleur.' }),
           h('p', { class: 'small', text: 'La Chaudière fond la glace en vapeur : elle fait tourner les turbines (électricité), les monte-charges, les norias, les digesteurs. Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux, chacun dans son réseau. Le cryogel et l’hélium liquide fondent sur les glissières ordinaires ; les objets lourds ne prennent pas la noria et cassent la glace des lacs gelés.' }),
           h('p', { class: 'small', text: 'Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes, et ralentit les glissières à découvert. Pour aller loin : wagonnets sur rails, téléphérique (même au-dessus des crevasses), dirigeables, pneumatique sous la glace.' }),
           h('p', { class: 'small', text: 'Pour commencer : un Captage sur la fumerolle près du Port, un Puits de saumure, un Évaporateur chauffé, une Foreuse à percussion sur la magnésite de la terrasse, un Four de calcination. Objectif : ' + Q.phases.length + ' étapes ' + Q.goalOf + ', puis des agrandissements.' })),
@@ -1024,6 +1024,7 @@
     switch (b.kind) {
       case 'heat_src':
         if (b.def.vent && !b.n) return pill('bad', 'Hors fumerolle');
+        if (b.def.gas) return b.status === 'work' ? pill('good', 'Brûle l’hydrogène · ' + b.def.heatGen + ' unités') : pill('warn', 'Pas d’hydrogène');
         if (b.status === 'nofuel') return pill('bad', 'Plus de ' + itemName(b.def.fuel).toLowerCase());
         return b.status === 'work' ? pill('good', 'Chauffe · ' + Math.round(CO.boree.heatOf(b)) + ' unités') : pill('info', 'Prêt (aucune demande)');
       case 'heatpipe': {
@@ -1106,7 +1107,7 @@
           case 'splitter': return pill('info', b.filter ? 'Filtré' : 'Équitable');
           case 'overflow': return pill('info', 'Devant d’abord');
           case 'underflow': return pill('info', 'Côtés d’abord');
-          case 'sorter_inv': return b.filter ? pill('info', 'Trie : ' + itemName(b.filter)) : pill('warn', 'Aucun filtre : tout va tout droit');
+          case 'sorter_inv': case 'sorter_over': return b.filter ? pill('info', 'Trie : ' + itemName(b.filter)) : pill('warn', 'Aucun filtre : tout va tout droit');
           default: return pill('info', 'Fusion');
         }
       case 'junction': return pill('info', 'Croisement');
@@ -1119,12 +1120,14 @@
     }
   }
   /** Help for what is special about Borée (heat, cold, ice, steam, storms, lines), or ''. */
+  /** How a router type behaves: its def.route, or its own type for the Terre's (Borée's répartiteur = a splitter). */
+  function routeOf(type) { const d = BUILDINGS[type]; return d.kind !== 'router' ? null : d.route || (type === 'b_split' ? 'splitter' : type); }
   function boreeHelp(b) {
     const d = b.def;
     if (b.toowarm) return 'Machine froide trop près d’une source de chaleur : aucune machine chaude (fours, chaudières, captages, brûleurs) à moins de ' + 3 + ' cases (5 pour le four à arc). Les zones chaudes s’affichent en rouge et orange autour du bâtiment sélectionné.';
     if (b.noheat && !b.paused) return b.hnet ? 'Le réseau de chaleur n’en donne pas assez (' + Math.round(b.hnet.supply) + ' pour ' + Math.round(b.hnet.demand) + ' demandées) : ajoute un captage de fumerolle ou un brûleur à clathrate sur ses caloducs.'
       : 'Aucune chaleur : relie-le par des caloducs à un captage de fumerolle ou à un brûleur à clathrate, ou colle-le à une machine déjà chauffée.';
-    if (b.kind === 'belt' && b.melted) return 'Cette glissière fond : une machine chaude est à moins de 2 cases (4 pour le four à arc). Déplace la glissière ou la machine, ou pose une glissière isolée.';
+    if (b.kind === 'belt' && b.melted) return 'Cette glissière fond : elle passe à moins de 2 cases d’une machine chaude (4 pour le four à arc) sans y entrer ni partir de sa sortie. Éloigne-la, fais-la entrer dans la machine, ou pose une glissière isolée.';
     if (b.kind === 'belt' && d.lift && b.nosteam) return 'Il lui faut de la vapeur (' + fmtNum(d.steam, 1) + '/s quand il tourne) : un tuyau rempli par une chaudière doit le toucher.';
     if (b.kind === 'belt' && d.slide && b.items.length && b.items[0].p >= 0.95) {
       const t = world().at(b.x + CO.DX[b.dir], b.y + CO.DY[b.dir]);
@@ -1132,6 +1135,7 @@
       if (t && t.kind === 'belt' && ITEMS[b.items[0].t].heavy && !CO.boree.beltTakes(t, b.items[0].t)) return 'Un objet lourd ne passe pas ici : ' + (t.def.lightOnly ? 'la noria ne prend que les objets légers (prends un monte-charge).' : 'sur un lac gelé, il casserait la glace : pose une glissière renforcée.');
     }
     if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
+    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return 'Relie-la par un tuyau au réseau d’hydrogène de l’électrolyseur : elle le brûle (6/s) pour qu’il ne s’accumule pas.';
     if (b.kind === 'heat_src' && b.status === 'nofuel') return 'Amène du clathrate par glissière, sur n’importe quel côté (Foreuse à glace sur un gisement de clathrate).';
     if (b.kind === 'heat_src' && b.hnet && !b.hnet.cons.length) return 'Personne ne prend sa chaleur : colle-lui une machine chaude, ou mène des caloducs jusqu’à elles.';
     if (b.kind === 'heatpipe' && !b.hnet) return 'Relie ce caloduc à un captage de fumerolle ou à un brûleur.';
@@ -1331,7 +1335,7 @@
             onclick: function () { set(r.id); } }, itemIcon(out, 3), h('span', { text: itemName(out) }), ok ? null : h('em', { text: '🔒' })));
         });
         body.appendChild(section('Recette des ' + n + ' « ' + def.name + ' »' + (cur === undefined ? ' (mélangées)' : ''), grid));
-      } else if (t === 'splitter' || t === 'sorter_inv' || t === 'unloader' || t === 'drone_requester') {
+      } else if (routeOf(t) === 'splitter' || routeOf(t) === 'sorter_inv' || routeOf(t) === 'sorter_over' || def.kind === 'unloader' || def.kind === 'drone_requester') {
         const cur = same('filter'), grid = h('div', { class: 'grid' });
         grid.appendChild(h('button', { class: 'rec' + (cur === null ? ' active' : ''), onclick: function () { set(null); } }, h('span', { class: 'none', text: '∅' }), h('span', { text: 'Aucun' })));
         CO.ITEM_ORDER.forEach(function (id) {
@@ -1516,13 +1520,14 @@
           body.appendChild(section('Objet demandé (jusqu’à ' + b.def.want + ')', grid));
         }
       }
-    } else if (b.type === 'splitter' || b.type === 'sorter_inv' || b.kind === 'unloader') {
+    } else if (routeOf(b.type) === 'splitter' || routeOf(b.type) === 'sorter_inv' || routeOf(b.type) === 'sorter_over' || b.kind === 'unloader') {
       const grid = h('div', { class: 'grid' });
       grid.appendChild(h('button', { class: 'rec' + (!b.filter ? ' active' : ''), onclick: function () { CO.history.configure(b, null); renderSide(true); } }, h('span', { class: 'none', text: '∅' }), h('span', { text: 'Aucun' })));
       CO.ITEM_ORDER.forEach(function (id) {
         grid.appendChild(h('button', { class: 'rec' + (b.filter === id ? ' active' : ''), 'data-item': id, onclick: function () { CO.history.configure(b, id); renderSide(true); } }, itemIcon(id, 3)));
       });
-      body.appendChild(section(b.type === 'splitter' ? 'Filtre (l’objet choisi sort tout droit)' : b.type === 'sorter_inv' ? 'Filtre (l’objet choisi sort sur les côtés)' : 'Filtre (n’extraire que cet objet)', grid));
+      const rt = routeOf(b.type);
+      body.appendChild(section(rt === 'splitter' ? 'Filtre (l’objet choisi sort tout droit)' : rt === 'sorter_inv' ? 'Filtre (l’objet choisi sort sur les côtés)' : rt === 'sorter_over' ? 'Filtre (l’objet choisi sort sur les côtés, tout droit s’ils sont pleins)' : 'Filtre (n’extraire que cet objet)', grid));
     } else if (b.items && b.items.length) {
       body.appendChild(section('Sur la case', stockChips(countBy(b.items.map(function (i) { return i.t; })))));
     }
@@ -1603,7 +1608,7 @@
     if (d.heat || d.hot || d.cold) {
       const rows = [];
       if (d.heat) rows.push(kv('Chaleur', d.heat + ' unités en marche'));
-      if (d.hot) rows.push(kv('Fait fondre', 'les glissières à ' + d.hot + ' case(s) · trop chaud pour une machine froide à ' + (d.hot + 1)));
+      if (d.hot) rows.push(kv('Fait fondre', 'les glissières qui passent à ' + d.hot + ' case(s) (pas ses entrées ni sa sortie) · trop chaud pour une machine froide à ' + (d.hot + 1)));
       if (d.cold) rows.push(kv('Machine froide', b.toowarm ? 'trop près d’une source de chaleur' : 'au froid, tout va bien'));
       if (d.heat && !net) rows.push(h('div', { class: 'small', style: 'color:#ffb07a', text: 'Non chauffé : aucun caloduc, captage ou brûleur ne le touche, ni aucune machine chauffée.' }));
       body.appendChild(section('Chaleur', h('div', { class: 'icard flat' }, rows.concat(d.heat && net ? netRows(net) : []))));
@@ -2140,8 +2145,9 @@
         out.push('Débit : ' + approx(K.tunnelSpeed / K.gap, 'objets/s') + ' · jusqu’à ' + K.tunnelRange + ' cases sous terre'); break;
       case 'router': {
         const how = { splitter: ' répartis sur 3 sorties', merger: ' fusionnés vers la sortie', overflow: ' : devant, le surplus sur les côtés',
-          underflow: ' : sur les côtés, devant quand ils sont pleins', sorter_inv: ' : l’objet filtré sur les côtés, le reste tout droit' };
-        out.push('Débit : ' + approx(1 / K.routerDelay, 'objets/s') + (how[type] || '')); break;
+          underflow: ' : sur les côtés, devant quand ils sont pleins', sorter_inv: ' : l’objet filtré sur les côtés, le reste tout droit',
+          sorter_over: ' : l’objet filtré sur les côtés (tout droit s’ils sont pleins), le reste tout droit', weight: ' : les lourds tout droit, les légers sur les côtés' };
+        out.push('Débit : ' + approx(1 / K.routerDelay, 'objets/s') + (how[routeOf(type)] || '')); break;
       }
       case 'junction': out.push('Débit : ' + approx(1 / K.routerDelay, 'objets/s') + ' dans chaque sens, sans mélange'); break;
       case 'unloader': out.push('Extraction : ' + approx(1 / K.unloadDelay, 'objets/s') + ' depuis un coffre, une machine ou une foreuse voisins'); break;

@@ -77,11 +77,15 @@
       b.fnets = mine;
       for (let k = 0; k < mine.length; k++) mine[k].users.push(b);
     }
-    // Borée: a liquid reaches no higher than the pumps of its network, or one level above an Archimedes screw
+    // Borée: a liquid reaches no higher than the pumps and tanks of its network, or one level above an Archimedes screw
     if (CO.boree && CO.boree.active()) for (let k = 0; k < nets.length; k++) {
       const net = nets[k];
       let top = -1;
-      for (let i = 0; i < net.parts.length; i++) if (net.parts[i].def.screw) top = Math.max(top, CO.boree.level(net.parts[i].x, net.parts[i].y) + 1);
+      for (let i = 0; i < net.parts.length; i++) {
+        const q = net.parts[i];
+        if (q.def.screw) top = Math.max(top, CO.boree.level(q.x, q.y) + 1);
+        else if (q.kind === 'fluid_tank') top = Math.max(top, CO.boree.level(q.x, q.y));   // a tank serves its own level and below
+      }
       for (let i = 0; i < net.users.length; i++) if (net.users[i].kind === 'pump') top = Math.max(top, CO.boree.level(net.users[i].x, net.users[i].y));
       net.top = top;
     }

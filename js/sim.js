@@ -354,6 +354,7 @@
       case 'overflow': groups = [[F], [L, R]]; break;          // front first, the overflow to the sides
       case 'underflow': groups = [[L, R], [F]]; break;         // sides first, the front only when they are full
       case 'sorter_inv': groups = b.filter && item === b.filter ? [[L, R]] : [[F]]; break;
+      case 'sorter_over': groups = b.filter && item === b.filter ? [[L, R], [F]] : [[F]]; break;   // Borée's sorter: straight on when the sides are full
       default: groups = b.filter ? (item === b.filter ? [[F]] : [[L, R]]) : [[F, L, R]];   // splitter
     }
     for (let g = 0; g < groups.length; g++) {

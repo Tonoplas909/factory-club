@@ -6,10 +6,20 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 27, date: '2 décembre 2026', title: 'Borée : plus de gel, tout testé de bout en bout, et les pièges du début corrigés', items: [
+      'Le jeu ne gèle plus : avant, une seule erreur arrêtait l’image pour de bon. Maintenant le jeu continue, et un message montre l’erreur (à m’envoyer si elle revient). Dézoomer ne fait plus ramer non plus : le sol se dessine petit à petit, au plus 10 ms par image.',
+      'Les glissières qui entrent dans une machine chaude, ou qui partent de sa sortie, ne fondent plus : seules celles qui passent à côté fondent. Avant, on ne pouvait ni alimenter ni vider un four sans glissière isolée.',
+      'Le Trieur est disponible dès le début, avec son filtre dans Infos (il manquait aussi sur le Répartiteur et le Grappin) ; sur Borée, l’objet trié continue tout droit quand les deux côtés sont pleins : le sel va au malaxeur, et le reste au Port quand il est servi.',
+      'L’évaporateur fait 2 sels par fournée (au lieu d’un) : assez pour le malaxeur et pour le Port.',
+      'Nouvelle Torchère à hydrogène (recherche Électrolyse) : elle brûle l’hydrogène pour qu’il ne bloque plus l’électrolyseur, et chauffe les machines qui la touchent.',
+      'Les premiers gisements (glace, graphite, clathrate, saumure, fumerolle, bauxite) sont toujours sur le terrain du départ, sur toutes les cartes (la bauxite manquait parfois).',
+      'Une citerne de saumure sert son propre niveau ; un message explique pourquoi une glissière n’a pas été posée (elle ne monte pas) ; les tempêtes ne préviennent plus que si un téléphérique, un dirigeable ou des chenillettes s’arrêtent.',
+      'Tests : un robot a joué la première étape sur 15 cartes avec les vraies règles (8 à 15 minutes à chaque fois), les 37 recettes tournent dans leurs machines, l’électrolyseur tourne 15 min sans se bloquer, le téléphérique passe la grande crevasse, les 70 bâtiments s’inspectent sans erreur.'
+    ] },
     { v: 26, date: '2 décembre 2026', title: 'Borée, le quatrième monde : une lune de glace', items: [
       'Sylve se termine maintenant après 8 extensions, comme les autres mondes : la flèche ▶ mène ensuite à Borée (une partie qui a déjà fait 8 extensions de l’arche l’ouvre tout de suite).',
       'Le relief : vallée, versants et plateaux. Les Glissières de glace descendent seules (2,5 fois plus vite en pente) mais ne montent jamais : il faut un Monte-charge ou une Noria, qui brûlent de la vapeur. La saumure ne monte pas non plus sans Vis d’Archimède. Les crevasses sont infranchissables ; la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.',
-      'La chaleur : captages de fumerolle et brûleurs à clathrate chauffent par des caloducs les fours, chaudières et évaporateurs. Toute machine chaude fait fondre les glissières à 2 cases (4 pour le four à arc) et empêche les machines froides de marcher à 3 cases : sépare quartiers chauds et froids (les zones s’affichent en rouge et orange).',
+      'La chaleur : captages de fumerolle et brûleurs à clathrate chauffent par des caloducs les fours, chaudières et évaporateurs. Toute machine chaude fait fondre les glissières qui passent à 2 cases (4 pour le four à arc) — pas celles qui y entrent ou partent de sa sortie — et empêche les machines froides de marcher à 3 cases : sépare quartiers chauds et froids (les zones s’affichent en rouge et orange).',
       'Trois énergies qui s’enchaînent : chaleur, vapeur (chaudière, elle se perd dans les longs tuyaux) et électricité (turbines à vapeur, relais de ligne, lignes supraconductrices au froid seulement). Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux, chacun dans son réseau.',
       'Objets périssables (cryogel, hélium liquide : ils fondent sur les glissières ordinaires), objets lourds (pas de noria, 4 places dans une cabine, ils cassent la glace des lacs gelés), sous-produits à évacuer (boues, chlore en trop), et une tempête de 40 s toutes les 5 minutes.',
       'Transports : glissières polies, couvertes, isolées et renforcées, répartiteur, trieur, débordement, trieur par poids, croisement, tremplins, clapets à lots, caveaux, grappins, wagonnets sur rails, téléphérique, dirigeables (hydrogène ou hélium), pneumatique sous la glace, chenillettes.',

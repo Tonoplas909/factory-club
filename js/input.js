@@ -217,7 +217,11 @@
         const x = g.x + DX[d] * k * s, y = g.y + DY[d] * k * s, n = at(x, y);
         cells.push({ x: x, y: y });
         if (!n || n.dir !== d) continue;
-        if (n.kind === (entry ? 'tunnel_out' : 'tunnel_in')) { b = { x: x, y: y }; break; }
+        if (n.kind === (entry ? 'tunnel_out' : 'tunnel_in')) {
+          const hi = entry ? g : { x: x, y: y }, lo = entry ? { x: x, y: y } : g;   // Borée's ramps: the landing must be lower
+          if (!BUILDINGS[g.type].jump || CO.boree.level(lo.x, lo.y) < CO.boree.level(hi.x, hi.y)) b = { x: x, y: y };
+          break;
+        }
         if (n.kind === (entry ? 'tunnel_in' : 'tunnel_out')) break;   // another piece of the same kind blocks the way
       }
       out.push({ a: { x: g.x, y: g.y }, b: b, dir: d, cells: b ? [] : cells });
@@ -558,6 +562,11 @@
           const chk = world.check(pl[0].type, pl[0].x, pl[0].y, pl[0].dir);
           if (!chk.ok && !CO.ownsCell(pl[0].x, pl[0].y) && world.inBounds(pl[0].x, pl[0].y)) CO.ui.askBuyPlot(CO.plotOf(pl[0].x, pl[0].y));
           else if (!chk.ok) CO.emit('toast', chk.reason + '.', 'warn');
+        } else if (pl.length > 1 && n < pl.length && CO.planet().relief) {   // Borée: say why pieces of a line were left out
+          for (let i = 0; i < pl.length; i++) {
+            const why = world.at(pl[i].x, pl[i].y) ? '' : CO.boree.check(BUILDINGS[pl[i].type], pl[i].x, pl[i].y, pl[i].dir);
+            if (why) { CO.emit('toast', why + '.', 'warn'); break; }
+          }
         }
         break;
       }

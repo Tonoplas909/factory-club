@@ -23,7 +23,7 @@
   const B = CO.boree = {
     LEVEL_Z: 0.5,                        // height of one level (tiles, for the isometric view)
     STORM_EVERY: 300, STORM_LEN: 40, STORM_WARN: 20, STEAM_LOSS: 0.05, FUEL_CAP: 10,
-    storm: false, heatNets: [], field: new Uint8Array(W * H)
+    storm: false, heatNets: [], field: new Uint8Array(W * H), melted: new Set()
   };
   let fieldVer = -1, heatVer = -1, warned = false, ringR = function () { return 1e9; };
 
@@ -102,15 +102,14 @@
     };
     placed.push([tx, ty, 6]);
     world.stamp(id('magnesite'), tx, ty, 3.4, Math.floor(rnd() * 1000), 0, 0);
-    const start = [['ice', 4.2], ['graphite', 3.4], ['clathrate', 3.2], ['brine', 3.6], ['vent', 2.3], ['bauxite', 3.3]];
+    // the first ores, evenly around the Port (the terrace takes one of the seven places): always within the start land
+    const start = [['ice', 4], ['graphite', 3.4], ['clathrate', 3.2], ['brine', 3.6], ['vent', 2.4], ['bauxite', 3.4]];
     for (let i = 0; i < start.length; i++) {
-      for (let tries = 0; tries < 60; tries++) {
-        const a = rnd() * 6.28, d = 12 + rnd() * 6, r = start[i][1] + rnd() * 0.5, px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
-        if (!ok(px, py, r, false)) continue;
-        placed.push([px, py, r]);
-        world.stamp(id(start[i][0]), px, py, r, Math.floor(rnd() * 1000), 0, 0);
-        break;
-      }
+      const a = ta + (i + 1) / 7 * Math.PI * 2 + (rnd() - 0.5) * 0.25, d = 14 + rnd() * 2.5, r = start[i][1] + rnd() * 0.4;
+      const px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
+      for (let y = Math.floor(py - r - 2); y <= py + r + 2; y++) for (let x = Math.floor(px - r - 2); x <= px + r + 2; x++) if (world.inBounds(x, y)) terr[y * W + x] = 0;
+      placed.push([px, py, r]);
+      world.stamp(id(start[i][0]), px, py, r, Math.floor(rnd() * 1000), 0, 0);
     }
     const spread = [['ice', 70, 4, 8, 26, -1, false], ['graphite', 40, 3.2, 6, 26, -1, false], ['clathrate', 40, 3, 5.5, 26, -1, false],
       ['magnesite', 40, 3.2, 6, 26, -1, false], ['bauxite', 36, 3.2, 6, 30, -1, false], ['brine', 30, 3, 6, 28, 0, false], ['vent', 26, 1.8, 2.8, 26, -1, false],
@@ -173,20 +172,45 @@
   };
 
   // ------------------------------------------------------------------ heat
-  /** Cells around the hot buildings: 2 = an open slide melts there, 1 = too warm for a cold machine. */
+  function isSlide(o) { return !!o && o.kind === 'belt' && !!o.def.slide && !o.site; }
+  /**
+   * Cells around the hot buildings: 2 = an open slide melts there, 1 = too warm for a cold machine. A hot
+   * building has insulated ports: the slides that lead into it, and those that carry its output away, do
+   * not melt (followed along the line up to `hot` pieces); a slide that only passes by melts (B.melted).
+   */
   function rebuildField() {
     fieldVer = world.version;
-    const f = B.field, list = world.list;
-    f.fill(0);
+    const f = B.field, list = world.list, melted = B.melted;
+    f.fill(0); melted.clear();
     for (let n = 0; n < list.length; n++) {
       const b = list[n], hot = b.def.hot;
       if (!hot || b.site) continue;
-      const r = hot + 1;
+      const r = hot + 1, out = new Set();
+      if (!b.def.nodir && b.fc) for (let i = 0; i < b.fc.length; i += 2) {          // its output lines
+        let cur = world.at(b.fc[i], b.fc[i + 1]);
+        for (let k = 0; k < hot && isSlide(cur); k++) {
+          out.add(cur);
+          const nx = world.at(cur.x + DX[cur.dir], cur.y + DY[cur.dir]);
+          if (nx === cur) break;
+          cur = nx;
+        }
+      }
       for (let y = b.y - r; y < b.y + b.h + r; y++) for (let x = b.x - r; x < b.x + b.w + r; x++) {
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const dx = Math.max(b.x - x, 0, x - (b.x + b.w - 1)), dy = Math.max(b.y - y, 0, y - (b.y + b.h - 1));
-        const v = Math.max(dx, dy) <= hot ? 2 : 1, i = y * W + x;
-        if (v > f[i]) f[i] = v;
+        const near = Math.max(dx, dy) <= hot, i = y * W + x;
+        if ((near ? 2 : 1) > f[i]) f[i] = near ? 2 : 1;
+        if (!near) continue;
+        const s = world.at(x, y);
+        if (!isSlide(s) || s.def.insulated || out.has(s)) continue;
+        let cur = s, feeds = false;                                               // a line leading into it
+        for (let k = 0; k <= hot && cur; k++) {
+          const nx = world.at(cur.x + DX[cur.dir], cur.y + DY[cur.dir]);
+          if (nx === b) { feeds = true; break; }
+          if (!isSlide(nx)) break;
+          cur = nx;
+        }
+        if (!feeds) melted.add(s);
       }
     }
   }
@@ -249,6 +273,7 @@
   /** Heat a source can give right now. */
   function heatOf(s) {
     if (s.def.vent) return s.def.heatGen * (s.n || 0) / (s.w * s.h);
+    if (s.def.gas) return CO.fluid.amount(s, s.def.gas) > 0 ? s.def.heatGen : 0;   // the hydrogen flare
     return s.burn > 0 || s.fuel > 0 ? s.def.heatGen : 0;
   }
   B.heatOf = heatOf;
@@ -260,11 +285,13 @@
   };
 
   // ------------------------------------------------------------- transport
+  /** Does open slide `b` melt? (near a hot building, neither leading into it nor carrying its output away) */
+  B.slideMelts = function (b) { field(); return B.melted.has(b); };
   /** Speed factor of a slide or a lift this tick (0: melted or out of steam). */
   B.beltFactor = function (b, dt) {
     const d = b.def;
     if (d.slide) {
-      if (!d.insulated && B.melts(b.x, b.y)) { b.melted = true; return 0; }
+      if (!d.insulated && B.slideMelts(b)) { b.melted = true; return 0; }
       b.melted = false;
       if (b.slopeVer !== world.version) {
         b.slopeVer = world.version;
@@ -337,11 +364,12 @@
   B.update = function (dt) {
     if (!B.active()) { B.storm = false; B.heatNets = []; heatVer = -1; return; }
     const s = B.stormInfo();
-    if (!s.on && s.left <= B.STORM_WARN && !warned) { warned = true; CO.emit('toast', 'Tempête dans ' + Math.ceil(s.left) + ' s : téléphériques, dirigeables et chenillettes vont s’arrêter.', 'warn'); }
+    const lines = function () { return world.list.some(function (b) { return !b.site && (b.def.storm || b.def.ground); }); };
+    if (!s.on && s.left <= B.STORM_WARN && !warned) { warned = true; if (lines()) CO.emit('toast', 'Tempête dans ' + Math.ceil(s.left) + ' s : téléphériques, dirigeables et chenillettes vont s’arrêter.', 'warn'); }
     if (s.on !== B.storm) {
       B.storm = s.on;
-      if (s.on) CO.emit('toast', 'Tempête de neige ! Les glissières à découvert vont deux fois moins vite.', 'warn');
-      else { warned = false; CO.emit('toast', 'La tempête est passée.', 'good'); }
+      if (s.on) CO.emit('toast', 'Tempête de neige (40 s) : les glissières à découvert vont deux fois moins vite.', 'warn');
+      else { warned = false; if (lines()) CO.emit('toast', 'La tempête est passée.', 'good'); }
     }
     if (heatVer !== world.version) rebuildHeat();
     const nets = B.heatNets;
@@ -356,12 +384,22 @@
       for (let i = 0; i < net.srcs.length; i++) {
         const g = net.srcs[i];
         if (g.def.vent) { g.status = !g.n ? 'idle' : load > 0 ? 'work' : 'idle'; continue; }
+        if (g.def.gas) continue;                     // the flare burns on its own, see below
         if (g.burn <= 0 && g.fuel <= 0) { g.status = 'nofuel'; continue; }
         if (load <= 0) { g.status = 'idle'; continue; }
         if (g.burn <= 0) { g.fuel--; g.burn += g.def.burn; CO.sim.countUsed(g.def.fuel, 1); }
         g.burn = Math.max(0, g.burn - dt * load);
         g.status = 'work';
       }
+    }
+    // hydrogen flares burn what reaches them, heat wanted or not
+    const list0 = world.list;
+    for (let i = 0; i < list0.length; i++) {
+      const g = list0[i];
+      if (g.kind !== 'heat_src' || !g.def.gas || g.site) continue;
+      const got = CO.fluid.take(g, g.def.gas, g.def.gasUse * dt);
+      g.status = got > 0 ? 'work' : 'nofuel';
+      if (got > 0) CO.sim.countUsed(g.def.gas, got);
     }
     // final speed of every heated or cold building: electricity (power.js) × heat × not too warm
     const list = world.list;
