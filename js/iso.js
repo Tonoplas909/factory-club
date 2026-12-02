@@ -254,6 +254,7 @@
           drawItem(it.t, q[0], q[1], 0.25);
         }
       }
+      if (b.lvl > 1 && !b.site && ts >= 20) { const q = P(b.x + 0.15, b.y + 0.85, 0.15); CO.render.levelBadge(q[0], q[1], b.lvl, ts * 0.6); }   // upgraded slide or lift
       zb = 0;
     }
     // tunnel links

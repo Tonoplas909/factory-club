@@ -156,7 +156,7 @@
   };
   /** Full price of a `type` building at level `lvl` (what placing it costs, what removing it refunds). */
   CO.fullCost = function (type, lvl) { return CO.BUILDINGS[type].cost + CO.levelSpent(type, lvl); };
-  CO.canUpgradeKind = function (b) { return !!CO.UPGRADE.kinds[b.kind] && !b.def.fixed; };
+  CO.canUpgradeKind = function (b) { return (!!CO.UPGRADE.kinds[b.kind] || (b.kind === 'belt' && !!(b.def.slide || b.def.lift))) && !b.def.fixed; };   // Borée: slides and lifts too
   /** Next level of `b` if it can be upgraded now (research done), or 0. */
   CO.nextLevel = function (b) {
     if (!CO.canUpgradeKind(b) || b.site) return 0;

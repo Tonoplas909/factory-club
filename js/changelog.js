@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 29, date: '2 décembre 2026', title: 'Borée : un tuyau de vapeur pour tous les monte-charges, et des glissières améliorables', items: [
+      'Pour monter, les monte-charges et les norias ont de nouveau besoin de vapeur (plus de manivelle), mais un seul tuyau suffit : ceux qui se touchent se passent la vapeur de l’un à l’autre. À plat, ils ne consomment toujours rien.',
+      'Infos d’un monte-charge : la taille de son groupe et la vapeur disponible.',
+      'Les glissières, les monte-charges et les norias s’améliorent comme les machines (recherches Optimisation polaire I et II) : niveau II ×1,5, niveau III ×2. Sélectionne toute une ligne pour l’améliorer d’un coup (Infos). Un monte-charge amélioré brûle plus de vapeur.'
+    ] },
     { v: 28, date: '2 décembre 2026', title: 'Borée : un début de partie jouable', items: [
       'Les machines chaudes (fours, évaporateurs, chaudières) et les captages ne font plus fondre que les glissières qui les longent, collées à elles (2 cases pour le four à arc, au lieu de 2 et 4). Les glissières qui y entrent ou partent de leur sortie ne fondent toujours pas.',
       'Les machines froides doivent être à plus de 2 cases d’une machine chaude (au lieu de 3).',

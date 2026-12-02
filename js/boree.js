@@ -299,17 +299,37 @@
       }
       return (b.down ? 2.5 : 1) * (B.storm && !d.covered ? 0.5 : 1);
     }
-    if (d.lift) {                                   // steam only to climb; without it, by hand at a quarter of the speed
+    if (d.lift) {                                   // steam only to climb, shared by the lifts that touch each other
       if (b.slopeVer !== world.version) {
         b.slopeVer = world.version;
         b.climb = B.level(b.x + DX[b.dir], b.y + DY[b.dir]) > B.level(b.x, b.y);
       }
       if (!b.items.length || !b.climb) { b.nosteam = false; return 1; }
-      const need = d.steam * dt, got = CO.fluid.take(b, 'steam', need), f = need > 0 ? got / need : 1;
-      b.nosteam = f < 0.5;
-      return 0.25 + 0.75 * f;
+      const g = B.liftGroup(b), need = d.steam * CO.lvlSpeed(b) * dt, got = CO.fluid.take(g, 'steam', need), f = need > 0 ? got / need : 1;   // a faster level burns more
+      b.nosteam = f < 0.999;
+      return f;
     }
     return 1;
+  };
+  /**
+   * Lifts (monte-charges and norias) that touch each other pass the steam on: one pipe on any of them feeds the
+   * whole group. Returns {fnets, n, x, y}: every pipe network touching a lift of the group (for CO.fluid.take).
+   */
+  let liftVer = -1;
+  B.liftGroup = function (b) {
+    if (liftVer !== world.version || !b.lgroup) {
+      if (liftVer !== world.version) { liftVer = world.version; for (let i = 0; i < world.list.length; i++) world.list[i].lgroup = null; }
+      const isLift = function (o) { return !!o && o.kind === 'belt' && !!o.def.lift && !o.site; };
+      const g = { fnets: [], n: 0, x: b.x, y: b.y }, stack = [b];
+      b.lgroup = g;
+      while (stack.length) {
+        const o = stack.pop();
+        g.n++;
+        (o.fnets || []).forEach(function (net) { if (g.fnets.indexOf(net) < 0) g.fnets.push(net); });
+        for (let k = 0; k < 4; k++) { const n = world.at(o.x + DX[k], o.y + DY[k]); if (isLift(n) && !n.lgroup) { n.lgroup = g; stack.push(n); } }
+      }
+    }
+    return b.lgroup;
   };
   /** May `item` enter slide or lift `b`? (no heavy item on a noria, nor on an open frozen lake) */
   B.beltTakes = function (b, item) {

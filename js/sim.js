@@ -315,7 +315,7 @@
     if (!its.length) return;
     const d = b.def, ice = d.planet === 3;
     let step = (d.speed || TUNNEL_SPEED) * dt;
-    if (ice) step *= CO.boree.beltFactor(b, dt);            // Borée: downhill, melted, storm, out of steam
+    if (ice) step *= CO.boree.beltFactor(b, dt) * CO.lvlSpeed(b);   // Borée: downhill, melted, storm, out of steam, upgrade level
     let prev = Infinity, i = 0;
     while (i < its.length) {
       const it = its[i];

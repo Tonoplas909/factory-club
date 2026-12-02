@@ -709,7 +709,7 @@
       if (Q.relief) {
         openModal('Bienvenue sur ' + Q.name, h('div', null, cv,
           h('p', { text: Q.desc }),
-          h('p', { class: 'small', text: 'Rien des autres mondes n’existe ici. La glace est en terrasses : vallée, versants et plateaux. Les objets glissent seuls vers le bas sur les Glissières de glace, mais ne montent jamais tout seuls : il faut un Monte-charge ou une Noria (à la manivelle, ou quatre fois plus vite avec de la vapeur). La saumure ne monte pas non plus dans les tuyaux sans Vis d’Archimède. Les crevasses sont infranchissables : la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.' }),
+          h('p', { class: 'small', text: 'Rien des autres mondes n’existe ici. La glace est en terrasses : vallée, versants et plateaux. Les objets glissent seuls vers le bas sur les Glissières de glace, mais ne montent jamais tout seuls : il faut un Monte-charge ou une Noria, qui brûlent de la vapeur pour monter (un tuyau suffit pour tous ceux qui se touchent). La saumure ne monte pas non plus dans les tuyaux sans Vis d’Archimède. Les crevasses sont infranchissables : la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.' }),
           h('p', { class: 'small', text: 'La chaleur fait tout marcher : un Captage de fumerolle ou un Brûleur à clathrate chauffe, par des Caloducs, les fours, les chaudières et les évaporateurs. Mais toute machine chaude fait fondre les glissières qui la longent (collées à elle, 2 cases pour le four à arc) ; celles qui entrent dans la machine ou partent de sa sortie ne fondent pas, et empêche les machines froides (malaxeur, liquéfacteur, bobineuse, cascade) de marcher à 2 cases. Sépare ton usine en quartiers chauds et froids ; les Glissières isolées traversent la chaleur.' }),
           h('p', { class: 'small', text: 'La Chaudière fond la glace en vapeur : elle fait tourner les turbines (électricité), accélère les monte-charges et les norias, et sert aux digesteurs. Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux, chacun dans son réseau. Le cryogel et l’hélium liquide fondent sur les glissières ordinaires ; les objets lourds ne prennent pas la noria et cassent la glace des lacs gelés.' }),
           h('p', { class: 'small', text: 'Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes, et ralentit les glissières à découvert. Pour aller loin : wagonnets sur rails, téléphérique (même au-dessus des crevasses), dirigeables, pneumatique sous la glace.' }),
@@ -1019,7 +1019,7 @@
     if (!b.paused && b.noheat && b.wants !== false) return pill('off', b.hnet ? 'Chaleur insuffisante' : 'Pas de chaleur');
     if (CO.render.noPower(b)) return pill('off', b.net ? 'Réseau sans puissance' : 'Pas de courant');
     if (b.kind === 'belt' && b.melted) return pill('bad', 'Fondue : trop près d’une machine chaude');
-    if (b.kind === 'belt' && b.def.lift && b.nosteam) return pill('warn', 'Sans vapeur : à la manivelle');
+    if (b.kind === 'belt' && b.def.lift && b.nosteam) return pill('warn', 'Sans vapeur : ne monte pas');
     if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return pill('bad', 'Tuyau de ' + itemName(b.gasFull).toLowerCase() + ' plein');
     switch (b.kind) {
       case 'heat_src':
@@ -1128,7 +1128,7 @@
     if (b.noheat && !b.paused) return b.hnet ? 'Le réseau de chaleur n’en donne pas assez (' + Math.round(b.hnet.supply) + ' pour ' + Math.round(b.hnet.demand) + ' demandées) : ajoute un captage de fumerolle ou un brûleur à clathrate sur ses caloducs.'
       : 'Aucune chaleur : relie-le par des caloducs à un captage de fumerolle ou à un brûleur à clathrate, ou colle-le à une machine déjà chauffée.';
     if (b.kind === 'belt' && b.melted) return 'Cette glissière fond : elle longe une machine chaude (collée à elle, ou à 2 cases du four à arc) sans y entrer ni partir de sa sortie. Éloigne-la, fais-la entrer dans la machine, ou pose une glissière isolée.';
-    if (b.kind === 'belt' && d.lift && b.nosteam) return 'Sans vapeur, il monte à la manivelle, quatre fois moins vite. Un tuyau rempli par une chaudière qui le touche le fait monter à pleine vitesse (' + fmtNum(d.steam, 1) + ' vapeur/s, seulement quand il monte).';
+    if (b.kind === 'belt' && d.lift && b.nosteam) return 'Il lui faut de la vapeur pour monter (' + fmtNum(d.steam, 1) + '/s, rien à plat) : relie un tuyau rempli par une chaudière à lui, ou à n’importe quel monte-charge ou noria collé à lui (la vapeur passe de l’un à l’autre).';
     if (b.kind === 'belt' && d.slide && b.items.length && b.items[0].p >= 0.95) {
       const t = world().at(b.x + CO.DX[b.dir], b.y + CO.DY[b.dir]);
       if (t && CO.boree.level(t.x, t.y) > CO.boree.level(b.x, b.y)) return 'Les objets ne montent pas tout seuls : pour passer au niveau du dessus, il faut un monte-charge ou une noria.';
@@ -1621,8 +1621,11 @@
     }
     if (b.kind === 'belt' && (d.slide || d.lift)) {
       const lv = CO.boree.level(b.x, b.y), rows = [kv('Niveau', ['vallée', 'versant', 'plateau'][lv])];
-      if (d.slide) rows.push(kv('Débit', b.melted ? 'fondue : à l’arrêt' : fmtNum(d.speed / CO.sim.K.gap * (b.down ? 2.5 : 1) * (CO.boree.storm && !d.covered ? 0.5 : 1), 1) + ' objets/s' + (b.down ? ' (en descente)' : ' (à plat)') + (CO.boree.storm && !d.covered ? ' · tempête' : '')));
-      if (d.lift) rows.push(kv('Vapeur', fmtNum(d.steam, 1) + '/s quand il monte (rien à plat)' + (b.nosteam ? ' · il en manque : 4 fois moins vite' : '')));
+      if (d.slide) rows.push(kv('Débit', b.melted ? 'fondue : à l’arrêt' : fmtNum(d.speed * CO.lvlSpeed(b) / CO.sim.K.gap * (b.down ? 2.5 : 1) * (CO.boree.storm && !d.covered ? 0.5 : 1), 1) + ' objets/s' + (b.down ? ' (en descente)' : ' (à plat)') + (CO.boree.storm && !d.covered ? ' · tempête' : '')));
+      if (d.lift) { const lg = CO.boree.liftGroup(b), have = lg.fnets.reduce(function (a, n) { return a + (n.fluid === 'steam' ? n.amount : 0); }, 0);
+        rows.push(kv('Débit', fmtNum(d.speed * CO.lvlSpeed(b) / CO.sim.K.gap, 1) + ' objets/s'));
+        rows.push(kv('Vapeur', fmtNum(d.steam * CO.lvlSpeed(b), 1) + '/s quand il monte (rien à plat)' + (b.nosteam ? ' · il en manque' : '')));
+        rows.push(kv('Groupe', lg.n + ' monte-charge(s) collé(s) · ' + (lg.fnets.length ? Math.round(have) + ' vapeur dans ' + lg.fnets.length + ' réseau(x)' : 'aucun tuyau'))); }
       const tags = [d.covered ? 'couverte (tempêtes sans effet)' : null, d.insulated ? 'isolée (ne fond pas, garde les périssables)' : null, d.reinforced ? 'renforcée (objets lourds sur la glace)' : null, d.lightOnly ? 'objets légers seulement' : null].filter(Boolean);
       if (tags.length) rows.push(h('div', { class: 'small', text: tags.join(' · ') }));
       if (CO.boree.lake(b.x, b.y) && !d.reinforced && d.slide) rows.push(h('div', { class: 'small', style: 'color:#ffb07a', text: 'Sur un lac gelé : les objets lourds n’y passent pas.' }));
@@ -1663,13 +1666,13 @@
     const box = h('div', { class: 'icard flat' },
       kv('Niveau', U.names[l - 1] + ' / ' + U.names[max - 1]),
       kv(b.kind === 'generator' ? 'Production' : 'Vitesse', '×' + fmtNum(U.speed[l - 1], 1)),
-      b.def.power ? kv('Consommation', '×' + fmtNum(U.power[l - 1], 1)) : null);
+      b.def.power ? kv('Consommation', '×' + fmtNum(U.power[l - 1], 1)) : b.def.lift ? kv('Vapeur pour monter', '×' + fmtNum(U.speed[l - 1], 1)) : null);
     if (l < max) {
       const next = CO.nextLevel(b), price = CO.upgradePrice(b), tech = TECHS[CO.upgradeTech(l + 1)];
       if (!next) box.appendChild(h('div', { class: 'small lock', text: '🔒 Niveau ' + U.names[l] + ' : recherche ' + tech.name }));
       else box.appendChild(h('button', { class: 'btn primary', disabled: CO.state.money < price,
         text: '⬆ Niveau ' + U.names[l] + ' (×' + fmtNum(U.speed[l], 1) + ') · ' + CO.fmt(price) + ' ¢',
-        onclick: function () { if (CO.history.upgrade([b])) CO.emit('toast', b.def.name + ' amélioré au niveau ' + U.names[b.lvl - 1] + '.', 'good'); renderSide(true); } }));
+        onclick: function () { if (CO.history.upgrade([b])) CO.emit('toast', b.def.name + ' : niveau ' + U.names[b.lvl - 1] + '.', 'good'); renderSide(true); } }));
     }
     body.appendChild(section('Amélioration', box));
   }
