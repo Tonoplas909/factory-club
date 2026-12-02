@@ -22,6 +22,7 @@
   /** Logistics constants, exposed so the UI can show exact throughputs. */
   sim.K = { gap: GAP, tunnelSpeed: TUNNEL_SPEED, routerDelay: ROUTER_DELAY, chestDelay: CHEST_DELAY, unloadDelay: UNLOAD_DELAY, tunnelRange: 4 };
   CO.fx = [];                  // floating "+12" texts, drawn by render.js
+  let carryAge = 0;            // Borée: age of the perishable item being handed over (slides, routers, ramps)
   sim.shots = [];              // mass driver volleys in flight: {from, to, items, t, dur}
 
   // ------------------------------------------------------------- statistics
@@ -162,7 +163,7 @@
     for (let k = 1; k <= 5; k++) {
       const n = world.at(b.x + DX[b.dir] * k, b.y + DY[b.dir] * k);
       if (!n) continue;
-      if (n.kind === 'tunnel_out' && n.dir === b.dir) { b.link = n; break; }
+      if (n.kind === 'tunnel_out' && n.dir === b.dir) { if (!b.def.jump || CO.boree.level(n.x, n.y) < CO.boree.level(b.x, b.y)) b.link = n; break; }
       if (n.kind === 'tunnel_in' && n.dir === b.dir) break;
     }
     return b.link;
@@ -171,6 +172,7 @@
   // ------------------------------------------------------------ insertion
   function insert(t, item, dir, carry, src) {
     if (t.site) return false;                                // not built yet
+    if (src && t.def.planet === 3 && !CO.boree.canPass(src, t)) return false;   // Borée: nothing climbs but on a lift
     switch (t.kind) {
       case 'belt': case 'tunnel_in': return beltIn(t, item, dir, carry);
       case 'router': return routerIn(t, item, dir);
@@ -186,11 +188,16 @@
       case 'machine': return machineIn(t, item, dir);
       case 'driver':                                         // only a linked launcher loads from belts (any side)
         if (!driverTarget(t) || t.q.length + t.incoming >= t.def.capacity) return false;
+        if (t.def.lightOnly && ITEMS[item].heavy) return false;
         t.q.push(item); return true;
       case 'lab': return labIn(t, item);
       case 'generator': return CO.power.fuelIn(t, item);
+      case 'heat_src': return CO.boree.fuelIn(t, item);
       case 'launch_pad': return CO.orbit.padIn(t, item);
-      case 'seller': { const p = ITEMS[item].price; CO.addMoney(p); t.pend += p; sim.countSold(item, 1); return true; }
+      case 'seller': {
+        if (t.def.dump) { sim.countUsed(item, 1); return true; }   // Borée: thrown into the crevasse
+        const p = ITEMS[item].price; CO.addMoney(p); t.pend += p; sim.countSold(item, 1); return true;
+      }
       case 'port': return portIn(t, item);
       case 'ktube': case 'kbooster': case 'krelay': return CO.tubes.put(t, item);   // into Kéora's network
       case 'ksilo':
@@ -203,22 +210,25 @@
 
   function beltIn(b, item, dir, carry) {
     if (dir === ((b.dir + 2) & 3)) return false;            // head-on
+    if ((b.def.slide || b.def.lift) && !CO.boree.beltTakes(b, item)) return false;
     const its = b.items, n = its.length;
     // No room at the entrance? An item handed over with no carry (chest, splitter…) may start up to one
     // tick behind the edge, so the spacing stays exactly GAP instead of being rounded up to whole ticks.
     const slack = carry === 0 ? (b.def.speed || TUNNEL_SPEED) * TICK : 0;
     if (n && its[n - 1].p < carry + GAP - slack) return false;
     if (b.lastIn === dir && contested(b, dir)) return false; // let the other input go first
-    its.push({ t: item, p: n ? Math.min(carry, its[n - 1].p - GAP) : carry, f: (dir + 2) & 3 });
+    const it = { t: item, p: n ? Math.min(carry, its[n - 1].p - GAP) : carry, f: (dir + 2) & 3 };
+    if (carryAge > 0 && ITEMS[item].perish) it.a = carryAge;
+    its.push(it);
     b.lastIn = dir;
     return true;
   }
 
-  function exitIn(ex, item) {
+  function exitIn(ex, item, age) {
     if (ex.site) return false;
     const its = ex.items;
     if (its.length && its[its.length - 1].p < 0.5 + GAP) return false;
-    its.push({ t: item, p: 0.5, f: (ex.dir + 2) & 3 });
+    its.push(age > 0 ? { t: item, p: 0.5, f: (ex.dir + 2) & 3, a: age } : { t: item, p: 0.5, f: (ex.dir + 2) & 3 });
     return true;
   }
 
@@ -229,7 +239,7 @@
       if (dir === ((b.dir + 2) & 3)) return false;
       if (b.lastIn === dir && contested(b, dir)) return false;
     }
-    b.slot = item; b.timer = 0; b.lastIn = dir;
+    b.slot = item; b.timer = 0; b.lastIn = dir; b.slotA = carryAge;
     return true;
   }
 
@@ -303,19 +313,27 @@
   function updateBelt(b, dt) {
     const its = b.items;
     if (!its.length) return;
-    const step = (b.def.speed || TUNNEL_SPEED) * dt;
+    const d = b.def, ice = d.planet === 3;
+    let step = (d.speed || TUNNEL_SPEED) * dt;
+    if (ice) step *= CO.boree.beltFactor(b, dt);            // Borée: downhill, melted, storm, out of steam
     let prev = Infinity, i = 0;
     while (i < its.length) {
       const it = its[i];
+      if (ice && !d.insulated && ITEMS[it.t].perish) {       // perishable: melts on an open slide
+        it.a = (it.a || 0) + dt;
+        if (it.a >= ITEMS[it.t].perish) { its.splice(i, 1); b.lost = (b.lost || 0) + 1; continue; }
+      }
       let np = it.p + step;
       if (np > prev - GAP) np = Math.max(it.p, prev - GAP);
       if (np >= 1) {                                         // front item reached the end
         let ok;
-        if (b.kind === 'tunnel_in') { const ex = sim.findExit(b); ok = ex ? exitIn(ex, it.t) : false; }
+        carryAge = it.a || 0;
+        if (b.kind === 'tunnel_in') { const ex = sim.findExit(b); ok = ex ? exitIn(ex, it.t, carryAge) : false; }
         else {
           const t = world.at(b.x + DX[b.dir], b.y + DY[b.dir]);
           ok = t ? insert(t, it.t, b.dir, np - 1, b) : false;
         }
+        carryAge = 0;
         if (ok) { its.splice(i, 1); continue; }
         np = 1;
       }
@@ -330,8 +348,9 @@
     const item = b.slot, F = b.dir, L = (b.dir + 3) & 3, R = (b.dir + 1) & 3;
     // groups of outputs tried in order of priority; inside a group, round robin
     let groups;
-    switch (b.type) {
+    switch (b.def.route || b.type) {
       case 'merger': groups = [[F]]; break;
+      case 'weight': groups = ITEMS[item].heavy ? [[F]] : [[L, R]]; break;   // Borée: heavy straight on, light to the sides
       case 'overflow': groups = [[F], [L, R]]; break;          // front first, the overflow to the sides
       case 'underflow': groups = [[L, R], [F]]; break;         // sides first, the front only when they are full
       case 'sorter_inv': groups = b.filter && item === b.filter ? [[L, R]] : [[F]]; break;
@@ -342,7 +361,10 @@
       for (let k = 0; k < n; k++) {
         const d = c[(b.rr + k) % n];
         const t = world.at(b.x + DX[d], b.y + DY[d]);
-        if (t && insert(t, item, d, 0, b)) { b.slot = null; b.rr = (b.rr + k + 1) % n; return; }
+        carryAge = b.slotA || 0;
+        const ok = t && insert(t, item, d, 0, b);
+        carryAge = 0;
+        if (ok) { b.slot = null; b.rr = (b.rr + k + 1) % n; return; }
       }
     }
   }
@@ -395,6 +417,11 @@
 
   function updateChest(b, dt) {
     b.outT += dt;
+    if (b.def.batch) {                                       // Borée's batch gate: lets them go 16 at a time
+      if (!b.q.length) b.release = false;
+      else if (b.q.length >= b.def.batch) b.release = true;
+      if (!b.release) return;
+    }
     if (b.q.length && b.outT >= CHEST_DELAY - EPS) {
       const t = world.at(b.x + DX[b.dir], b.y + DY[b.dir]);
       if (t && insert(t, b.q[0], b.dir, 0, b)) { b.q.shift(); b.outT = 0; }
@@ -504,6 +531,12 @@
       }
       if (b.prog >= rec.time) {
         if (!room) { b.prog = rec.time; b.status = 'blocked'; b.wants = false; return; }
+        if (rec.fout) {                                      // Borée: gases and steam go into the pipes, which must have room
+          const full = CO.fluid.noRoomFor(b, rec.fout);
+          if (full) { b.prog = rec.time; b.status = 'blocked'; b.gasFull = full; b.wants = false; return; }
+          for (const k in rec.fout) CO.fluid.give(b, k, rec.fout[k]);
+          b.gasFull = null;
+        }
         b.crafting = false; b.prog = 0;
         for (const k in rec.out) for (let i = 0; i < rec.out[k]; i++) b.outBuf.push(k);
         for (const k in rec.out) sim.countProduced(k, rec.out[k]);
@@ -517,6 +550,7 @@
       b.wants = true;
       if (pw <= 0) { b.status = 'nopower'; return; }
       for (const k in rec.in) { b.inBuf[k] -= rec.in[k]; sim.countUsed(k, rec.in[k]); }
+      if (rec.fout) for (const k in rec.fout) sim.countProduced(k, rec.fout[k]);
       if (rec.cat) {                                         // each craft wears the catalyst down
         if (!(b.wear > 0)) { b.inBuf[rec.cat]--; sim.countUsed(rec.cat, 1); b.wear = b.def.catUses; }
         b.wear--;
@@ -559,8 +593,17 @@
     if (!b.target) return null;
     const t = world.at(b.tx, b.ty);
     if (!t || t === b || t.kind !== 'driver' || t.site || t.x !== b.tx || t.y !== b.ty || driverDist(b, t) > b.def.range) return null;
+    if (!sim.sameLine(b, t)) return null;
+    if (b.def.rail && !CO.boree.railPath(b, t)) return null;   // wagons need a track all the way
     return t;
   }
+  /** Can launchers `a` and `b` work together? (a catapult with a catapult, a cable car station with another…) */
+  sim.sameLine = function (a, b) {
+    const x = a.def, y = b.def;
+    return !!x.rail === !!y.rail && !!x.cable === !!y.cable && !!x.air === !!y.air && !!x.pneu === !!y.pneu;
+  };
+  /** Kind of line a launcher works on: null (catapult), 'rail', 'cable', 'air' or 'pneu'. */
+  sim.lineKind = function (b) { const d = b.def; return d.rail ? 'rail' : d.cable ? 'cable' : d.air ? 'air' : d.pneu ? 'pneu' : null; };
   sim.driverTarget = driverTarget;
   /** Items currently flying out of launcher `b` (saved back into it, see world.serializeBuilding). */
   sim.inFlightFrom = function (b) {
@@ -582,12 +625,25 @@
     b.aim = Math.atan2(tg.y + tg.h / 2 - b.y - b.h / 2, tg.x + tg.w / 2 - b.x - b.w / 2);
     if (b.cd > 0) { b.status = 'work'; return; }
     if (!b.q.length) { b.status = 'idle'; return; }
+    const d = b.def, tech = CO.state.tech, line = sim.lineKind(b);
+    if (d.storm && CO.boree.storm && !(d.cable && tech.b_cable3)) { b.status = 'storm'; return; }
+    if (d.hotBan && CO.boree.lineWarm(b, tg)) { b.status = 'hotpath'; return; }
+    if (d.gas) for (const k in d.gas) if (CO.fluid.amount(b, k) < d.gas[k] - 1e-6) { b.status = 'nogas'; return; }
     // Never shoot more than the target can still store: space is reserved until the volley lands.
-    const n = Math.min(b.def.volley, b.q.length, tg.def.capacity - tg.q.length - tg.incoming);
+    let n = Math.min(d.volley * (d.rail && tech.b_rails3 ? 2 : 1), b.q.length, tg.def.capacity - tg.q.length - tg.incoming);
+    if (d.cable) {                                           // a cable car holds 8 places (16 with heavy cars), 4 for a heavy item
+      const cap = d.volley * (tech.b_cable2 ? 2 : 1);
+      let w = 0, k = 0;
+      while (k < n && w + CO.boree.weight(b.q[k]) <= cap) { w += CO.boree.weight(b.q[k]); k++; }
+      n = k;
+    }
     if (n <= 0) { b.status = 'blocked'; return; }
+    if (d.gas) for (const k in d.gas) CO.fluid.take(b, k, d.gas[k]);
     tg.incoming += n;
-    sim.shots.push({ from: b, to: tg, items: b.q.splice(0, n), t: 0, dur: driverDist(b, tg) / DRIVER_SPEED });
-    b.cd = b.def.reload; b.status = 'work';
+    const path = d.rail ? CO.boree.railPath(b, tg) : null;
+    const dur = path ? path.len / (d.speed * (tech.b_rails2 ? 1.5 : 1)) : driverDist(b, tg) / (d.speed || DRIVER_SPEED);
+    sim.shots.push({ from: b, to: tg, items: b.q.splice(0, n), t: 0, dur: dur, line: line, path: path });
+    b.cd = d.rail ? dur * 2 : d.reload; b.status = 'work';
   }
 
   function updateShots(dt) {
@@ -674,6 +730,7 @@
     sim.walkers = CO.planet(world.planet).transport === 'walkers';
     CO.power.update(dt);                             // network supply / demand → b.pw of every consumer
     CO.colony.update(dt);                            // Sylve: meals, jobs, crews → b.pw
+    CO.boree.update(dt);                             // Borée: heat, cold, storms, steam → b.pw
     const list = world.list;
     for (let i = 0; i < list.length; i++) {
       if (list[i].site) continue;                    // construction sites do nothing yet

@@ -77,16 +77,27 @@
       b.fnets = mine;
       for (let k = 0; k < mine.length; k++) mine[k].users.push(b);
     }
+    // Borée: a liquid reaches no higher than the pumps of its network, or one level above an Archimedes screw
+    if (CO.boree && CO.boree.active()) for (let k = 0; k < nets.length; k++) {
+      const net = nets[k];
+      let top = -1;
+      for (let i = 0; i < net.parts.length; i++) if (net.parts[i].def.screw) top = Math.max(top, CO.boree.level(net.parts[i].x, net.parts[i].y) + 1);
+      for (let i = 0; i < net.users.length; i++) if (net.users[i].kind === 'pump') top = Math.max(top, CO.boree.level(net.users[i].x, net.users[i].y));
+      net.top = top;
+    }
     F.nets = nets;
   }
   F.update = function () { if (world.version !== F.ver) rebuild(); };
 
   /** Amount of `fluid` within reach of building `b`. */
+  /** Can `b` draw from network `net`? (a liquid does not climb above its network's top, see boree.js) */
+  function reaches(b, net) { return net.top == null || !CO.ITEMS[net.fluid].liquid || CO.boree.level(b.x, b.y) <= net.top; }
+  F.reaches = function (b, net) { return !net.fluid || reaches(b, net); };
   F.amount = function (b, fluid) {
     const ns = b.fnets;
     if (!ns) return 0;
     let a = 0;
-    for (let i = 0; i < ns.length; i++) if (ns[i].fluid === fluid) a += ns[i].amount;
+    for (let i = 0; i < ns.length; i++) if (ns[i].fluid === fluid && reaches(b, ns[i])) a += ns[i].amount;
     return a;
   };
   /** Free room for `fluid` around `b` (networks holding it, or empty ones). */
@@ -104,12 +115,30 @@
     let got = 0;
     for (let i = 0; i < ns.length && got < n; i++) {
       const net = ns[i];
-      if (net.fluid !== fluid) continue;
+      if (net.fluid !== fluid || !reaches(b, net)) continue;
       const t = Math.min(net.amount, n - got);
       net.amount -= t; got += t;
       if (net.amount <= 1e-6) { net.amount = 0; net.fluid = null; }
     }
     return got;
+  };
+  /**
+   * Could all of `fout` ({fluid: amount}) go into the networks around `b` at once, an empty network taking
+   * only one fluid (the way F.give fills them, in order)? Returns the first fluid that has no room, or null.
+   */
+  F.noRoomFor = function (b, fout) {
+    const ns = b.fnets || [], fl = ns.map(function (n) { return n.amount > 0 ? n.fluid : null; }), am = ns.map(function (n) { return n.amount; });
+    for (const k in fout) {
+      let left = fout[k];
+      for (let i = 0; i < ns.length && left > 1e-6; i++) {
+        if (fl[i] !== k && fl[i] !== null) continue;
+        const t = Math.min(ns[i].cap - am[i], left);
+        if (t <= 0) continue;
+        fl[i] = k; am[i] += t; left -= t;
+      }
+      if (left > 1e-6) return k;
+    }
+    return null;
   };
   /** Put up to `n` of `fluid` into the networks around `b`; returns what went in. */
   F.give = function (b, fluid, n) {

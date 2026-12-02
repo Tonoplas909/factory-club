@@ -192,6 +192,8 @@
     const chip = function (id, n) {
       return h('span', { class: 'gchip', 'data-item': id }, itemIcon(id, 3), n ? h('b', { text: '×' + n }) : null, h('small', { text: itemName(id) }));
     };
+    /** Recipes `id` comes out of without being their main product (slag, mud, borax…). */
+    const byOf = function (id) { const out = []; for (const k in RECIPES) { const r = RECIPES[k]; if (k !== id && r.out[id] && CO.onPlanet(BUILDINGS[r.machine])) out.push(r); } return out; };
     const plus = function () { return h('span', { class: 'gop', text: '+' }); };
 
     function card(id) {
@@ -208,13 +210,19 @@
         if (rec.fin) Object.keys(rec.fin).forEach(function (k) { if (line.children.length) line.appendChild(plus()); line.appendChild(chip(k, rec.fin[k])); });
         line.appendChild(h('span', { class: 'garrow', 'data-bld': rec.machine }, thumb(rec.machine, 30), h('small', { text: mach.name })));
         Object.keys(rec.out).forEach(function (k, i) { if (i) line.appendChild(plus()); line.appendChild(chip(k, rec.out[k])); });
+        if (rec.fout) Object.keys(rec.fout).forEach(function (k) { if (Object.keys(rec.out).length || k !== Object.keys(rec.fout)[0]) line.appendChild(plus()); line.appendChild(chip(k, rec.fout[k])); });
         right.appendChild(line);
         const t = CO.craftTime(rec), per = CO.machineRate(rec, id), note = CO.machineNote(rec);
         right.appendChild(h('div', { class: 'small', text: 'Cycle ' + fmtTime(t) + ' · ' + fmtRate(per) + ' par machine' + (note ? ' (' + note + ')' : '') }));
         if (!recOk) right.appendChild(h('div', { class: 'lock', text: '🔒 Recherche requise : ' + TECHS[rec.tech].name }));
         else if (!machOk) right.appendChild(h('div', { class: 'lock', text: '🔒 Machine à débloquer : ' + TECHS[mach.tech].name }));
+      } else if (byOf(id).length) {                     // a by-product: it comes out with another item
+        const line = h('div', { class: 'gline' }, h('span', { class: 'small', text: 'Sort avec :' }));
+        byOf(id).forEach(function (r) { line.appendChild(h('span', { class: 'garrow', 'data-bld': r.machine }, thumb(r.machine, 30), h('small', { text: BUILDINGS[r.machine].name }))); line.appendChild(chip(CO.recOut(r), 0)); });
+        right.appendChild(line);
+        right.appendChild(h('div', { class: 'small', text: 'Un sous-produit : il faut l’évacuer (vers ce qui l’utilise, un comptoir ou une décharge), sinon la machine s’arrête.' }));
       } else {
-        const dr = CO.BUILD_ORDER.filter(function (t) { return BUILDINGS[t].yields === id; })[0] || CO.planet().drill, rate = BUILDINGS[dr].rate * CO.mods.drill;
+        const dr = CO.BUILD_ORDER.filter(function (t) { return BUILDINGS[t].yields === id || (BUILDINGS[t].ores || []).indexOf(id) >= 0; })[0] || CO.planet().drill, rate = BUILDINGS[dr].rate * CO.mods.drill;
         right.appendChild(h('div', { class: 'gline' }, h('span', { class: 'garrow', 'data-bld': dr }, thumb(dr, 30), h('small', { text: BUILDINGS[dr].name })), h('span', { class: 'gop', text: '➜' }), chip(id, 1)));
         right.appendChild(h('div', { class: 'small', text: BUILDINGS[dr].anywhere ? 'Se récolte n’importe où : ' + fmtRate(rate) + ' par ' + BUILDINGS[dr].name + '.'
           : 'Se récolte sur un gisement de ce minerai : ' + fmtRate(rate / (BUILDINGS[dr].w * BUILDINGS[dr].h)) + ' par case couverte (' + fmtRate(rate) + ' pour ' + BUILDINGS[dr].name + ' entièrement posé dessus).' }));
@@ -233,10 +241,13 @@
       body.appendChild(h('div', { class: 'tier', text: title }));
       ids.forEach(function (id) { body.appendChild(card(id)); });
     };
-    sec('Matières premières (gisements)', CO.ITEM_ORDER.filter(function (id) { return !RECIPES[id]; }));
+    sec('Matières premières (gisements)', CO.ITEM_ORDER.filter(function (id) { return !RECIPES[id] && !byOf(id).length; }));
+    const all = CO.ITEM_ORDER.concat(CO.FLUIDS);
     CO.planet().machines.forEach(function (m) {
-      sec(BUILDINGS[m].name, CO.ITEM_ORDER.filter(function (id) { return RECIPES[id] && RECIPES[id].machine === m; }));
+      sec(BUILDINGS[m].name, all.filter(function (id) { return RECIPES[id] && RECIPES[id].machine === m; }));
     });
+    const by = CO.ITEM_ORDER.filter(function (id) { return !RECIPES[id] && byOf(id).length; });
+    if (by.length) sec('Sous-produits', by);
     openModal('Ressources et recettes · ' + CO.planet().name, body, [{ label: 'Fermer', primary: true }], 'wide');
   }
   UI.showGuide = function () { showGuide(); };
@@ -326,7 +337,8 @@
     const PWR = CO.power, pc = $('power');
     const tips = colony ? ['Constructeurs|Au travail / présents|Les habitants constructeurs, et les 4 dockers du Port, bâtissent les chantiers|Plus de constructeurs : onglet Colonie, ou une maison sur Constructeurs',
       'Habitants|Habitants / lits, et bien-être|Le bien-être règle la vitesse de tout le travail ; sous 90 %, plus personne n’arrive|Nourris-les : de l’eau et deux sortes de nourriture dans chaque maison']
-      : CO.planet().grid === 'beams' ? [null, 'Énergie|Production / demande des faisceaux|Un bâtiment qu’aucun faisceau ne traverse s’arrête|Générateurs, accumulateurs, prismes et diffracteurs (catégorie Énergie)'] : [null, null];
+      : CO.planet().grid === 'beams' ? [null, 'Énergie|Production / demande des faisceaux|Un bâtiment qu’aucun faisceau ne traverse s’arrête|Générateurs, accumulateurs, prismes et diffracteurs (catégorie Énergie)']
+      : CO.planet().relief ? [null, 'Électricité|Production / demande des réseaux électriques (la chaleur se voit sur chaque machine)|Turbines à vapeur et relais de ligne (catégorie Énergie)|Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes'] : [null, null];
     if (!tips[0]) tips[0] = 'Ouvriers|Au travail / dans l’équipe|Chaque bâtiment posé attend qu’un ouvrier vienne le construire|Recrute-en d’autres dans l’onglet Station';
     if (!tips[1]) tips[1] = 'Énergie|Production / demande de tous les réseaux électriques|Une machine sans courant s’arrête ; un réseau trop chargé ralentit toutes ses machines|Pose des poteaux et des générateurs (catégorie Énergie)';
     if ($('workers').getAttribute('data-tip') !== tips[0]) $('workers').setAttribute('data-tip', tips[0]);
@@ -345,7 +357,9 @@
       pc.classList.toggle('dead', PWR.unpowered > 0);
     }
     const light = CO.daylight(), day = CO.planet().day;
-    if (!colony) $('power-warn').textContent = [PWR.unpowered ? PWR.unpowered + ' sans courant' : '', day ? (light > 0 ? '☀ ' + Math.round(light * 100) + ' %' : '☾ nuit') : ''].filter(Boolean).join(' · ');
+    let storm = '';
+    if (CO.planet().relief) { const S = CO.boree.stormInfo(); storm = S.on ? '❄ tempête ' + Math.ceil(S.left) + ' s' : S.left < 60 ? '❄ tempête dans ' + Math.ceil(S.left) + ' s' : ''; }
+    if (!colony) $('power-warn').textContent = [PWR.unpowered ? PWR.unpowered + ' sans courant' : '', day ? (light > 0 ? '☀ ' + Math.round(light * 100) + ' %' : '☾ nuit') : '', storm].filter(Boolean).join(' · ');
     const filter = day ? 'brightness(' + (0.55 + 0.45 * light).toFixed(2) + ')' : '';
     if ($('game').style.filter !== filter) $('game').style.filter = filter;
     const gs = CO.ghostStats(), paidWait = wait - gs.n;
@@ -364,6 +378,7 @@
     // deleting every drill later on must not bring the beginner hints back.
     if (st.planet === 1) return keoraHint();
     if (st.planet === 2) return sylveHint();
+    if (st.planet === 3) return boreeHint();
     if (st.planet > 0 || st.phase > 0 || st.stats.delivered > 0) return '';
     let drills = 0, belts = 0, smelters = 0, labs = 0;
     for (let i = 0; i < CO.world.list.length; i++) {
@@ -437,6 +452,22 @@
     if (!has('s_sawmill')) return '④ Une Scierie : 1 bois → 2 planches, la base de toute construction (les chantiers attendent leurs matériaux).';
     if (!has('s_road')) return '⑤ Trace des Chemins entre tes bâtiments : on y marche deux fois plus vite.';
     return '⑥ Livre des planches et de la pierre au Port : c’est le quai de l’arche. Plus de maisons = plus d’habitants.';
+  }
+  /** First steps on Borée, until the first delivery to its Port. */
+  function boreeHint() {
+    const st = CO.state;
+    const S = CO.boree.stormInfo();
+    if (S.on) return '❄ Tempête de neige : téléphériques, dirigeables et chenillettes à l’arrêt, glissières à découvert deux fois moins vite (encore ' + Math.ceil(S.left) + ' s).';
+    if (st.phase > 0 || Object.keys(st.phaseHave).length) return '';
+    const list = CO.world.list, has = function (t) { return list.some(function (b) { return b.type === t && !b.site; }); };
+    if (!has('b_vent') && !has('b_burner')) return '① La chaleur fait tout marcher ici : pose un Captage de fumerolle (catégorie Chaleur) sur une fumerolle orange, près du Port.';
+    if (!has('b_brinepump')) return '② Un Puits de saumure sur un lac de saumure (vert-bleu), puis des Tuyaux jusqu’à un Évaporateur : il fait du sel, du chlorure de magnésium et du borax.';
+    if (!has('b_evap')) return '③ Un Évaporateur collé au captage (ou relié par des Caloducs), un tuyau de saumure sur un côté. Sa flèche doit mener à des glissières : ses trois produits doivent sortir.';
+    if (!has('b_drill_heavy')) return '④ Une Foreuse à percussion sur la magnésite, en haut de la terrasse : les glissières descendent seules, mais ne montent jamais.';
+    if (!has('b_calciner')) return '⑤ Un Four de calcination chauffé : magnésite → magnésie. Attention, la chaleur fait fondre les glissières à 2 cases (zones rouges).';
+    if (!has('b_mixer')) return '⑥ Un Malaxeur froid (glace + sel → cryogel), à plus de 3 cases de toute chaleur. Le cryogel fond en 90 s sur une glissière : livre-le vite au Port.';
+    if (!has('b_lab')) return '⑦ Un Observatoire, puis l’onglet Recherche. Livre sel, magnésie et cryogel au Port : c’est le camp de base de la sonde.';
+    return '⑧ Livre sel, magnésie et cryogel au Port de Borée : le camp de base de la sonde.';
   }
   /** First steps on Kéora, until the first delivery to its Spatioport. */
   function keoraHint() {
@@ -675,6 +706,18 @@
     setTimeout(function () { UI.whenFree(function () {
       const cv = h('canvas', { class: 'station-cv big', width: 192, height: 128 });
       CO.drawStation(cv, 0, 0, 0, k);
+      if (Q.relief) {
+        openModal('Bienvenue sur ' + Q.name, h('div', null, cv,
+          h('p', { text: Q.desc }),
+          h('p', { class: 'small', text: 'Rien des autres mondes n’existe ici. La glace est en terrasses : vallée, versants et plateaux. Les objets glissent seuls vers le bas sur les Glissières de glace, mais ne montent jamais tout seuls : il faut un Monte-charge ou une Noria, qui brûlent de la vapeur. La saumure ne monte pas non plus dans les tuyaux sans Vis d’Archimède. Les crevasses sont infranchissables : la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.' }),
+          h('p', { class: 'small', text: 'La chaleur fait tout marcher : un Captage de fumerolle ou un Brûleur à clathrate chauffe, par des Caloducs, les fours, les chaudières et les évaporateurs. Mais toute machine chaude fait fondre les glissières à 2 cases (4 pour le four à arc), et empêche les machines froides (malaxeur, liquéfacteur, bobineuse, cascade) de marcher à 3 cases. Sépare ton usine en quartiers chauds et froids ; les Glissières isolées traversent la chaleur.' }),
+          h('p', { class: 'small', text: 'La Chaudière fond la glace en vapeur : elle fait tourner les turbines (électricité), les monte-charges, les norias, les digesteurs. Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux, chacun dans son réseau. Le cryogel et l’hélium liquide fondent sur les glissières ordinaires ; les objets lourds ne prennent pas la noria et cassent la glace des lacs gelés.' }),
+          h('p', { class: 'small', text: 'Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes, et ralentit les glissières à découvert. Pour aller loin : wagonnets sur rails, téléphérique (même au-dessus des crevasses), dirigeables, pneumatique sous la glace.' }),
+          h('p', { class: 'small', text: 'Pour commencer : un Captage sur la fumerolle près du Port, un Puits de saumure, un Évaporateur chauffé, une Foreuse à percussion sur la magnésite de la terrasse, un Four de calcination. Objectif : ' + Q.phases.length + ' étapes ' + Q.goalOf + ', puis des agrandissements.' })),
+          [{ label: 'C’est parti !', primary: true }]);
+        UI.modalAnim = { cv: cv, phase: 0, planet: k };
+        return;
+      }
       if (Q.transport === 'walkers') {
         openModal('Bienvenue sur ' + Q.name, h('div', null, cv,
           h('p', { text: Q.desc }),
@@ -764,6 +807,7 @@
     const tr = CO.planet().transport;
     if (!labs) body.appendChild(h('p', { class: 'note', text: tr === 'walkers' ? 'Construis une ' + labName + ' (palette, « Autres ») : les transporteurs lui apporteront les objets demandés par la recherche active.'
       : tr === 'tubes' ? 'Construis un ' + labName + ' (palette, « Autres ») contre le réseau quantique : il recevra les objets demandés par la recherche active.'
+      : tr === 'slides' ? 'Construis un ' + labName + ' (palette, « Autres ») et amène-lui, par glissière, les objets demandés par la recherche active.'
       : 'Construis un Laboratoire (palette, « Autres ») et amène-lui, par convoyeur, les objets demandés par la recherche active.' }));
     else if (!st.research) body.appendChild(h('p', { class: 'note', text: 'Choisis une recherche : ' + (tr === 'walkers' ? 'les transporteurs apporteront à ta ' + labName + ' les objets demandés.' : 'tes laboratoires consommeront les objets demandés.') + ' Ce qui servira plus tard est mis en réserve.' }));
     if (st.planet > 0) body.appendChild(h('p', { class: 'small', text: 'Recherches de ' + CO.planet().name + ', avec ses propres objets. Ce que tu as appris sur ' + CO.PLANETS[0].the + ' reste acquis.' }));
@@ -844,7 +888,7 @@
     CO.world.list.forEach(function (b) {
       let key, item;
       if (b.kind === 'drill') { if (!b.ore) return; key = 'd:' + b.ore; item = b.ore; }
-      else if (b.kind === 'machine') { if (!b.recipe) { key = 'none'; item = null; } else { key = 'm:' + b.recipe; item = Object.keys(RECIPES[b.recipe].out)[0]; } }
+      else if (b.kind === 'machine') { if (!b.recipe) { key = 'none'; item = null; } else { key = 'm:' + b.recipe; item = CO.recOut(RECIPES[b.recipe]); } }
       else return;
       let g = groups[key];
       if (!g) { g = groups[key] = { item: item, drill: b.kind === 'drill', n: 0, work: 0, idle: 0, blocked: 0, off: 0, miss: {} }; order.push(key); }
@@ -950,7 +994,7 @@
     for (const id in RECIPES) {
       const r = RECIPES[id], m = BUILDINGS[r.machine];
       if (!m || (m.planet || 0) !== planet || !r.in[item]) continue;
-      const out = Object.keys(r.out)[0], use = CO.machineRate(r, out) * r.in[item] / r.out[out];
+      const out = CO.recOut(r), use = CO.machineRate(r, out) * r.in[item] / (r.out[out] || (r.fout || {})[out] || 1);
       if (use > 0) return ['Alimente', fmtNum(rate / use, 2) + ' × ' + m.name + ' (' + itemName(out).toLowerCase() + ')'];
     }
     return null;
@@ -971,10 +1015,25 @@
     if (b.kind === 's_road') return pill('info', 'Marche ×' + b.def.walk);
     if (b.site && !b.site.paid) return pill('info', 'Fantôme : attend des crédits');
     if (b.site) return b.site.w ? pill('info', 'En construction') : pill('warn', 'Attend un ouvrier');
+    if (!b.paused && b.toowarm) return pill('bad', 'Trop chaud pour une machine froide');
+    if (!b.paused && b.noheat && b.wants !== false) return pill('off', b.hnet ? 'Chaleur insuffisante' : 'Pas de chaleur');
     if (CO.render.noPower(b)) return pill('off', b.net ? 'Réseau sans puissance' : 'Pas de courant');
+    if (b.kind === 'belt' && b.melted) return pill('bad', 'Fondue : trop près d’une machine chaude');
+    if (b.kind === 'belt' && b.def.lift && b.nosteam) return pill('warn', 'Sans vapeur');
+    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return pill('bad', 'Tuyau de ' + itemName(b.gasFull).toLowerCase() + ' plein');
     switch (b.kind) {
+      case 'heat_src':
+        if (b.def.vent && !b.n) return pill('bad', 'Hors fumerolle');
+        if (b.status === 'nofuel') return pill('bad', 'Plus de ' + itemName(b.def.fuel).toLowerCase());
+        return b.status === 'work' ? pill('good', 'Chauffe · ' + Math.round(CO.boree.heatOf(b)) + ' unités') : pill('info', 'Prêt (aucune demande)');
+      case 'heatpipe': {
+        const n = b.hnet;
+        return !n ? pill('info', 'Isolé') : pill(n.sat >= 1 ? 'good' : n.sat > 0 ? 'warn' : 'bad', 'Chaleur ' + Math.round(n.demand) + ' / ' + Math.round(n.supply));
+      }
+      case 'rail': return pill('info', 'Voie');
       case 'generator':
         if (b.def.light && CO.daylight() <= 0) return pill('info', 'Nuit : à l’arrêt');
+        if (b.def.steam && b.status === 'nosteam') return pill('bad', 'Plus de vapeur');
         if (!b.def.fuel) return b.status === 'work' ? pill('good', 'Produit') : pill('info', 'Prête (aucune demande)');
         return b.status === 'work' ? pill('good', 'Brûle : ' + itemName(b.def.fuel).toLowerCase()) : b.status === 'nofuel' ? pill('bad', 'Plus de ' + itemName(b.def.fuel).toLowerCase())
           : b.status === 'nowater' ? pill('bad', 'Manque : ' + itemName(b.def.cool || 'water').toLowerCase()) : pill('info', 'En veille (aucune demande)');
@@ -983,6 +1042,7 @@
         if (b.phase === 'build') return pill('good', 'Assemblage de la fusée');
         return pill(b.parts >= b.def.parts && b.payload ? 'warn' : 'info', 'Modules ' + b.parts + ' / ' + b.def.parts + (b.payload ? ' · ' + itemName(b.payload) : ' · sans charge'));
       case 'drone_hub': {
+        if (b.status === 'storm') return pill('warn', 'Tempête : à l’arrêt');
         const fly = (b.drones || []).filter(function (d) { return d.state !== 'idle'; }).length;
         return fly ? pill('good', fly + ' drone(s) en vol') : pill('info', 'Drones au repos');
       }
@@ -1031,14 +1091,18 @@
       case 'lab': return CO.state.research ? pill('good', 'Recherche en cours') : pill('warn', 'Aucune recherche (mise en réserve)');
       case 'driver': {
         const tg = CO.sim.driverTarget(b);
-        if (b.target && !tg) return pill('bad', 'Cible introuvable');
+        if (b.target && !tg) return pill('bad', b.def.rail ? 'Pas de voie jusqu’à la cible' : 'Cible introuvable');
+        if (tg && b.status === 'storm') return pill('warn', 'Tempête : à l’arrêt');
+        if (tg && b.status === 'nogas') return pill('bad', 'Manque : ' + Object.keys(b.def.gas).map(function (k) { return itemName(k).toLowerCase(); }).join(', '));
+        if (tg && b.status === 'hotpath') return pill('bad', 'Trajet au-dessus d’une zone chaude');
         if (tg) return b.status === 'blocked' ? pill('bad', 'Cible pleine') : b.status === 'work' ? pill('good', 'Envoi') : pill('warn', 'Attend des objets');
         return b.q.length ? (b.status === 'blocked' ? pill('bad', 'Sortie bloquée') : pill('good', 'Réception')) : pill('info', 'Réceptrice');
       }
       case 'seller': case 'port': return pill('good', 'Actif');
-      case 'chest': return pill('info', b.q.length + ' / ' + CO.chestCap(b.def));
+      case 'chest': return b.def.batch ? pill(b.release ? 'good' : 'info', (b.release ? 'Lâche le lot · ' : 'Remplit le lot · ') + b.q.length + ' / ' + b.def.batch) : pill('info', b.q.length + ' / ' + CO.chestCap(b.def));
       case 'router':
-        switch (b.type) {
+        if (b.def.route === 'weight') return pill('info', 'Lourds devant, légers sur les côtés');
+        switch (b.def.route || (b.type === 'b_split' ? 'splitter' : b.type)) {
           case 'splitter': return pill('info', b.filter ? 'Filtré' : 'Équitable');
           case 'overflow': return pill('info', 'Devant d’abord');
           case 'underflow': return pill('info', 'Côtés d’abord');
@@ -1054,7 +1118,49 @@
       default: return b.items ? pill('info', b.items.length + ' objet(s)') : pill('info', b.def.name);
     }
   }
+  /** Help for what is special about Borée (heat, cold, ice, steam, storms, lines), or ''. */
+  function boreeHelp(b) {
+    const d = b.def;
+    if (b.toowarm) return 'Machine froide trop près d’une source de chaleur : aucune machine chaude (fours, chaudières, captages, brûleurs) à moins de ' + 3 + ' cases (5 pour le four à arc). Les zones chaudes s’affichent en rouge et orange autour du bâtiment sélectionné.';
+    if (b.noheat && !b.paused) return b.hnet ? 'Le réseau de chaleur n’en donne pas assez (' + Math.round(b.hnet.supply) + ' pour ' + Math.round(b.hnet.demand) + ' demandées) : ajoute un captage de fumerolle ou un brûleur à clathrate sur ses caloducs.'
+      : 'Aucune chaleur : relie-le par des caloducs à un captage de fumerolle ou à un brûleur à clathrate, ou colle-le à une machine déjà chauffée.';
+    if (b.kind === 'belt' && b.melted) return 'Cette glissière fond : une machine chaude est à moins de 2 cases (4 pour le four à arc). Déplace la glissière ou la machine, ou pose une glissière isolée.';
+    if (b.kind === 'belt' && d.lift && b.nosteam) return 'Il lui faut de la vapeur (' + fmtNum(d.steam, 1) + '/s quand il tourne) : un tuyau rempli par une chaudière doit le toucher.';
+    if (b.kind === 'belt' && d.slide && b.items.length && b.items[0].p >= 0.95) {
+      const t = world().at(b.x + CO.DX[b.dir], b.y + CO.DY[b.dir]);
+      if (t && CO.boree.level(t.x, t.y) > CO.boree.level(b.x, b.y)) return 'Les objets ne montent pas tout seuls : pour passer au niveau du dessus, il faut un monte-charge ou une noria.';
+      if (t && t.kind === 'belt' && ITEMS[b.items[0].t].heavy && !CO.boree.beltTakes(t, b.items[0].t)) return 'Un objet lourd ne passe pas ici : ' + (t.def.lightOnly ? 'la noria ne prend que les objets légers (prends un monte-charge).' : 'sur un lac gelé, il casserait la glace : pose une glissière renforcée.');
+    }
+    if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
+    if (b.kind === 'heat_src' && b.status === 'nofuel') return 'Amène du clathrate par glissière, sur n’importe quel côté (Foreuse à glace sur un gisement de clathrate).';
+    if (b.kind === 'heat_src' && b.hnet && !b.hnet.cons.length) return 'Personne ne prend sa chaleur : colle-lui une machine chaude, ou mène des caloducs jusqu’à elles.';
+    if (b.kind === 'heatpipe' && !b.hnet) return 'Relie ce caloduc à un captage de fumerolle ou à un brûleur.';
+    if (b.kind === 'generator' && b.status === 'nosteam') return 'Il lui faut de la vapeur par tuyau : une chaudière (chauffée) fond la glace en vapeur. Attention, la vapeur se perd dans les longs tuyaux ordinaires.';
+    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return 'Le ' + itemName(b.gasFull).toLowerCase() + ' qu’il rejette n’a plus de place : relie un tuyau à ce qui le consomme (ou à une citerne, ou un neutraliseur pour le chlore). Chaque gaz a besoin de son propre réseau de tuyaux.';
+    if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin && RECIPES[b.recipe].fin.brine && CO.fluid.amount(b, 'brine') <= 0 && (b.fnets || []).some(function (n) { return n.fluid === 'brine'; }))
+      return 'La saumure ne monte pas toute seule : ce bâtiment est plus haut que les puits de son réseau. Pose une vis d’Archimède (un niveau de plus par vis).';
+    if (b.kind === 'driver' && CO.sim.lineKind(b)) {
+      if (b.status === 'storm') return 'Tempête : rien ne part avant qu’elle soit passée' + (d.cable ? ' (les Piliers anti-tempête gardent le téléphérique en marche).' : '.');
+      if (b.status === 'nogas') return 'Chaque départ consomme ' + Object.keys(d.gas).map(function (k) { return d.gas[k] + ' ' + itemName(k).toLowerCase(); }).join(', ') + ', par un tuyau qui le touche.';
+      if (b.status === 'hotpath') return 'Le trajet survole une zone chaude : l’hydrogène pourrait s’enflammer. Éloigne les machines chaudes du trajet, change de cible, ou prends un mât à hélium.';
+      if (d.rail && b.target && !CO.sim.driverTarget(b)) return 'Il faut une voie de rails continue qui touche les deux gares.';
+      if (!b.target) return '« Choisir la cible » ci-dessous, puis clique sur ' + (d.rail ? 'une autre gare reliée par des rails' : d.cable ? 'une autre gare de téléphérique (64 cases au plus)' : d.air ? 'un autre mât (160 cases au plus)' : 'un autre pneumatique (120 cases au plus)') + '. Sans cible, il reçoit et sort les objets par sa flèche.';
+    }
+    if (b.kind === 'drone_hub' && b.status === 'storm') return 'Les chenillettes attendent la fin de la tempête.';
+    if (b.kind === 'seller' && d.dump) return 'Tout ce qui arrive ici tombe dans la crevasse, sans rien rapporter.';
+    return '';
+  }
+  function world() { return CO.world; }
   function statusHelp(b) {
+    const t = statusHelpRaw(b);
+    return CO.planet().relief ? boreeWords(t) : t;
+  }
+  /** The Terre's help texts speak of conveyors and poles: on Borée they are slides and line relays. */
+  function boreeWords(t) {
+    return t.replace(/convoyeurs/g, 'glissières').replace(/convoyeur/g, 'glissière').replace(/un glissière/g, 'une glissière').replace(/Un glissière/g, 'Une glissière')
+      .replace(/Poteau électrique/g, 'Relais de ligne').replace(/poteaux/g, 'relais de ligne').replace(/Poteaux/g, 'Relais de ligne');
+  }
+  function statusHelpRaw(b) {
     if (CO.colony.active() && b.site) {
       if (!b.site.paid) return 'Posé sans assez de crédits : un constructeur le paiera (' + CO.fmt(CO.fullCost(b.type, b.lvl)) + ' ¢) en s’y mettant, dès que tu les auras.';
       if (!CO.porters.ready(b)) return 'Les transporteurs apportent ses matériaux (ci-dessous) : les chantiers prioritaires d’abord, puis dans l’ordre où tu les as posés. Un constructeur avance au fil des livraisons (la moitié des matériaux = la moitié du travail). ⚑ Prioritaire (ou touche P) pour le faire passer avant les autres.';
@@ -1073,6 +1179,10 @@
       if (b.kind === 'drill' && !b.ore) return 'Rien à extraire ici : ' + (b.def.ores ? 'il doit couvrir ' + b.def.ores.map(function (k) { return itemName(k).toLowerCase(); }).join(' ou ') + '.' : 'déplace-le sur son gisement.');
       if (b.kind === 'lab' && !CO.state.research) return 'Choisis une recherche dans l’onglet Recherche. En attendant, ce qui servira à une recherche future est mis en réserve.';
       return '';
+    }
+    if (CO.planet().relief) {                         // Borée
+      const why = boreeHelp(b);
+      if (why) return why;
     }
     if (CO.planet().transport === 'tubes') {
       const linked = !!b.knet;
@@ -1143,7 +1253,7 @@
       return col;
     };
     const note = CO.machineNote(rec);
-    return h('div', { class: 'flow' }, side(Object.assign({}, rec.in, rec.fin || {})), h('div', { class: 'flow-arrow', text: '➜' }), side(rec.out),
+    return h('div', { class: 'flow' }, side(Object.assign({}, rec.in, rec.fin || {})), h('div', { class: 'flow-arrow', text: '➜' }), side(Object.assign({}, rec.out, rec.fout || {})),
       h('div', { class: 'flow-foot', text: 'Cycle : ' + fmtTime(t) + ' · cadence d’une machine' + (note ? ' · ' + note : '') }));
   }
 
@@ -1216,7 +1326,7 @@
       if (def.kind === 'machine') {
         const cur = same('recipe'), grid = h('div', { class: 'grid' });
         CO.recipesFor(t).forEach(function (r) {
-          const ok = CO.isRecipeUnlocked(r.id), out = Object.keys(r.out)[0];
+          const ok = CO.isRecipeUnlocked(r.id), out = CO.recOut(r);
           grid.appendChild(h('button', { class: 'rec' + (cur === r.id ? ' active' : '') + (ok ? '' : ' locked'), disabled: !ok, 'data-item': out,
             onclick: function () { set(r.id); } }, itemIcon(out, 3), h('span', { text: itemName(out) }), ok ? null : h('em', { text: '🔒' })));
         });
@@ -1290,7 +1400,7 @@
     if (b.kind === 'machine') {
       const grid = h('div', { class: 'grid' });
       CO.recipesFor(b.type).forEach(function (r) {
-        const ok = CO.isRecipeUnlocked(r.id), out = Object.keys(r.out)[0];
+        const ok = CO.isRecipeUnlocked(r.id), out = CO.recOut(r);
         grid.appendChild(h('button', {
           class: 'rec' + (b.recipe === r.id ? ' active' : '') + (ok ? '' : ' locked'), disabled: !ok,
           'data-item': out,
@@ -1344,13 +1454,17 @@
       if (qb) body.appendChild(section('File d’attente', qb));
       if (bb) body.appendChild(section('Réserve', bb));
     } else if (b.kind === 'driver') {
-      const tg = CO.sim.driverTarget(b), def = b.def;
-      const linkTxt = tg ? 'Envoie vers la catapulte en ' + tg.x + ', ' + tg.y + ' (' + Math.round(CO.sim.driverDist(b, tg)) + ' cases).'
-        : b.target ? 'Cible en ' + b.tx + ', ' + b.ty + ' introuvable ou hors de portée.'
-        : 'Aucune cible : cette catapulte reçoit les salves et sort les objets par sa flèche jaune.';
+      const tg = CO.sim.driverTarget(b), def = b.def, line = CO.sim.lineKind(b);
+      const path = line === 'rail' && tg ? CO.boree.railPath(b, tg) : null, tech = CO.state.tech;
+      const linkTxt = tg ? 'Envoie vers ' + (line ? tg.def.name.toLowerCase() : 'la catapulte') + ' en ' + tg.x + ', ' + tg.y + ' (' + Math.round(path ? path.len : CO.sim.driverDist(b, tg)) + ' cases' + (path ? ' de voie' : '') + ').'
+        : b.target ? 'Cible en ' + b.tx + ', ' + b.ty + (line === 'rail' ? ' : aucune voie continue.' : ' introuvable ou hors de portée.')
+        : 'Aucune cible : ' + (line ? 'il' : 'cette catapulte') + ' reçoit et sort les objets par sa flèche jaune.';
+      const volley = def.volley * (def.rail && tech.b_rails3 ? 2 : 1) * (def.cable && tech.b_cable2 ? 2 : 1);
+      const per = path ? path.len / (def.speed * (tech.b_rails2 ? 1.5 : 1)) * 2 : def.reload;
       body.appendChild(section('Liaison', h('div', { class: 'icard flat' },
         h('div', { class: 'small', text: linkTxt }),
-        kv('Cadence max', fmtRate(def.volley / def.reload, true) +' (salves de ' + def.volley + ')'),
+        kv('Cadence max', fmtRate(volley / per, true) + ' (' + (def.cable ? volley + ' places, un objet lourd en prend 4' : 'par ' + volley) + ')'),
+        def.gas ? kv('Par départ', Object.keys(def.gas).map(function (k) { return def.gas[k] + ' ' + itemName(k).toLowerCase(); }).join(', ')) : null,
         kv('Portée', def.range + ' cases'),
         h('div', { class: 'actions' },
           h('button', { class: 'btn primary', text: '⌖ Choisir la cible', onclick: function () { CO.input.startLink(b); } }),
@@ -1415,6 +1529,7 @@
 
     upgradeInfo(body, b);
     powerInfo(body, b);
+    if (CO.planet().relief) boreeInfo(body, b);
     networkInfo(body, b);
     fluidInfo(body, b);
     if (b.def.fixed) return;
@@ -1477,6 +1592,39 @@
   }
 
   /** Power of a building: what it uses, or the network it belongs to (poles, generators, Port; tubes on Kéora). */
+  /** Borée: heat network, heat source, slide, lift, line. */
+  function boreeInfo(body, b) {
+    if (b.site) return;
+    const d = b.def, net = b.hnet;
+    const netRows = function (n) {
+      return [kv('Chaleur fournie', Math.round(n.supply) + ' unités'), kv('Chaleur demandée', Math.round(n.demand) + ' unités'), kv('Couverture', Math.round(n.sat * 100) + ' %'),
+        h('div', { class: 'small', text: 'Réseau : ' + n.srcs.length + ' source(s) · ' + n.pipes.length + ' caloduc(s) · ' + n.cons.length + ' machine(s) chauffée(s)' })];
+    };
+    if (d.heat || d.hot || d.cold) {
+      const rows = [];
+      if (d.heat) rows.push(kv('Chaleur', d.heat + ' unités en marche'));
+      if (d.hot) rows.push(kv('Fait fondre', 'les glissières à ' + d.hot + ' case(s) · trop chaud pour une machine froide à ' + (d.hot + 1)));
+      if (d.cold) rows.push(kv('Machine froide', b.toowarm ? 'trop près d’une source de chaleur' : 'au froid, tout va bien'));
+      if (d.heat && !net) rows.push(h('div', { class: 'small', style: 'color:#ffb07a', text: 'Non chauffé : aucun caloduc, captage ou brûleur ne le touche, ni aucune machine chauffée.' }));
+      body.appendChild(section('Chaleur', h('div', { class: 'icard flat' }, rows.concat(d.heat && net ? netRows(net) : []))));
+    }
+    if (b.kind === 'heat_src' || b.kind === 'heatpipe') {
+      const rows = [];
+      if (b.kind === 'heat_src') rows.push(kv('Puissance', Math.round(CO.boree.heatOf(b)) + ' / ' + d.heatGen + ' unités' + (d.vent ? ' (' + b.n + '/' + (b.w * b.h) + ' cases de fumerolle)' : '')));
+      if (d.fuel) rows.push(kv(itemName(d.fuel), b.fuel + ' / ' + CO.boree.FUEL_CAP + (b.burn > 0 ? ' · en cours : ' + fmtNum(b.burn, 1) + ' s' : '')));
+      body.appendChild(section('Chaleur', h('div', { class: 'icard flat' }, rows.concat(net ? netRows(net) : []))));
+    }
+    if (b.kind === 'belt' && (d.slide || d.lift)) {
+      const lv = CO.boree.level(b.x, b.y), rows = [kv('Niveau', ['vallée', 'versant', 'plateau'][lv])];
+      if (d.slide) rows.push(kv('Débit', b.melted ? 'fondue : à l’arrêt' : fmtNum(d.speed / CO.sim.K.gap * (b.down ? 2.5 : 1) * (CO.boree.storm && !d.covered ? 0.5 : 1), 1) + ' objets/s' + (b.down ? ' (en descente)' : ' (à plat)') + (CO.boree.storm && !d.covered ? ' · tempête' : '')));
+      if (d.lift) rows.push(kv('Vapeur', fmtNum(d.steam, 1) + '/s quand il tourne' + (b.nosteam ? ' · il en manque' : '')));
+      const tags = [d.covered ? 'couverte (tempêtes sans effet)' : null, d.insulated ? 'isolée (ne fond pas, garde les périssables)' : null, d.reinforced ? 'renforcée (objets lourds sur la glace)' : null, d.lightOnly ? 'objets légers seulement' : null].filter(Boolean);
+      if (tags.length) rows.push(h('div', { class: 'small', text: tags.join(' · ') }));
+      if (CO.boree.lake(b.x, b.y) && !d.reinforced && d.slide) rows.push(h('div', { class: 'small', style: 'color:#ffb07a', text: 'Sur un lac gelé : les objets lourds n’y passent pas.' }));
+      if (b.lost) rows.push(kv('Fondus en route', String(b.lost)));
+      body.appendChild(section('Glisse', h('div', { class: 'icard flat' }, rows)));
+    }
+  }
   function powerInfo(body, b) {
     if (b.site) return;
     const net = b.net, tubes = CO.planet().grid === 'beams';

@@ -18,7 +18,8 @@
   /** Is building `b` within the range of hub `h`? (square range around the hub, like the power zones) */
   D.inRange = function (h, b) {
     const r = h.def.range, c = centre(h), d = centre(b);
-    return Math.abs(d.x - c.x) <= r && Math.abs(d.y - c.y) <= r;
+    if (Math.abs(d.x - c.x) > r || Math.abs(d.y - c.y) > r) return false;
+    return !h.def.ground || !CO.boree.lineCrevasse(h, b);   // Borée's crawlers drive: no crevasse on the way
   };
   function count(q, item) { let n = 0; for (let i = 0; i < q.length; i++) if (q[i] === item) n++; return n; }
 
@@ -98,11 +99,11 @@
   D.update = function (dt) {
     if (world.version !== D.ver) rebuild();
     for (let i = 0; i < D.hubs.length; i++) {
-      const h = D.hubs[i], n = h.def.drones;
+      const h = D.hubs[i], n = h.def.drones * (h.def.ground && CO.state.tech.b_crawlers2 ? 2 : 1);
       h.drones = h.drones || [];
       while (h.drones.length < n) h.drones.push(newDrone(h));
       let busy = 0;
-      const pw = h.pw || 0, step = SPEED * pw * dt;
+      const pw = h.def.ground && CO.boree.storm ? 0 : h.pw || 0, step = SPEED * (h.def.ground ? 0.6 : 1) * pw * dt;   // crawlers: slower, stopped by storms
       for (let k = 0; k < h.drones.length; k++) {
         const d = h.drones[k];
         if (d.state !== 'idle') busy++;
@@ -133,7 +134,7 @@
         }
       }
       h.wants = busy > 0;
-      h.status = pw <= 0 && busy ? 'nopower' : busy ? 'work' : 'idle';
+      h.status = h.def.ground && CO.boree.storm ? 'storm' : pw <= 0 && busy ? 'nopower' : busy ? 'work' : 'idle';
     }
   };
 
@@ -155,7 +156,7 @@
     const out = [], hubs = D.hubs || [];
     for (let i = 0; i < hubs.length; i++) {
       const ds = hubs[i].drones || [];
-      for (let k = 0; k < ds.length; k++) out.push({ x: ds[k].x, y: ds[k].y, item: ds[k].cargo ? ds[k].job.item : null, idle: ds[k].state === 'idle', face: ds[k].face || 1 });
+      for (let k = 0; k < ds.length; k++) out.push({ x: ds[k].x, y: ds[k].y, item: ds[k].cargo ? ds[k].job.item : null, idle: ds[k].state === 'idle', face: ds[k].face || 1, ground: !!hubs[i].def.ground });
     }
     return out;
   };

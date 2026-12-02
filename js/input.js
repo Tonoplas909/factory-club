@@ -75,9 +75,12 @@
       if (CO.sim.driverDist(b, t) > b.def.range) return 'Hors de portée (' + b.def.range + ' cases au maximum).';
       return '';
     }
-    if (!t || t.kind !== 'driver') return 'Clique sur une autre catapulte magnétique.';
-    if (t === b) return 'Une catapulte ne peut pas se viser elle-même.';
+    const line = CO.sim.lineKind(b), what = line === 'rail' ? 'une autre gare de wagonnets' : line === 'cable' ? 'une autre gare de téléphérique'
+      : line === 'air' ? 'un autre mât à dirigeable' : line === 'pneu' ? 'un autre pneumatique' : 'une autre catapulte magnétique';
+    if (!t || t.kind !== 'driver' || !CO.sim.sameLine(b, t)) return 'Clique sur ' + what + '.';
+    if (t === b) return 'Un bâtiment ne peut pas se viser lui-même.';
     if (CO.sim.driverDist(b, t) > b.def.range) return 'Hors de portée (' + b.def.range + ' cases au maximum).';
+    if (b.def.rail && !CO.boree.railPath(b, t)) return 'Aucune voie de rails continue ne relie ces deux gares : pose des rails qui touchent les deux.';
     for (let n = t, k = 0; n && k < 256; k++) {          // following the chain must never come back here
       if (n === b) return 'Boucle : cette catapulte renvoie déjà ses objets vers celle-ci.';
       n = CO.sim.driverTarget(n);
@@ -199,15 +202,16 @@
     const at = function (x, y) {                 // a ghost of the batch wins over what is on the map
       for (let i = 0; i < ghosts.length; i++) {
         const g = ghosts[i];
-        if (g.x === x && g.y === y && (g.type === 'underground_in' || g.type === 'underground_out'))
-          return { kind: g.type === 'underground_in' ? 'tunnel_in' : 'tunnel_out', dir: g.dir };
+        const gk = BUILDINGS[g.type].kind;
+        if (g.x === x && g.y === y && (gk === 'tunnel_in' || gk === 'tunnel_out')) return { kind: gk, dir: g.dir };
       }
       return world.at(x, y);
     };
     for (let i = 0; i < ghosts.length; i++) {
       const g = ghosts[i];
-      if (g.type !== 'underground_in' && g.type !== 'underground_out') continue;
-      const entry = g.type === 'underground_in', s = entry ? 1 : -1, d = g.dir, cells = [];
+      const gk = BUILDINGS[g.type].kind;
+      if (gk !== 'tunnel_in' && gk !== 'tunnel_out') continue;
+      const entry = gk === 'tunnel_in', s = entry ? 1 : -1, d = g.dir, cells = [];
       let b = null;
       for (let k = 1; k <= 5; k++) {
         const x = g.x + DX[d] * k * s, y = g.y + DY[d] * k * s, n = at(x, y);

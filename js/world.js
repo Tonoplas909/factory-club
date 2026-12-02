@@ -10,12 +10,13 @@
   const W = CO.MAP_W, H = CO.MAP_H, DX = CO.DX, DY = CO.DY, BUILDINGS = CO.BUILDINGS;
 
   // Logistics pieces that a bigger building may simply be built over.
-  const REPLACEABLE = { belt: true, tunnel_in: true, tunnel_out: true, router: true, junction: true, ktube: true };
+  const REPLACEABLE = { belt: true, tunnel_in: true, tunnel_out: true, router: true, junction: true, ktube: true, rail: true, heatpipe: true };
 
   const world = CO.world = {
     W: W, H: H,
     cells: new Array(W * H).fill(null),
     ore: new Uint8Array(W * H),
+    terr: new Uint8Array(W * H),   // Borée: level (bits 0-1, 3 = crevasse) and frozen lake (bit 2), see boree.js
     list: [],          // every building, iterated by the simulation
     nextId: 1,
     version: 0,        // bumped on every structural change (invalidates cached links)
@@ -35,7 +36,9 @@
       this.cells.fill(null); this.list.length = 0; this.sites.length = 0; this.nextId = 1; this.version++;
       this.planet = planet || 0;
       this.seed = this.planet ? (seed * 31 + 7919 * this.planet) % 2147483647 : seed;
-      if (this.planet === 1) this.generateKeora(this.seed); else if (this.planet === 2) this.generateSylve(this.seed); else this.generateOre(seed);
+      this.terr.fill(0);
+      if (this.planet === 1) this.generateKeora(this.seed); else if (this.planet === 2) this.generateSylve(this.seed);
+      else if (this.planet === 3) CO.boree.generate(this.seed); else this.generateOre(seed);
       this.port = this.create(CO.planet(this.planet).port, CO.MAP_CX - 2, CO.MAP_CY - 2, 0, null);
     },
 
@@ -288,6 +291,7 @@
       } else if (def.kind === 'drill' && this.countOre(x, y, def.w, def.h).n === 0) return { ok: false, reason: 'Doit couvrir un gisement' };
       if (def.kind === 'pump' && this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n === 0)
         return { ok: false, reason: 'Doit couvrir ' + CO.ITEMS[def.fluid].where };
+      if (CO.boree && def.planet === 3) { const why = CO.boree.check(def, x, y, dir); if (why) return { ok: false, reason: why }; }
       const replace = replaces[0] || null;
       if (replaces.length === 1 && def.w === 1 && def.h === 1 && replace.type === type && (replace.dir === dir || def.nodir)) return { ok: false, same: true, reason: 'Déjà posé' };
       return { ok: true, replace: replace, replaces: replaces };
@@ -343,9 +347,14 @@
           if (def.mode === 'kiln') { b.heat = 20; b.batchN = 0; b.waitT = 0; }      // Kéora: see sim.js updateKiln / updateGrower
           if (def.mode === 'grower') b.slots = [];
           if (def.catUses) b.wear = 0;
+          if (!b.recipe && def.planet === 3) { const rs = CO.recipesFor(type); if (rs.length === 1) b.recipe = rs[0].id; }   // Borée: a one-recipe machine is set at once
           break;
         case 'generator':                              // fuel: items waiting, burn: seconds left on the one burning
           b.fuel = 0; b.burn = 0; b.status = 'idle'; break;
+        case 'heat_src':                               // Borée: a vent (n = covered vent cells) or a clathrate burner
+          b.fuel = 0; b.burn = 0; b.status = 'idle';
+          b.n = def.vent ? this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf('vent')).n : 0; break;
+        case 'heatpipe': case 'rail': break;
         case 'pole': break;
         case 's_house':                                // Sylve: residents, their food (by kind) and water, satisfaction
           b.res = 0; b.food = {}; b.water = 0; b.sat = 1; b.mealT = 0; b.age = 0; break;
@@ -445,7 +454,7 @@
         const fly = CO.drones.inFlightTo(b);
         if (fly.length) o.q = (o.q || []).concat(fly);
       }
-      if (b.kind === 'generator' && (b.fuel || b.burn > 0)) { o.fu = b.fuel; o.bu = Math.round(b.burn * 100) / 100; }
+      if ((b.kind === 'generator' || b.kind === 'heat_src') && (b.fuel || b.burn > 0)) { o.fu = b.fuel; o.bu = Math.round(b.burn * 100) / 100; }
       if ((b.kind === 'pipe' || b.kind === 'fluid_tank') && CO.fluid) {
         const c = CO.fluid.contentOf(b);
         if (c.a > 0) { o.fa = Math.round(c.a * 10) / 10; o.ff = c.f; }
@@ -503,7 +512,7 @@
           b.payload = o.pl === 'satellite' || o.pl === 'probe' ? o.pl : null;
           b.phase = o.ph === 'build' || o.ph === 'flight' ? o.ph : 'load'; b.t = Math.max(0, Number(o.pt) || 0);
         }
-        if (b.kind === 'generator') { b.fuel = Math.max(0, Number(o.fu) || 0); b.burn = Math.max(0, Number(o.bu) || 0); }
+        if (b.kind === 'generator' || b.kind === 'heat_src') { b.fuel = Math.max(0, Number(o.fu) || 0); b.burn = Math.max(0, Number(o.bu) || 0); }
         if ((b.kind === 'pipe' || b.kind === 'fluid_tank') && o.ff && CO.ITEMS[o.ff] && CO.ITEMS[o.ff].fluid) { b.fa = Math.max(0, Number(o.fa) || 0); b.ff = o.ff; }
         if (o.ob) { if (b.outBuf) b.outBuf = o.ob.slice(); else if (b.out) b.out = o.ob.slice(); }
         if (b.def.mode === 'kiln') {

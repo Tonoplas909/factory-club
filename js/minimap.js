@@ -10,7 +10,7 @@
   const KEY = 'chantier-orbital-minimap';
   const W = CO.MAP_W, H = CO.MAP_H;
   const C_FREE = [16, 16, 20], C_OWNED = [48, 49, 58], C_EDGE = [190, 158, 96];
-  const C_CAT = { Transport: [150, 152, 166], Production: [255, 211, 127], 'Énergie': [111, 224, 160], Fluides: [95, 176, 255], Autres: [127, 170, 255], 'Réseau': [94, 240, 255] };
+  const C_CAT = { Transport: [150, 152, 166], Glisse: [170, 205, 230], Lignes: [127, 200, 255], Chaleur: [255, 150, 90], Production: [255, 211, 127], 'Énergie': [111, 224, 160], Fluides: [95, 176, 255], Autres: [127, 170, 255], 'Réseau': [94, 240, 255] };
   const C_PORT = [93, 224, 230];
   let cv, ctx, base, bctx, img, bakedKey = '', bakeWait = 0, shown = true, down = false;
   const oreRGB = [];
@@ -62,10 +62,15 @@
   function own(land, x, y) { return x >= 0 && y >= 0 && x < W && y < H && land[CO.plotOf(x, y)] === 1; }
 
   function bake() {
-    const world = CO.world, land = CO.state.land, d = img.data;
+    const world = CO.world, land = CO.state.land, d = img.data, relief = !!CO.planet(world.planet).relief;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, owned = land[CO.plotOf(x, y)] === 1, ore = world.ore[i];
       let c = owned ? C_OWNED : C_FREE;
+      if (relief) {                                      // Borée: lighter on the plateaus, crevasses black, lakes pale
+        const t = world.terr[i];
+        if ((t & 3) === 3) { const k = i * 4; d[k] = 6; d[k + 1] = 12; d[k + 2] = 24; d[k + 3] = 255; continue; }
+        c = mix(c, (t & 4) ? [190, 220, 240] : [150, 175, 200], owned ? 0.25 + (t & 3) * 0.12 : 0.12 + (t & 3) * 0.08);
+      }
       if (ore) c = owned ? mix(C_OWNED, oreRGB[ore], 0.85) : mix(C_FREE, oreRGB[ore], 0.35);
       if (owned && edge(land, x, y)) c = C_EDGE;
       const k = i * 4;

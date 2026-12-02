@@ -6,6 +6,15 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 26, date: '2 décembre 2026', title: 'Borée, le quatrième monde : une lune de glace', items: [
+      'Sylve se termine maintenant après 8 extensions, comme les autres mondes : la flèche ▶ mène ensuite à Borée (une partie qui a déjà fait 8 extensions de l’arche l’ouvre tout de suite).',
+      'Le relief : vallée, versants et plateaux. Les Glissières de glace descendent seules (2,5 fois plus vite en pente) mais ne montent jamais : il faut un Monte-charge ou une Noria, qui brûlent de la vapeur. La saumure ne monte pas non plus sans Vis d’Archimède. Les crevasses sont infranchissables ; la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.',
+      'La chaleur : captages de fumerolle et brûleurs à clathrate chauffent par des caloducs les fours, chaudières et évaporateurs. Toute machine chaude fait fondre les glissières à 2 cases (4 pour le four à arc) et empêche les machines froides de marcher à 3 cases : sépare quartiers chauds et froids (les zones s’affichent en rouge et orange).',
+      'Trois énergies qui s’enchaînent : chaleur, vapeur (chaudière, elle se perd dans les longs tuyaux) et électricité (turbines à vapeur, relais de ligne, lignes supraconductrices au froid seulement). Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux, chacun dans son réseau.',
+      'Objets périssables (cryogel, hélium liquide : ils fondent sur les glissières ordinaires), objets lourds (pas de noria, 4 places dans une cabine, ils cassent la glace des lacs gelés), sous-produits à évacuer (boues, chlore en trop), et une tempête de 40 s toutes les 5 minutes.',
+      'Transports : glissières polies, couvertes, isolées et renforcées, répartiteur, trieur, débordement, trieur par poids, croisement, tremplins, clapets à lots, caveaux, grappins, wagonnets sur rails, téléphérique, dirigeables (hydrogène ou hélium), pneumatique sous la glace, chenillettes.',
+      '52 objets, 37 recettes, environ 70 bâtiments, 49 recherches, et la Sonde abyssale en 7 étapes, puis des extensions.'
+    ] },
     { v: 25, date: '1er décembre 2026', title: 'Sylve : la colonie grandit dix fois plus vite', items: [
       'Avec des lits libres et un bien-être d’au moins 90 %, jusqu’à 10 habitants arrivent toutes les 30 s (au lieu d’un seul), chacun dans la maison la plus proche du Port qui a un lit libre.'
     ] },

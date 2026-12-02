@@ -17,6 +17,10 @@
   const CH = 16;                                         // chunk size (tiles)
   let ctx, cw = 1, ch = 1, dpr = 1, ts = 32, hw = 16, hh = 8, zs = 16, sc = 1, cx0 = 0, cy0 = 0;
   let drawn = [];                                        // buildings drawn last frame, back to front (for picking)
+  let zb = 0;                                            // Borée: ground height under what is being drawn (tiles)
+  function relief() { return !!CO.planet(world.planet).relief; }
+  function zOf(b) { return relief() ? CO.boree.z(b) : 0; }
+  function zAt(x, y) { return relief() ? CO.boree.zAt(x, y) : 0; }
 
   function geom() {
     const g = CO.render.surface();
@@ -26,7 +30,7 @@
     cx0 = Math.round(cw / 2 - (CO.cam.x - CO.cam.y) * hw);
     cy0 = Math.round(ch / 2 - (CO.cam.x + CO.cam.y) * hh);
   }
-  function P(x, y, z) { return [cx0 + (x - y) * hw, cy0 + (x + y) * hh - (z || 0) * zs]; }
+  function P(x, y, z) { return [cx0 + (x - y) * hw, cy0 + (x + y) * hh - ((z || 0) + zb) * zs]; }
 
   /** Camera move for a drag of (dx, dy) CSS pixels, with the exact tile size used for drawing. */
   ISO.pan = function (dx, dy) {
@@ -37,7 +41,16 @@
   ISO.screenToWorld = function (sx, sy) {
     geom();
     const u = (sx * dpr - cx0) / hw, v = (sy * dpr - cy0) / hh;
-    return { x: (u + v) / 2, y: (v - u) / 2 };
+    let p = { x: (u + v) / 2, y: (v - u) / 2 };
+    if (relief()) {                                      // Borée: find the ground point under the pointer, plateaus included
+      let best = p;
+      for (let lv = 2; lv >= 0; lv--) {
+        const dz = lv * CO.boree.LEVEL_Z * zs / hh, q = { x: p.x + dz / 2, y: p.y + dz / 2 };
+        if (CO.boree.level(Math.floor(q.x), Math.floor(q.y)) === lv) { best = q; break; }
+      }
+      p = best;
+    }
+    return p;
   };
 
   /** Draw a baked voxel sprite so that its voxel point (vx, vy, vz) lands on world point (x, y, z). */
@@ -83,7 +96,7 @@
     for (let s = 0; s <= NX + NY - 2; s++) {
       for (let cx = Math.max(0, s - NY + 1); cx <= Math.min(NX - 1, s); cx++) {
         const cy = s - cx, x0 = cx * CH, y0 = cy * CH;
-        const left = P(x0, y0 + CH)[0], right = P(x0 + CH, y0)[0], top = P(x0, y0, 0.4)[1], bot = P(x0 + CH, y0 + CH)[1] + hh;
+        const left = P(x0, y0 + CH)[0], right = P(x0 + CH, y0)[0], top = P(x0, y0, relief() ? 1.6 : 0.4)[1], bot = P(x0 + CH, y0 + CH)[1] + hh * (relief() ? 5 : 1);
         if (right < 0 || left > cw || bot < 0 || top > ch) continue;
         const c = chunk(cx, cy, li), p = P(x0, y0, 0), k = sc / f;
         if (!c) continue;
@@ -98,7 +111,9 @@
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath();
   }
   function foot(b, fill, stroke, lw, dash) {
+    const z0 = zb; if (relief() && b.x != null) zb = CO.boree.zAt(b.x, b.y);
     diamondPath(b.x, b.y, b.x + b.w, b.y + b.h, 0.02);
+    zb = z0;
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) {
       ctx.save(); if (dash) ctx.setLineDash(dash);
@@ -107,7 +122,8 @@
   }
   /** Wire box around a building: footprint, top and the three visible vertical edges. */
   function wire(b, color, lw) {
-    const top = heightOf(b);
+    const top = heightOf(b), z0 = zb;
+    zb = zOf(b);
     ctx.strokeStyle = color; ctx.lineWidth = lw;
     diamondPath(b.x, b.y, b.x + b.w, b.y + b.h, 0.02); ctx.stroke();
     diamondPath(b.x, b.y, b.x + b.w, b.y + b.h, top); ctx.stroke();
@@ -116,11 +132,13 @@
       const a = P(q[0], q[1], 0), c = P(q[0], q[1], top); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]);
     });
     ctx.stroke();
+    zb = z0;
   }
   function heightOf(b) {
     if (b.kind === 'belt') return 0.25;
     if (b.kind === 'pipe' || b.kind === 'ktube') return 0.5;
-    if (b.kind === 's_road') return 0.1;
+    if (b.kind === 's_road' || b.kind === 'rail') return 0.1;
+    if (b.kind === 'heatpipe') return 0.4;
     return V.building(b.type, b.dir || 0, 0).top;
   }
   function drawIcon(id, x, y, size) {
@@ -204,7 +222,7 @@
     for (let i = 0; i < list.length; i++) {
       const b = list[i], c = P(b.x + b.w / 2, b.y + b.h / 2), r = (b.w + b.h) * hw;
       if (c[0] < -r - m || c[0] > cw + r + m || c[1] < -r - m * 2 || c[1] > ch + r + m) continue;
-      (b.kind === 'belt' || b.kind === 'tunnel_in' || b.kind === 'tunnel_out' || b.kind === 'pipe' || b.kind === 'ktube' || b.kind === 's_road' ? flat : tall).push(b);
+      (b.kind === 'belt' || b.kind === 'tunnel_in' || b.kind === 'tunnel_out' || b.kind === 'pipe' || b.kind === 'ktube' || b.kind === 's_road' || b.kind === 'rail' || b.kind === 'heatpipe' ? flat : tall).push(b);
     }
     flat.sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) || a.x - b.x; });
     tall.sort(function (a, b) { return (a.x + a.w + a.y + a.h) - (b.x + b.w + b.y + b.h) || (a.x + a.y) - (b.x + b.y); });
@@ -212,13 +230,22 @@
     // 1. flat pieces and the items they carry
     for (let i = 0; i < flat.length; i++) {
       const b = flat[i];
+      zb = zOf(b);
+      const moving = b.kind === 'belt' && !b.melted && (!b.def.lift || !b.nosteam);
       const spr = b.kind === 'belt'
-        ? V.belt(b.def.tier || 0, b.dir, beltShape(b), Math.floor(time * b.def.speed * V.VT) % 4)
+        ? V.belt(b.def.tier || 0, b.dir, beltShape(b), moving ? Math.floor(time * b.def.speed * V.VT) % 4 : 0)
         : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null)
         : b.kind === 'ktube' ? V.tube(CO.render.tubeMask(b), CO.render.tubeGlow(b))
         : b.kind === 's_road' ? V.road(b.type, CO.render.roadMask(b))
+        : b.kind === 'rail' ? V.rail(CO.render.railMask(b))
+        : b.kind === 'heatpipe' ? V.heatpipe(CO.render.heatMask(b), !!(b.hnet && b.hnet.supply > 0))
         : V.building(b.type, b.dir, 0);
       drawBody(b, spr, time);
+      if (b.melted && !b.site) {                         // Borée: a melted slide turns into a puddle
+        ctx.globalAlpha = 0.55 + 0.15 * Math.sin(time * 3 + b.x);
+        foot({ x: b.x + 0.08, y: b.y + 0.08, w: 0.84, h: 0.84 }, '#3f8fe0');
+        ctx.globalAlpha = 1;
+      }
       if (b.items && !b.site) {
         for (let k = b.items.length - 1; k >= 0; k--) {
           const it = b.items[k];
@@ -227,6 +254,7 @@
           drawItem(it.t, q[0], q[1], 0.25);
         }
       }
+      zb = 0;
     }
     // tunnel links
     ctx.save(); ctx.setLineDash([ts * 0.12, ts * 0.12]); ctx.strokeStyle = 'rgba(255,211,127,0.6)'; ctx.lineWidth = Math.max(1, ts / 14);
@@ -235,7 +263,7 @@
       if (b.kind !== 'tunnel_in') continue;
       const ex = CO.sim.findExit(b);
       if (!ex) continue;
-      const a = P(b.x + 0.5, b.y + 0.5, 0.1), c = P(ex.x + 0.5, ex.y + 0.5, 0.1);
+      const a = P(b.x + 0.5, b.y + 0.5, 0.1 + zOf(b)), c = P(ex.x + 0.5, ex.y + 0.5, 0.1 + zOf(ex));
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
     }
     ctx.restore();
@@ -261,6 +289,7 @@
         }
       }
       ctx.globalAlpha = alpha;
+      zb = zOf(b);
       drawBody(b, spr, time);
       if (b.prio && CO.colony.active()) { const q = P(b.x + 0.3, b.y + 0.3, heightOf(b) * (b.site ? 0.3 : 1) + 0.2); CO.render.prioFlag(q[0], q[1], Math.max(6, ts * 0.6), time); }
       if (b.job && !b.site && CO.colony.active()) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.35); const s = Math.max(5, ts * 0.32); CO.render.jobBadge(q[0] - s / 2, q[1] - s / 2, s, b.job); }
@@ -268,11 +297,14 @@
         decorate(b, time);
         if (CO.render.noPower(b)) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.45); CO.render.bolt(q[0], q[1], Math.max(8, ts * 0.5), time); }
         if (b.lvl > 1) { const q = P(b.x, b.y + b.h, 0.1); CO.render.levelBadge(q[0] + ts * 0.1, q[1] - ts * 0.05, b.lvl, ts); }
+        if (b.noheat || b.toowarm) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.45); CO.render.heatBadge(q[0], q[1], Math.max(8, ts * 0.5), time, b.toowarm); }
       }
       ctx.globalAlpha = 1;
+      zb = 0;
     }
 
     drawRockets(time);
+    if (relief()) drawCableLines();
     drawWires();
     drawDriverLinks(ov);
     drawBeams(time);
@@ -290,6 +322,7 @@
       ctx.globalAlpha = 1;
     }
     if (ov) drawOverlay(ov, time);
+    if (relief()) CO.render.drawStorm(time);
   };
 
   /** A building body (or a see-through construction site with its frame and progress). */
@@ -340,6 +373,13 @@
         const need = CO.TECHS[CO.state.research].cost; let n = 0;
         for (const id in need) if ((CO.state.researchProg[id] || 0) < need[id]) drawIcon(id, c[0] + (n++ - 1) * ts * 0.42, c[1] - ts * 0.15, ts * 0.36);
       }
+    } else if (k === 'driver' && CO.sim.lineKind(b)) {        // Borée: stations, masts and tubes
+      if (!CO.sim.driverTarget(b)) arrowOut(b);
+      gauge(b, b.q.length / b.def.capacity);
+      led(CO.render.ledColor(b), Math.round(c[0] - s / 2), Math.round(c[1] - ts * 0.55));
+    } else if (k === 'heat_src') {
+      led(b.status === 'work' ? '#84f491' : b.status === 'nofuel' ? '#e55454' : '#ffb347', Math.round(c[0] - s / 2), Math.round(c[1] - ts * 0.55));
+      if (b.def.fuel) gauge(b, b.fuel / CO.boree.FUEL_CAP, '#ff9d5c');
     } else if (k === 'driver') {
       if (!CO.sim.driverTarget(b)) arrowOut(b);
       const ang = b.aim != null ? b.aim : b.dir * Math.PI / 2;
@@ -421,16 +461,65 @@
       if ((b.kind !== 'driver' && b.kind !== 'krelay') || !b.target) continue;
       const tg = b.kind === 'krelay' ? CO.tubes.relayTarget(b) : CO.sim.driverTarget(b);
       if (!tg) continue;
+      const line = b.kind === 'driver' ? CO.sim.lineKind(b) : null;
+      if (line === 'cable' || line === 'rail') continue;    // the cable is drawn for good, the track is on the ground
       const hot = ov && (ov.hover === b || ov.hover === tg || ov.selected.indexOf(b) >= 0 || ov.selected.indexOf(tg) >= 0);
-      const a = centre(b, b.kind === 'krelay' ? 2.2 : 0.8), c = centre(tg, b.kind === 'krelay' ? 2.2 : 0.8);
+      const hz = b.kind === 'krelay' ? 2.2 : line === 'air' ? 3 : line === 'pneu' ? 0.05 : 0.8;
+      const a = centre(b, hz + zOf(b)), c = centre(tg, hz + zOf(tg));
       ctx.strokeStyle = b.kind === 'krelay' ? (hot ? 'rgba(94,240,255,0.85)' : 'rgba(94,240,255,0.35)') : hot ? 'rgba(255,211,127,0.75)' : 'rgba(255,211,127,0.22)';
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
     }
     ctx.restore();
   }
+  /** Borée: the steel cable between two cable car stations, sagging a little. */
+  function drawCableLines() {
+    const list = world.list, lw = Math.max(1, Math.round(ts / 18));
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.kind !== 'driver' || !b.def.cable || !b.target) continue;
+      const tg = CO.sim.driverTarget(b);
+      if (!tg) continue;
+      const a = centre(b, 2.6 + zOf(b)), e = centre(tg, 2.6 + zOf(tg)), m = centre({ x: (b.x + tg.x) / 2, y: (b.y + tg.y) / 2, w: b.w, h: b.h }, 2.2 + (zOf(b) + zOf(tg)) / 2);
+      if (Math.max(a[0], e[0]) < -ts || Math.min(a[0], e[0]) > cw + ts || Math.max(a[1], e[1]) < -ts * 3 || Math.min(a[1], e[1]) > ch + ts) continue;
+      ctx.strokeStyle = OUT; ctx.lineWidth = lw + 1.5;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(m[0], m[1], e[0], e[1]); ctx.stroke();
+      ctx.strokeStyle = '#9aa4b8'; ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(m[0], m[1], e[0], e[1]); ctx.stroke();
+    }
+  }
+  /** Borée's lines: a wagon on its track, a cable car, an airship, a capsule under the ice. */
+  function drawLineShot(s, time) {
+    const k = Math.min(1, s.t / s.dur), u = Math.max(1, Math.round(ts / 16));
+    if (s.line === 'rail' && s.path) {
+      const q = CO.boree.pathPoint(s.path, k), p = P(q.x, q.y, 0.2 + zAt(q.x, q.y));
+      ctx.fillStyle = OUT; ctx.fillRect(Math.round(p[0] - u * 5), Math.round(p[1] - u * 4), u * 10, u * 6);
+      ctx.fillStyle = '#8a6a4a'; ctx.fillRect(Math.round(p[0] - u * 4), Math.round(p[1] - u * 3), u * 8, u * 4);
+      drawIcon(s.items[0], p[0], p[1] - u * 4, ts * 0.3);
+      return;
+    }
+    const a = centre(s.from, (s.line === 'cable' ? 2.6 : s.line === 'air' ? 3 : 0.05) + zOf(s.from)), c = centre(s.to, (s.line === 'cable' ? 2.6 : s.line === 'air' ? 3 : 0.05) + zOf(s.to));
+    const x = a[0] + (c[0] - a[0]) * k, y = a[1] + (c[1] - a[1]) * k + (s.line === 'cable' ? Math.sin(k * Math.PI) * ts * 0.4 : 0);
+    if (s.line === 'cable') {
+      ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - u), Math.round(y), u * 2, u * 4);
+      ctx.fillRect(Math.round(x - u * 4), Math.round(y + u * 4), u * 8, u * 6);
+      ctx.fillStyle = '#e55454'; ctx.fillRect(Math.round(x - u * 3), Math.round(y + u * 5), u * 6, u * 4);
+      ctx.fillStyle = '#c8e8ff'; ctx.fillRect(Math.round(x - u * 2), Math.round(y + u * 5), u * 4, u * 2);
+      drawIcon(s.items[0], x, y + u * 13, ts * 0.26);
+    } else if (s.line === 'air') {
+      const gas = s.from.def.gas && s.from.def.gas.helium ? '#c8b8f0' : '#e8dcc8';
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; const g = P(s.from.x + (s.to.x - s.from.x) * k + 1.5, s.from.y + (s.to.y - s.from.y) * k + 1.5, 0);
+      ctx.beginPath(); ctx.ellipse(g[0], g[1], ts * 0.7, ts * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = OUT; ctx.beginPath(); ctx.ellipse(x, y, ts * 0.85 + u, ts * 0.32 + u, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = gas; ctx.beginPath(); ctx.ellipse(x, y, ts * 0.85, ts * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#5a6e84'; ctx.fillRect(Math.round(x - u * 4), Math.round(y + ts * 0.3), u * 8, u * 3);
+    } else {
+      ctx.globalAlpha = 0.7; ctx.fillStyle = '#7fe8ff'; ctx.fillRect(Math.round(x - u * 2), Math.round(y - u * 2), u * 4, u * 4); ctx.globalAlpha = 1;
+    }
+  }
   function drawShots(time) {
     const shots = CO.sim.shots;
     for (let i = 0; i < shots.length; i++) {
+      if (shots[i].line) { drawLineShot(shots[i], time); continue; }
       const s = shots[i], a = centre(s.from, 0.8), c = centre(s.to, 0.8), k = Math.min(1, s.t / s.dur);
       for (let j = 3; j >= 0; j--) {
         const kk = Math.max(0, k - j * 0.035), x = a[0] + (c[0] - a[0]) * kk, y = a[1] + (c[1] - a[1]) * kk - Math.sin(kk * Math.PI) * ts * 1.2;
@@ -451,6 +540,7 @@
     for (let i = 0; i < ds.length; i++) {
       const d = ds[i];
       if (d.idle) continue;
+      if (d.ground) { drawCrawler(d, time, u); continue; }
       const z = 2.2 + Math.sin(time * 6 + i) * 0.05, p = P(d.x, d.y, z), gnd = P(d.x, d.y, 0);
       if (p[0] < -ts * 2 || p[0] > cw + ts * 2 || p[1] < -ts * 3 || p[1] > ch + ts) continue;
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(gnd[0], gnd[1], ts * 0.18, ts * 0.09, 0, 0, Math.PI * 2); ctx.fill();
@@ -462,6 +552,15 @@
       ctx.fillRect(x - u * 5, y - u * 3, u * 3, u); ctx.fillRect(x + u * 2, y - u * 3, u * 3, u);
       ctx.fillStyle = '#84f491'; ctx.fillRect(x - Math.ceil(u / 2), y - u, u, u);
     }
+  }
+  /** Borée's crawlers: a little tracked cart on the ground. */
+  function drawCrawler(d, time, u) {
+    const p = P(d.x, d.y, 0.15 + zAt(d.x, d.y)), x = Math.round(p[0]), y = Math.round(p[1]);
+    if (x < -ts * 2 || x > cw + ts * 2 || y < -ts * 2 || y > ch + ts) return;
+    ctx.fillStyle = OUT; ctx.fillRect(x - u * 4, y - u * 3, u * 8, u * 5);
+    ctx.fillStyle = '#3a3e48'; ctx.fillRect(x - u * 4, y, u * 8, u * 2);
+    ctx.fillStyle = '#e8a040'; ctx.fillRect(x - u * 3, y - u * 2, u * 6, u * 2);
+    if (d.item) drawIcon(d.item, x, y - u * 5, ts * 0.28);
   }
   /** Sylve's colonists: porters (blue) with their load, builders (orange) hammering at their site, dockers (white). */
   function drawColonists(time) {
@@ -489,8 +588,10 @@
     drawColonists(time);
     const ws = CO.sim.workers;
     for (let i = 0; i < ws.length; i++) {
-      const w = ws[i], g = P(w.x, w.y, 0);
-      if (g[0] < -ts * 2 || g[0] > cw + ts * 2 || g[1] < -ts * 3 || g[1] > ch + ts) continue;
+      const w = ws[i];
+      zb = zAt(w.x, w.y);
+      const g = P(w.x, w.y, 0);
+      if (g[0] < -ts * 2 || g[0] > cw + ts * 2 || g[1] < -ts * 3 || g[1] > ch + ts) { zb = 0; continue; }
       const z = 0.9 + Math.sin(time * 5 + i * 1.7) * 0.06;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath(); ctx.ellipse(g[0], g[1], ts * 0.2, ts * 0.1, 0, 0, Math.PI * 2); ctx.fill();
@@ -509,6 +610,7 @@
         ctx.fillStyle = '#fff6d8'; ctx.fillRect(Math.round(e[0]) - r, Math.round(e[1]) - r, r * 2, r * 2);
       }
       void p;
+      zb = 0;
     }
   }
 
@@ -551,11 +653,11 @@
     if (!L.length) return;
     const lw = Math.max(1, Math.round(ts / 16));
     for (let i = 0; i < L.length; i++) {
-      const a = L[i][0], b = L[i][1], za = hookZ(a), zb = hookZ(b);
+      const a = L[i][0], b = L[i][1], za = hookZ(a) + zOf(a), zz = hookZ(b) + zOf(b);
       const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
-      const p = P(ax, ay, za), q = P(bx, by, zb);
+      const p = P(ax, ay, za), q = P(bx, by, zz);
       if (Math.max(p[0], q[0]) < 0 || Math.min(p[0], q[0]) > cw || Math.max(p[1], q[1]) < 0 || Math.min(p[1], q[1]) > ch) continue;
-      const sag = Math.min(0.6, 0.06 * Math.hypot(bx - ax, by - ay)), m = P((ax + bx) / 2, (ay + by) / 2, (za + zb) / 2 - sag * 2);
+      const sag = Math.min(0.6, 0.06 * Math.hypot(bx - ax, by - ay)), m = P((ax + bx) / 2, (ay + by) / 2, (za + zz) / 2 - sag * 2);
       ctx.strokeStyle = OUT; ctx.lineWidth = lw + 1.5;
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(m[0], m[1], q[0], q[1]); ctx.stroke();
       ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = lw;
@@ -585,8 +687,25 @@
       ctx.restore();
     }
   }
+  /** Borée: around the pointer, where slides melt (red) and where cold machines cannot work (orange). */
+  function drawHeatZones(ov) {
+    const ins = CO.input.get().inspected, c = ov.cursorCell || (ov.ghosts[0] ? { x: ov.ghosts[0].x, y: ov.ghosts[0].y } : null) || (ov.hover ? { x: ov.hover.x, y: ov.hover.y } : null) || (ins && !ins.dead ? { x: ins.x, y: ins.y } : null);
+    if (!c) return;
+    const f = CO.boree.field, R = 14;
+    CO.boree.warm(c.x, c.y);                              // makes sure the field is up to date
+    for (let y = c.y - R; y <= c.y + R; y++) for (let x = c.x - R; x <= c.x + R; x++) {
+      if (x < 0 || y < 0 || x >= world.W || y >= world.H) continue;
+      const v = f[y * world.W + x];
+      if (!v) continue;
+      zb = zAt(x, y);
+      diamondPath(x, y, x + 1, y + 1, 0.03);
+      ctx.fillStyle = v === 2 ? 'rgba(255,90,60,0.22)' : 'rgba(255,170,60,0.12)'; ctx.fill();
+    }
+    zb = 0;
+  }
   function drawOverlay(ov, time) {
     const lw = Math.max(2, Math.round(ts / 14));
+    if (relief() && CO.render.showHeat(ov)) drawHeatZones(ov);
     drawZones(ov);
     const hr = CO.render.hubRange(ov);
     if (hr) {
@@ -599,9 +718,9 @@
     for (let i = 0; i < ov.deleting.length; i++) { foot(ov.deleting[i], 'rgba(229,84,84,0.42)'); wire(ov.deleting[i], RED, lw); }
     if (ov.cursorCell) foot({ x: ov.cursorCell.x, y: ov.cursorCell.y, w: 1, h: 1 }, null, ov.cursorColor, lw);
     if (ov.link) {
-      const L = ov.link, a = centre(L.src, 0.8);
+      const L = ov.link, a = centre(L.src, 0.8 + zOf(L.src));
       rangeEllipse(L.src, true);
-      const end = L.target ? centre(L.target, 0.8) : P(L.cur.x, L.cur.y, 0);
+      const end = L.target ? centre(L.target, 0.8 + zOf(L.target)) : P(L.cur.x, L.cur.y, zAt(L.cur.x, L.cur.y));
       ctx.save(); ctx.setLineDash([ts * 0.3, ts * 0.2]); ctx.lineDashOffset = -time * ts;
       ctx.strokeStyle = L.valid ? ACC : RED; ctx.lineWidth = lw;
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(end[0], end[1]); ctx.stroke(); ctx.restore();
@@ -620,9 +739,11 @@
         !g.valid ? 'rgba(229,84,84,0.95)' : g.ghost ? 'rgba(150,190,255,0.95)' : 'rgba(255,211,127,0.95)', lw);
       const spr = def.kind === 'belt' ? V.belt(def.tier || 0, g.dir, 0, 0) : V.building(g.type, g.dir, 0);
       ctx.globalAlpha = g.valid ? 0.75 : 0.5;
+      zb = zAt(g.x, g.y);
       blit(spr, g.x, g.y, 0, 0, 0, 0);
       ctx.globalAlpha = 1;
       if (def.w * def.h > 1 && def.kind !== 'lab' && def.kind !== 'seller' && def.kind !== 'port') arrowOut(box);
+      zb = 0;
     }
     // underground pieces being placed: the link they will make, or their reach when they find nothing
     for (let i = 0; i < ov.tunnels.length; i++) {

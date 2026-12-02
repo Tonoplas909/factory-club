@@ -24,7 +24,10 @@
   const FUEL_CAP = 10;
   const PW = CO.power = { nets: [], links: [], beams: [], ver: -1, supply: 0, demand: 0, unpowered: 0, FUEL_CAP: FUEL_CAP, RANGE: 24 };
 
-  function isNode(b) { return !b.site && (b.kind === 'pole' || b.kind === 'generator' || b.kind === 'port'); }
+  function isNode(b) {
+    if (b.site || !(b.kind === 'pole' || b.kind === 'generator' || b.kind === 'port')) return false;
+    return !(b.def.coldOnly && CO.boree.warmOver(b));      // Borée: a superconducting line stops conducting near heat
+  }
   PW.isConsumer = function (b) { return !!b.def.power; };
   /** Calls fn(o) for every building sharing a side with `b` (each cell of its border; a building may come twice). */
   function sides(b, fn) {
@@ -242,6 +245,7 @@
   /** What generator `g` can give right now (kW). */
   function available(g) {
     const gen = g.def.gen * (g.kind === 'port' ? 1 : CO.lvlSpeed(g) * (CO.mods.power || 1)) * (g.def.light ? CO.daylight() : 1);
+    if (g.def.steam) return CO.fluid.amount(g, 'steam') > 0 ? gen : 0;   // Borée: a steam turbine
     if (!g.def.fuel) return gen;
     if (g.def.water && !(CO.fluid.amount(g, g.def.cool || 'water') > 0)) return 0;   // a steam plant also needs water
     return g.burn > 0 || g.fuel > 0 ? gen : 0;
@@ -287,6 +291,11 @@
       net.load = supply > 0 ? Math.min(1, Math.max(0, demand - discharge + charge) / supply) : 0;
       for (let i = 0; i < net.gens.length; i++) {
         const g = net.gens[i];
+        if (g.def.steam) {                               // Borée: burns steam in proportion to the load
+          if (!(CO.fluid.amount(g, 'steam') > 0)) { g.status = 'nosteam'; continue; }
+          CO.fluid.take(g, 'steam', g.def.steam * net.load * CO.lvlSpeed(g) * dt);
+          g.status = net.load > 0 ? 'work' : 'idle'; continue;
+        }
         if (!g.def.fuel) { g.status = net.load > 0 ? 'work' : 'idle'; continue; }
         if (g.burn <= 0 && g.fuel <= 0) { g.status = 'nofuel'; continue; }
         if (g.def.water && !(CO.fluid.amount(g, g.def.cool || 'water') > 0)) { g.status = 'nowater'; continue; }

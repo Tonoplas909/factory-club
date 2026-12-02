@@ -112,7 +112,15 @@
   const BELT = [
     { out: OUT, rail: '#7a7c88', railHi: '#9fa1ad', railLo: '#55565f', bed: '#34353c', rung: '#4a4b55', chev: '#6b6d7a' },
     { out: OUT, rail: '#7f93cf', railHi: '#a9bcf0', railLo: '#55639a', bed: '#33353f', rung: '#474b5c', chev: '#8da1e3' },
-    { out: OUT, rail: '#c9a24a', railHi: '#ffd37f', railLo: '#8a6a2a', bed: '#2e2c2a', rung: '#4a443a', chev: '#e8c070' }
+    { out: OUT, rail: '#c9a24a', railHi: '#ffd37f', railLo: '#8a6a2a', bed: '#2e2c2a', rung: '#4a443a', chev: '#e8c070' },
+    // Borée: ice slide, polished, covered, insulated, reinforced; then the monte-charge and the noria
+    { out: OUT, rail: '#5a7a98', railHi: '#8aa8c4', railLo: '#3a5068', bed: '#9ccbe4', rung: '#b8dcf0', chev: '#e8f6ff' },
+    { out: OUT, rail: '#7a98b8', railHi: '#b0c8e0', railLo: '#4a6080', bed: '#b8e2f8', rung: '#d0eefc', chev: '#ffffff' },
+    { out: OUT, rail: '#3a4a5c', railHi: '#5a6e84', railLo: '#22303e', bed: '#9ccbe4', rung: '#7aa8c4', chev: '#e8f6ff' },
+    { out: OUT, rail: '#efe6d2', railHi: '#ffffff', railLo: '#c8bca0', bed: '#9ccbe4', rung: '#b8dcf0', chev: '#e8f6ff' },
+    { out: OUT, rail: '#3a3e4a', railHi: '#6a7080', railLo: '#22262e', bed: '#8ab8d4', rung: '#a8d0e8', chev: '#d8f0ff' },
+    { out: OUT, rail: '#c8a040', railHi: '#ffd37f', railLo: '#8a6a2a', bed: '#3a3e48', rung: '#8a8a96', chev: '#c8a040' },
+    { out: OUT, rail: '#8a90a0', railHi: '#c0c8d8', railLo: '#5a6070', bed: '#3a3e48', rung: '#5a5e68', chev: '#ffd37f' }
   ];
   function chevH(g, c, u) {
     for (let j = 0; j < 3; j++) { R(g, c, u + j, 5 + j, 2, 1); R(g, c, u + j, 10 - j, 2, 1); }
@@ -767,9 +775,112 @@
     if (BUILDINGS[t].planet === 2 && !SMALL[t] && !BIG[t]) BIG[t] = [BUILDINGS[t].w, function (g, f) { sylveTop(t, g, f); }];
   });
 
+  // ---- Borée: small pieces borrow the Terre's art repainted in the colours of the ice; the rest has its own drawer
+  function icedCanvas(src) {
+    const c = mk(src.width, src.height), g = c.getContext('2d');
+    g.drawImage(src, 0, 0);
+    const im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const r = d[i], gg = d[i + 1], b = d[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+      if (mx - mn < 40) { d[i] = r * 0.82; d[i + 1] = Math.min(255, gg * 0.95 + 4); d[i + 2] = Math.min(255, b * 1.12 + 12); }
+      else if (r > gg && gg > b && r - b > 80) { d[i] = b; d[i + 1] = Math.min(255, gg + 24); d[i + 2] = r; }
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+  const IB0 = '#3a4a5c', IB1 = '#5a6e84', IB2 = '#8aa0b8', IB3 = '#c0d4e6', ICY = '#7fe8ff', IWH = '#e8f4fc';
+  const B_TOP = {
+    b_boiler: ['furnace', '#8a6a5a'], b_evap: ['basin', '#6a8aa0'], b_mixer: ['cold', '#c8e8f8'], b_calciner: ['furnace', '#a88a6a'],
+    b_electro: ['tanks', '#5a7aa8'], b_cell: ['tanks', '#4a6a90'], b_neutral: ['tanks', '#8aa060'], b_crusher: ['shop', '#7a7a88'], b_digester: ['furnace', '#9a6a5a'],
+    b_rolling: ['shop', '#8a96aa'], b_purifier: ['tanks', '#4a4e58'], b_h2oven: ['furnace', '#a07080'], b_press: ['furnace', '#7a8090'], b_arc: ['arc', '#4a5060'],
+    b_leach: ['tanks', '#a0a060'], b_wire: ['shop', '#c0c8d8'], b_liquefier: ['cold', '#b8a8e0'], b_gasmix: ['tanks', '#7a6aa0'], b_reducer: ['furnace', '#6a5a4a'],
+    b_autoclave: ['furnace', '#b0c0d0'], b_cascade: ['cold', '#6aa8e0'], b_bench: ['shop', '#a0a8b8'], b_hammer: ['shop', '#6a6a70'], b_winder: ['cold', '#4a7ae8'],
+    b_assembler: ['shop', '#5a6a8a'], b_drill: ['drill', '#7aa0c0'], b_drill_heavy: ['drill', '#8a7a6a'], b_corer: ['drill', '#4a80c0'],
+    b_vent: ['vent', '#5a4a44'], b_burner: ['burner', '#6a5a50'], b_lab: ['dome', IWH], b_port: ['port', IB2], b_rail_st: ['platform', '#8a6a4a'],
+    b_cable: ['pylon', IB2], b_airship: ['mast', '#c8b8a0'], b_airship2: ['mast', '#b8a8e0'], b_pneu: ['hatch', IB1], b_dump: ['pit', '#22303e']
+  };
+  function boreeTop(type, g, f) {
+    const def = BUILDINGS[type], W = def.w * T, H = def.h * T, sp = B_TOP[type] || ['shop', IB2], col = sp[1], cx = W / 2, cy = H / 2;
+    R(g, OUT, 0, 0, W, H); R(g, IB1, 1, 1, W - 2, H - 2); R(g, IB2, 1, 1, W - 2, 1); R(g, IB0, 1, H - 2, W - 2, 1);
+    const body = function (c, m) { R(g, OUT, m, m, W - 2 * m, H - 2 * m); R(g, c, m + 1, m + 1, W - 2 * m - 2, H - 2 * m - 2); R(g, shade(c, 0.25), m + 1, m + 1, W - 2 * m - 2, 1); R(g, shade(c, -0.3), m + 1, H - m - 2, W - 2 * m - 2, 1); };
+    switch (sp[0]) {
+      case 'furnace':
+        body(col, 3); R(g, OUT, W - 8, cy - 4, 5, 8); R(g, HOT[f % 3], W - 7, cy - 3, 3, 6);
+        disc(g, OUT, 8, 8, 4); disc(g, '#5a5050', 8, 8, 3); if (f % 2) disc(g, IWH, 7, 6, 1); break;
+      case 'basin':
+        body(col, 2); R(g, '#4aa0b0', 6, 6, W - 12, H - 12); for (let k = 0; k < 8; k++) R(g, IWH, 7 + (k * 7) % (W - 16), 7 + (k * 5) % (H - 16), 2, 1);
+        R(g, '#a0603a', W - 5, 4, 2, H - 8); R(g, HOT[f % 3], W - 5, cy - 2, 2, 4); break;
+      case 'cold':
+        body(col, 3); for (let x = 6; x < W - 5; x += 3) R(g, IB3, x, 4, 1, H - 8); R(g, OUT, cx - 3, cy - 3, 6, 6); R(g, f % 2 ? ICY : '#3ab8d8', cx - 2, cy - 2, 4, 4); break;
+      case 'tanks': {
+        const k = W >= 48 ? 3 : 2, r = Math.floor(W / (k * 2)) - 2;
+        for (let i = 0; i < k; i++) { const x = Math.round((i + 0.5) * W / k); disc(g, OUT, x, cy, r + 1); disc(g, i % 2 ? col : shade(col, 0.15), x, cy, r); disc(g, IB3, x - 2, cy - 2, Math.max(1, r - 4)); }
+        break;
+      }
+      case 'arc':
+        body(col, 3); for (let i = 0; i < 3; i++) { const x = Math.round(10 + i * (W - 20) / 2); disc(g, OUT, x, cy, 4); disc(g, '#8a90a0', x, cy, 3); disc(g, f % 2 ? '#e8f8ff' : ICY, x, cy, 1); } break;
+      case 'shop':
+        body(col, 2); for (let y = 4; y < H - 4; y += 2) R(g, y % 4 ? IB2 : IB3, 3, y, W - 6, 1); R(g, ICY, 3, 3, W - 6, 1); R(g, '#22303e', W - 6, cy - 3, 3, 6); break;
+      case 'drill':
+        body(shade(col, -0.2), 2); R(g, col, 3, 3, 3, 3); R(g, col, W - 6, 3, 3, 3); R(g, col, 3, H - 6, 3, 3); R(g, col, W - 6, H - 6, 3, 3);
+        disc(g, OUT, cx, cy, 6); disc(g, '#4a5060', cx, cy, 5);
+        for (let k = 0; k < 4; k++) { const a = (f % 4) * Math.PI / 8 + k * Math.PI / 2; line(g, ICY, cx, cy, cx + Math.cos(a) * 5, cy + Math.sin(a) * 5); } break;
+      case 'vent':
+        disc(g, OUT, cx, cy, cx - 2); disc(g, col, cx, cy, cx - 3); disc(g, '#3a2a28', cx, cy, cx - 6); disc(g, f % 2 ? '#ff9d5c' : '#ff7a3a', cx, cy, cx - 9); break;
+      case 'burner':
+        body(col, 2); for (let x = 5; x < W - 4; x += 3) R(g, f % 2 ? '#ff9d5c' : '#ff7a3a', x, H - 8, 2, 4); disc(g, OUT, W - 9, 8, 4); disc(g, '#5a5050', W - 9, 8, 3); break;
+      case 'dome':
+        disc(g, OUT, cx, cy, cx - 2); disc(g, col, cx, cy, cx - 3); disc(g, IB3, cx - 3, cy - 3, cx - 9); R(g, '#22303e', cx - 1, 4, 3, cy - 4); break;
+      case 'port':
+        body(IB2, 2); disc(g, OUT, cx, cy, 20); disc(g, IWH, cx, cy, 19); disc(g, IB3, cx - 4, cy - 4, 10); R(g, f % 2 ? ICY : '#e55454', 6, 6, 4, 4); break;
+      case 'platform':
+        body(col, 2); for (let y = 5; y < H - 4; y += 3) R(g, shade(col, -0.2), 3, y, W - 6, 1); R(g, '#e55454', W - 5, cy - 4, 3, 8); break;
+      case 'pylon':
+        body(IB1, 4); R(g, OUT, cx - 5, cy - 5, 10, 10); R(g, col, cx - 4, cy - 4, 8, 8); line(g, '#4a5060', 4, cy, W - 4, cy, 2); break;
+      case 'mast':
+        body(IB2, 3); disc(g, OUT, cx, cy, 5); disc(g, col, cx, cy, 4); [[4, 4], [W - 5, 4], [4, H - 5], [W - 5, H - 5]].forEach(function (q) { line(g, IB0, cx, cy, q[0], q[1]); });
+        R(g, f % 2 ? '#e55454' : ACC, cx - 1, cy - 1, 2, 2); break;
+      case 'hatch':
+        disc(g, OUT, cx, cy, cx - 2); disc(g, col, cx, cy, cx - 3); disc(g, ICY, cx, cy, cx - 8); break;
+      case 'pit':
+        R(g, '#0c1624', 2, 2, W - 4, H - 4); R(g, IB2, 1, 1, W - 2, 2); break;
+    }
+  }
+  function railSprite(mask) {
+    const key = 'rl' + mask;
+    if (cache[key]) return cache[key];
+    const c = mk(T, T), g = c.getContext('2d'), wood = '#6a4a2a', steel = '#a8b0c0';
+    if (!(mask & 5) && !(mask & 10)) mask = 5;
+    if (mask & 5) { for (let x = (mask & 4 ? 0 : 6); x < (mask & 1 ? 16 : 10); x += 4) R(g, wood, x, 2, 2, 12); R(g, steel, mask & 4 ? 0 : 5, 4, (mask & 1 ? 16 : 11) - (mask & 4 ? 0 : 5), 1); R(g, steel, mask & 4 ? 0 : 5, 11, (mask & 1 ? 16 : 11) - (mask & 4 ? 0 : 5), 1); }
+    if (mask & 10) { for (let y = (mask & 8 ? 0 : 6); y < (mask & 2 ? 16 : 10); y += 4) R(g, wood, 2, y, 12, 2); R(g, steel, 4, mask & 8 ? 0 : 5, 1, (mask & 2 ? 16 : 11) - (mask & 8 ? 0 : 5)); R(g, steel, 11, mask & 8 ? 0 : 5, 1, (mask & 2 ? 16 : 11) - (mask & 8 ? 0 : 5)); }
+    return (cache[key] = c);
+  }
+  function heatpipeSprite(mask, hot) {
+    const key = 'hp' + mask + (hot ? 1 : 0);
+    if (cache[key]) return cache[key];
+    const c = mk(T, T), g = c.getContext('2d'), cu = '#a0603a', cuL = '#d08050';
+    if (mask & 1) { R(g, OUT, 8, 5, 8, 6); R(g, cu, 8, 6, 8, 4); R(g, cuL, 8, 6, 8, 1); }
+    if (mask & 2) { R(g, OUT, 5, 8, 6, 8); R(g, cu, 6, 8, 4, 8); R(g, cuL, 6, 8, 1, 8); }
+    if (mask & 4) { R(g, OUT, 0, 5, 8, 6); R(g, cu, 0, 6, 8, 4); R(g, cuL, 0, 6, 8, 1); }
+    if (mask & 8) { R(g, OUT, 5, 0, 6, 8); R(g, cu, 6, 0, 4, 8); R(g, cuL, 6, 0, 1, 8); }
+    R(g, OUT, 4, 4, 8, 8); R(g, cu, 5, 5, 6, 6); R(g, hot ? '#ff9d5c' : '#6a4a3a', 6, 6, 4, 4);
+    return (cache[key] = c);
+  }
+  // every other Borée building uses the shared drawer above
+  Object.keys(BUILDINGS).forEach(function (t) {
+    if (BUILDINGS[t].planet === 3 && !BUILDINGS[t].art && BUILDINGS[t].kind !== 'belt' && !SMALL[t] && !BIG[t]) BIG[t] = [BUILDINGS[t].w, function (g, f) { boreeTop(t, g, f); }];
+  });
+
   function buildingSprite(type, dir, f) {
     const def = BUILDINGS[type];
     if (def.kind === 'belt') return beltSprite(def.tier || 0, dir, 0, f | 0);
+    if (def.kind === 'rail') return railSprite(5);
+    if (def.kind === 'heatpipe') return heatpipeSprite(5, false);
+    if (def.art) {                                                    // Borée: the Terre's art, iced
+      const key = 'a' + type + dir + ':' + (f | 0);
+      return cache[key] || (cache[key] = icedCanvas(buildingSprite(def.art, dir, f)));
+    }
     if (def.kind === 'pipe') return pipeSprite(dir & 1 ? 10 : 5, null);     // palette / ghost: a straight piece
     if (def.kind === 'ktube') return tubeSprite(5, 0);
     if (SMALL[type]) {
@@ -834,15 +945,37 @@
     }
   }
   /** Ground + ore of an n×n-tile chunk whose top-left tile is (tx, ty) (the map is too big for one canvas). */
+  /** Borée's ground seen from above: lighter higher up, a dark edge where the ground drops, crevasses, ice. */
+  function reliefTile(g, px, py, x, y, seed) {
+    const Bo = CO.boree;
+    if (Bo.crevasse(x, y)) {
+      R(g, '#0c1624', px, py, T, T);
+      for (let k = 0; k < 3; k++) R(g, '#1a2c42', px + Math.floor(CO.hash2(x, y, seed + k) * 14), py + Math.floor(CO.hash2(x, y, seed + k + 9) * 14), 2, 1);
+      return;
+    }
+    const lv = Bo.level(x, y);
+    if (Bo.lake(x, y)) {
+      R(g, '#d4ecfa', px, py, T, T);
+      if (CO.hash2(x, y, seed + 41) > 0.6) line(g, '#a8d0e8', px + 2, py + Math.floor(CO.hash2(x, y, seed + 3) * 14), px + 14, py + Math.floor(CO.hash2(x, y, seed + 5) * 14));
+    } else {
+      floorTile(g, px, py, x, y, seed);
+      if (lv) { g.fillStyle = 'rgba(255,255,255,' + (lv * 0.2) + ')'; g.fillRect(px, py, T, T); }
+    }
+    const drop = function (nx, ny) { return Bo.crevasse(nx, ny) || Bo.level(nx, ny) < lv; };
+    if (drop(x + 1, y)) R(g, '#4a6078', px + T - 3, py, 3, T);
+    if (drop(x, y + 1)) R(g, '#4a6078', px, py + T - 4, T, 4);
+    if (drop(x - 1, y)) R(g, 'rgba(255,255,255,0.55)', px, py, 1, T);
+    if (drop(x, y - 1)) R(g, 'rgba(255,255,255,0.55)', px, py, T, 1);
+  }
   function terrainChunk(tx, ty, n) {
-    const W = CO.MAP_W, H = CO.MAP_H, world = CO.world, seed = world.seed;
+    const W = CO.MAP_W, H = CO.MAP_H, world = CO.world, seed = world.seed, relief = !!CO.planet(world.planet).relief;
     const c = mk(n * T, n * T), g = c.getContext('2d');
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = tx + i, y = ty + j;
       if (x >= W || y >= H) continue;
-      floorTile(g, i * T, j * T, x, y, seed);
+      if (relief) reliefTile(g, i * T, j * T, x, y, seed); else floorTile(g, i * T, j * T, x, y, seed);
       const ore = world.ore[y * W + x];
-      if (ore) oreTile(g, i * T, j * T, ore, x, y, seed);
+      if (ore && !(relief && CO.boree.crevasse(x, y))) oreTile(g, i * T, j * T, ore, x, y, seed);
     }
     return c;
   }
@@ -861,7 +994,9 @@
     return (cache[key] = c);
   }
 
-  CO.sprites = { item: itemIcon, belt: beltSprite, building: buildingSprite, terrainChunk: terrainChunk, barrel: barrelSprite, pipe: pipeSprite, tube: tubeSprite,
+  CO.sprites = { item: itemIcon, belt: beltSprite, building: buildingSprite, terrainChunk: terrainChunk, barrel: barrelSprite, pipe: pipeSprite, tube: tubeSprite, rail: railSprite, heatpipe: heatpipeSprite,
     frames: { k_grower: 4, k_crusher: 4, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 3,
-      k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 4, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 3, refinery: 3, generator: 3, drill: 4, drill_heavy: 4, smelter: 3, assembler: 4, steelmill: 3, fabricator: 4, spaceyard: 4, lab: 4, port: 2 } };
+      k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 4, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 3, refinery: 3, generator: 3, drill: 4, drill_heavy: 4, smelter: 3, assembler: 4, steelmill: 3, fabricator: 4, spaceyard: 4, lab: 4, port: 2,
+      b_boiler: 3, b_evap: 3, b_mixer: 2, b_calciner: 3, b_digester: 3, b_h2oven: 3, b_press: 3, b_arc: 2, b_liquefier: 2, b_reducer: 3, b_autoclave: 3, b_cascade: 2, b_winder: 2,
+      b_drill: 4, b_drill_heavy: 4, b_corer: 4, b_vent: 2, b_burner: 2, b_port: 2, b_airship: 2, b_airship2: 2, b_turbine: 3, b_brinepump: 2, b_geyser: 2, b_crawler_hub: 2 } };
 })(window.CO = window.CO || {});

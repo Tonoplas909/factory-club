@@ -657,21 +657,206 @@
     if (type === 's_market') for (let k = 0; k < 3; k++) m.box(x0 + k * 4, y1, 1, 3, 3, 1, k % 2 ? '#f0e0c0' : '#d84a4a');
     return m;
   }
+
+  // ---- Borée: icy plinths, furnaces glowing orange, cold machines with frost fins, tall stations and masts.
+  // Small logistics pieces borrow the Terre's models (def.art) repainted in the colours of the ice (ICE_MAP).
+  const IB0 = '#3a4a5c', IB1 = '#5a6e84', IB2 = '#8aa0b8', IB3 = '#c0d4e6', ICY = '#7fe8ff', IWH = '#e8f4fc';
+  const ICE_MAP = { [M0]: IB0, [M1]: IB1, [M2]: IB2, [M3]: IB3, [ACC]: ICY, [ACC_D]: '#4ab8d8', [DARK]: '#22303e', [WHITE]: IWH };
+  function iced(m) { const r = new Model(m.nx, m.ny); m.m.forEach(function (c, k) { r.m.set(k, ICE_MAP[c] || c); }); return r; }
+  const B_SPEC = {
+    b_boiler: ['furnace', '#8a6a5a'], b_evap: ['basin', '#6a8aa0'], b_mixer: ['cold', '#c8e8f8'], b_calciner: ['furnace', '#a88a6a'],
+    b_electro: ['tanks', '#5a7aa8'], b_cell: ['tanks', '#4a6a90'], b_neutral: ['tanks', '#8aa060'], b_crusher: ['shop', '#7a7a88'], b_digester: ['furnace', '#9a6a5a'],
+    b_rolling: ['shop', '#8a96aa'], b_purifier: ['tanks', '#4a4e58'], b_h2oven: ['furnace', '#a07080'], b_press: ['furnace', '#7a8090'], b_arc: ['arc', '#4a5060'],
+    b_leach: ['tanks', '#a0a060'], b_wire: ['shop', '#c0c8d8'], b_liquefier: ['cold', '#b8a8e0'], b_gasmix: ['tanks', '#7a6aa0'], b_reducer: ['furnace', '#6a5a4a'],
+    b_autoclave: ['furnace', '#b0c0d0'], b_cascade: ['cold', '#6aa8e0'], b_bench: ['shop', '#a0a8b8'], b_hammer: ['shop', '#6a6a70'], b_winder: ['cold', '#4a7ae8'],
+    b_assembler: ['shop', '#5a6a8a'], b_drill: ['drill', '#7aa0c0'], b_drill_heavy: ['hammer', '#8a7a6a'], b_corer: ['tower', '#4a80c0'],
+    b_vent: ['vent', '#5a4a44'], b_burner: ['burner', '#6a5a50'], b_lab: ['dome', IWH], b_port: ['port', IB2], b_rail_st: ['platform', '#8a6a4a'],
+    b_cable: ['pylon', IB2], b_airship: ['mast', '#c8b8a0'], b_airship2: ['mast', '#b8a8e0'], b_pneu: ['hatch', IB1], b_dump: ['pit', '#22303e']
+  };
+  function iceBase(m, n) { m.box(0, 0, 0, n, n, 1, IB0).box(1, 1, 1, n - 2, n - 2, 1, IB1); return m; }
+  function boreeModel(type, f) {
+    const def = BUILDINGS[type], sp = B_SPEC[type] || ['shop', IB2], col = sp[1], n = def.w * VT, m = new Model(n), c = n / 2;
+    switch (sp[0]) {
+      case 'furnace': {
+        iceBase(m, n); const h = Math.max(5, Math.round(n * 0.45));
+        m.box(2, 2, 2, n - 4, n - 4, h, col).box(2, 2, 2 + h, n - 4, n - 4, 1, shade(col, -0.25));
+        m.box(n - 3, c - 2, 3, 1, 4, 3, HOT[f % 4]).box(n - 3, c - 3, 2, 1, 1, 5, shade(col, -0.4)).box(n - 3, c + 2, 2, 1, 1, 5, shade(col, -0.4));
+        m.cyl(4.5, 4.5, 3 + h, 1.6, Math.round(n * 0.4), '#5a5050');
+        if (f % 2) m.box(4, 4, 3 + h + Math.round(n * 0.4), 2, 2, 1, IWH);
+        return m;
+      }
+      case 'basin': {
+        iceBase(m, n);
+        m.box(2, 2, 2, n - 4, n - 4, 2, col).box(4, 4, 3, n - 8, n - 8, 1, '#4aa0b0');
+        for (let k = 0; k < 6; k++) m.set(5 + (k * 5) % (n - 10), 5 + (k * 3) % (n - 10), 4, IWH);
+        m.box(n - 4, 3, 2, 2, n - 6, 3, '#a0603a').box(n - 4, 3, 5, 2, n - 6, 1, HOT[f % 4]);
+        return m;
+      }
+      case 'cold': {
+        iceBase(m, n); const h = Math.max(6, Math.round(n * 0.5));
+        m.box(2, 2, 2, n - 4, n - 4, h, col).box(3, 3, 2 + h, n - 6, n - 6, 1, IWH);
+        for (let k = 3; k < n - 3; k += 2) { m.box(k, 1, 3, 1, 1, h - 2, IB3); m.box(1, k, 3, 1, 1, h - 2, IB3); }
+        m.box(c - 1, c - 1, 3 + h, 2, 2, 1, f % 2 ? ICY : '#3ab8d8');
+        return m;
+      }
+      case 'tanks': {
+        iceBase(m, n); const k = n >= 24 ? 3 : 2, r = n / (k * 2) - 1;
+        for (let i = 0; i < k; i++) {
+          const x = (i + 0.5) * n / k, hh = Math.round(n * 0.45) + (i % 2) * 2;
+          m.cyl(x, c, 2, r, hh, i % 2 ? col : shade(col, 0.15)).cyl(x, c, 2 + hh, r - 1, 1, IB3);
+        }
+        m.box(2, c - 1, 4, n - 4, 2, 1, IB2);
+        return m;
+      }
+      case 'arc': {
+        iceBase(m, n); const h = Math.round(n * 0.35);
+        m.box(2, 2, 2, n - 4, n - 4, h, col).box(3, 3, 2 + h, n - 6, n - 6, 1, '#2a2e38');
+        for (let i = 0; i < 3; i++) { const x = 5 + i * (n - 10) / 2; m.cyl(x, c, 3 + h, 1.2, 6, '#8a90a0').box(Math.floor(x) - 1, c - 1, 9 + h, 2, 2, 1, f % 2 ? '#e8f8ff' : ICY); }
+        m.box(n - 3, c - 2, 3, 1, 4, 3, HOT[(f + 1) % 4]);
+        return m;
+      }
+      case 'shop': {
+        iceBase(m, n); const h = Math.max(5, Math.round(n * 0.38)), depth = n - 4;
+        m.box(2, 2, 2, n - 4, n - 4, h, col);
+        for (let i = 0; 2 * i < depth; i++) m.box(1, 1 + i, 2 + h + i, n - 2, depth + 2 - 2 * i, 1, i % 2 ? IB2 : IB3);
+        m.box(n - 3, c - 2, 2, 1, 4, 4, '#22303e').box(2, 2, 3, n - 4, 1, 1, ICY);
+        return m;
+      }
+      case 'drill': case 'hammer': case 'tower': {
+        iceBase(m, n);
+        const tall = sp[0] === 'tower' ? 18 : 12;
+        for (const q of [[2, 2], [n - 3, 2], [2, n - 3], [n - 3, n - 3]]) m.box(q[0], q[1], 2, 1, 1, tall - 2, col);
+        m.box(2, 2, tall, n - 4, n - 4, 1, shade(col, -0.2));
+        if (sp[0] === 'hammer') { const z = 4 + (f % 4 < 2 ? 0 : 3); m.box(c - 2, c - 2, z, 4, 4, tall - z, '#6a6a70').box(c - 2, c - 2, z, 4, 4, 1, '#3a3a40'); }
+        else {
+          m.cyl(c, c, 2, 2.2, tall - 2, '#4a5060');
+          for (let k = 0; k < 4; k++) { const a = (f % 4) * Math.PI / 8 + k * Math.PI / 2; m.set(Math.round(c - 0.5 + Math.cos(a) * 2.5), Math.round(c - 0.5 + Math.sin(a) * 2.5), 3, ICY); }
+        }
+        return m;
+      }
+      case 'vent': {
+        m.cyl(c, c, 0, c - 0.5, 2, col).cyl(c, c, 2, c - 2, 1, '#3a2a28').cyl(c, c, 1, c - 3, 2, f % 2 ? '#ff9d5c' : '#ff7a3a');
+        for (let z = 3; z < 7; z++) m.cyl(c, c, z, c - 2.5 - (z - 3) * 0.8, 1, z === 6 ? IB3 : null);
+        m.cyl(c, c, 3, c - 2.5, 3, null);
+        for (const q of [[1, 1], [n - 2, 1], [1, n - 2], [n - 2, n - 2]]) m.box(q[0], q[1], 2, 1, 1, 5, IB2);
+        m.box(1, 1, 7, n - 2, 1, 1, IB2).box(1, n - 2, 7, n - 2, 1, 1, IB2);
+        return m;
+      }
+      case 'burner': {
+        iceBase(m, n);
+        m.box(2, 2, 2, n - 4, n - 4, 6, col).box(3, 3, 8, n - 6, n - 6, 1, '#3a3030');
+        for (let x = 3; x < n - 3; x += 2) m.box(x, n - 3, 3, 1, 1, 3, f % 2 ? '#ff9d5c' : '#ff7a3a');
+        m.cyl(n - 5, 4.5, 9, 1.4, 6, '#5a5050');
+        return m;
+      }
+      case 'dome': {
+        iceBase(m, n);
+        m.box(2, 2, 2, n - 4, n - 4, 3, IB2);
+        for (let z = 0; z < 6; z++) m.cyl(c, c, 5 + z, Math.sqrt(Math.max(0, (c - 2) * (c - 2) - z * z * 1.1)), 1, col);
+        m.box(c - 1, 2, 7, 2, c - 2, 4, '#22303e');
+        return m;
+      }
+      case 'port': {
+        m.box(0, 0, 0, n, n, 1, IB0).box(1, 1, 1, n - 2, n - 2, 1, IB1);
+        m.box(3, 3, 2, n - 6, n - 6, 4, IB2);
+        for (let z = 0; z < 7; z++) m.cyl(c, c, 6 + z, Math.sqrt(Math.max(0, 64 - z * z * 1.3)), 1, z % 3 ? IWH : IB3);
+        m.box(4, 4, 6, 1, 1, 14, IB3).box(3, 4, 18, 3, 1, 2, f % 2 ? ICY : '#e55454');
+        return m;
+      }
+      case 'platform': {
+        iceBase(m, n);
+        m.box(1, 2, 2, n - 2, n - 4, 2, col);
+        for (const q of [[2, 3], [n - 3, 3], [2, n - 4], [n - 3, n - 4]]) m.box(q[0], q[1], 4, 1, 1, 6, IB2);
+        m.box(1, 2, 10, n - 2, n - 4, 1, IB3);
+        m.box(n - 2, c - 2, 2, 1, 4, 3, '#e55454');
+        return m;
+      }
+      case 'pylon': {
+        iceBase(m, n);
+        m.box(c - 2, c - 2, 2, 4, 4, 3, IB1);
+        for (let z = 5; z < 20; z++) { m.set(c - 2, c - 2, z, col); m.set(c + 1, c - 2, z, col); m.set(c - 2, c + 1, z, col); m.set(c + 1, c + 1, z, col); if (z % 4 === 0) m.box(c - 2, c - 2, z, 4, 4, 1, IB3); }
+        for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2 + (f % 2) * 0.2; m.set(Math.round(c - 0.5 + Math.cos(t) * 3.5), c, Math.round(21 + Math.sin(t) * 3.5), '#4a5060'); }
+        return m;
+      }
+      case 'mast': {
+        iceBase(m, n);
+        m.box(2, 2, 2, n - 4, n - 4, 2, IB2);
+        m.cyl(c, c, 4, 1.5, 22, col).cyl(c, c, 26, 3, 1, IB3).cyl(c, c, 26, 2, 1, null);
+        for (let k = 0; k < 4; k++) m.box(c - 0.5 + (k % 2 ? 4 : -5), c - 0.5 + (k < 2 ? -5 : 4), 4, 1, 1, 6, IB1);
+        m.set(c, c, 27, f % 2 ? '#e55454' : '#ffd37f');
+        return m;
+      }
+      case 'hatch': {
+        iceBase(m, n);
+        m.cyl(c, c, 2, c - 2, 3, col).cyl(c, c, 5, c - 3, 1, IB3).cyl(c, c, 5, c - 5, 1, ICY);
+        m.box(1, c - 1, 2, n - 2, 2, 2, IB2);
+        return m;
+      }
+      case 'pit': {
+        m.box(0, 0, 0, n, n, 1, '#4a5a6c').box(1, 1, 0, n - 2, n - 2, 1, col).box(0, 0, 1, n, 1, 2, IB2).box(0, 0, 1, 1, n, 2, IB2);
+        return m;
+      }
+    }
+    return iceBase(m, n);
+  }
+  /** Rail piece: sleepers and two steel rails towards the connected sides (mask: 1 E, 2 S, 4 W, 8 N). */
+  V.rail = function (mask) {
+    const k = 'r' + mask;
+    let s = cache.get(k);
+    if (!s) {
+      const m = new Model(8), wood = '#6a4a2a', steel = '#a8b0c0';
+      if (!(mask & 5) && !(mask & 10)) mask = 5;
+      const arm = function (d) {
+        for (let t = 0; t < 4; t++) {
+          const a = d === 0 ? 4 + t : d === 2 ? 3 - t : null, b = d === 1 ? 4 + t : d === 3 ? 3 - t : null;
+          if (a !== null) { if (t % 2 === 0) m.box(a, 1, 0, 1, 6, 1, wood); m.set(a, 2, 1, steel); m.set(a, 5, 1, steel); }
+          else { if (t % 2 === 0) m.box(1, b, 0, 6, 1, 1, wood); m.set(2, b, 1, steel); m.set(5, b, 1, steel); }
+        }
+      };
+      for (let d = 0; d < 4; d++) if (mask & (1 << d)) arm(d);
+      m.box(2, 2, 0, 4, 4, 1, wood);
+      s = raster(m, { outline: false });
+      cache.set(k, s);
+    }
+    return s;
+  };
+  /** Heat pipe piece: copper arms towards the connected sides, a glowing hub. */
+  V.heatpipe = function (mask, hot) {
+    const k = 'h' + mask + (hot ? 1 : 0);
+    let s = cache.get(k);
+    if (!s) {
+      const m = new Model(8), cu = '#a0603a', cuL = '#d08050';
+      if (mask & 1) m.box(5, 3, 1, 3, 2, 2, cu).box(7, 3, 1, 1, 2, 2, cuL);
+      if (mask & 2) m.box(3, 5, 1, 2, 3, 2, cu).box(3, 7, 1, 2, 1, 2, cuL);
+      if (mask & 4) m.box(0, 3, 1, 3, 2, 2, cu).box(0, 3, 1, 1, 2, 2, cuL);
+      if (mask & 8) m.box(3, 0, 1, 2, 3, 2, cu).box(3, 0, 1, 2, 1, 2, cuL);
+      m.box(2, 2, 0, 4, 4, 1, '#5a3a2a').box(2, 2, 1, 4, 4, 2, cu).box(3, 3, 3, 2, 2, 1, hot ? '#ff9d5c' : '#6a4a3a');
+      s = raster(m);
+      cache.set(k, s);
+    }
+    return s;
+  };
   function shadeHex(c, f) { return CO.shade(c, f); }
   V.frames = { s_mill: 2, s_kiln: 2, s_forge: 2, s_bakery: 2, s_field: 3, s_port: 2, k_grower: 3, k_crusher: 2, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 2,
-    k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 2, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 4, refinery: 4, generator: 4, drill: 2, drill_heavy: 2, smelter: 4, assembler: 4, steelmill: 4, fabricator: 4, spaceyard: 2, lab: 4, port: 2 };
+    k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 2, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 4, refinery: 4, generator: 4, drill: 2, drill_heavy: 2, smelter: 4, assembler: 4, steelmill: 4, fabricator: 4, spaceyard: 2, lab: 4, port: 2,
+    b_boiler: 4, b_evap: 4, b_mixer: 2, b_calciner: 4, b_digester: 4, b_h2oven: 4, b_press: 4, b_arc: 2, b_liquefier: 2, b_reducer: 4, b_autoclave: 4, b_cascade: 2, b_winder: 2,
+    b_drill: 4, b_drill_heavy: 4, b_corer: 4, b_vent: 2, b_burner: 2, b_port: 2, b_cable: 2, b_airship: 2, b_airship2: 2, b_turbine: 4, b_brinepump: 2, b_geyser: 2, b_crawler_hub: 2 };
 
   const cache = new Map();
   V.building = function (type, dir, frame) {
-    if (type === 'pipe') return V.pipe(dir & 1 ? 10 : 5, null);
+    if (type === 'pipe' || BUILDINGS[type].kind === 'pipe') return V.pipe(dir & 1 ? 10 : 5, null);
     if (BUILDINGS[type].kind === 'ktube') return V.tube(5, 0);
     if (BUILDINGS[type].kind === 's_road') return V.road(type, 5);
-    const def = BUILDINGS[type], nf = V.frames[type] || 1, f = (frame || 0) % nf, d = def.fixed ? 0 : dir || 0;
+    if (BUILDINGS[type].kind === 'rail') return V.rail(5);
+    if (BUILDINGS[type].kind === 'heatpipe') return V.heatpipe(5, false);
+    const def = BUILDINGS[type], nf = V.frames[def.art || type] || V.frames[type] || 1, f = (frame || 0) % nf, d = def.fixed ? 0 : dir || 0;
     const k = 'b' + type + d + ':' + f;
     let s = cache.get(k);
     if (!s) {
       const fn = type === 'drill_heavy' ? function (fr) { return MODELS.drill(fr, true); }
-        : !MODELS[type] && def.planet === 2 ? function (fr) { return sylveModel(type, fr); } : MODELS[type];
+        : def.art ? function (fr) { return iced(MODELS[def.art](fr)); }
+        : !MODELS[type] && def.planet === 2 ? function (fr) { return sylveModel(type, fr); }
+        : !MODELS[type] && def.planet === 3 ? function (fr) { return boreeModel(type, fr); } : MODELS[type];
       s = raster(rotated(fn(f), d));
       cache.set(k, s);
     }
@@ -761,13 +946,17 @@
     }
     return s;
   };
+  // tiers 0-2: the Terre's belts; 3-7: Borée's slides (ice, polished, covered, insulated, reinforced); 8-9: lifts
+  const BELT_BED = [DARK, DARK, DARK, '#9ccbe4', '#b8e2f8', '#9ccbe4', '#9ccbe4', '#8ab8d4', '#3a3e48', '#3a3e48'];
+  const BELT_RAIL = ['#868895', '#7d8fb3', '#c9a24a', '#5a7a98', '#7a98b8', '#3a4a5c', '#efe6d2', '#3a3e4a', '#c8a040', '#8a90a0'];
+  const BELT_CHEV = ['#7a7c88', '#9fb2ee', '#e8c070', '#e0f4ff', '#ffffff', '#e0f4ff', '#e0f4ff', '#d0ecff', '#c8a040', '#ffd37f'];
   /** Belt piece: bed, side rails on the closed sides and chevrons sliding towards the output. */
   V.belt = function (tier, dir, shape, frame) {
     const k = 'L' + tier + dir + shape + ':' + frame;
     let s = cache.get(k);
     if (!s) {
-      const m = new Model(8), rail = ['#868895', '#7d8fb3', '#c9a24a'][tier], chev = ['#7a7c88', '#9fb2ee', '#e8c070'][tier];
-      m.box(0, 0, 0, 8, 8, 1, DARK);
+      const m = new Model(8), rail = BELT_RAIL[tier], chev = BELT_CHEV[tier];
+      m.box(0, 0, 0, 8, 8, 1, BELT_BED[tier]);
       for (let y = 1; y < 7; y++) for (let x = 0; x < 8; x++) {          // chevrons ">" sliding one voxel per frame
         if (((x + Math.floor(Math.abs(y - 3.5)) - frame) % 4 + 4) % 4 === 0) m.set(x, y, 0, chev);
       }
@@ -831,6 +1020,7 @@
    * (tile edges a shade darker, so the grid reads) with ore rocks and the odd boulder lying on it.
    */
   V.chunk = function (tx, ty, n) {
+    if (CO.planet(CO.world.planet).relief) return reliefChunk(tx, ty, n);
     const world = CO.world, seed = world.seed, W = CO.MAP_W, H = CO.MAP_H, P = CO.planet(world.planet);
     const N = n * VT, zmax = 3;
     const ox = 2 * N + 1, oy = 2 * zmax + 1, w = 4 * N + 2, h = 2 * N + oy + 4;
@@ -888,5 +1078,70 @@
     g.putImageData(id, 0, 0);
     return { c: c, ox: ox, oy: oy, w: w, h: h };
   };
+  /**
+   * Borée's ground: every cell at the height of its level (4 voxels a level), cliff faces where the ground
+   * steps down towards the viewer, crevasses as deep dark cuts, frozen lakes as smooth ice with cracks.
+   */
+  function reliefChunk(tx, ty, n) {
+    const world = CO.world, seed = world.seed, W = CO.MAP_W, H = CO.MAP_H, P = CO.planet(world.planet), Bo = CO.boree;
+    const N = n * VT, zmax = 13, zmin = -6;
+    const ox = 2 * N + 1, oy = 2 * zmax + 1, w = 4 * N + 2, h = 2 * N + oy + 4 - 2 * zmin;
+    const buf = new Uint32Array(w * h), list = [];
+    const floorZ = function (gx, gy) {
+      if (gx < 0 || gy < 0 || gx >= W || gy >= H) return -1;
+      return Bo.crevasse(gx, gy) ? -6 : Bo.level(gx, gy) * 4 - 1;
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const gx = tx + (x >> 3), gy = ty + (y >> 3);
+      if (gx >= W || gy >= H) continue;
+      const z = floorZ(gx, gy), crev = z === -6;
+      let col;
+      if (crev) col = CO.hash2(gx * 8 + x, gy * 8 + y, seed + 3) > 0.85 ? '#16263a' : '#0c1624';
+      else {
+        const fo = world.ore[gy * W + gx];
+        if (fo && CO.isFluidOre(fo)) { const pool = ITEMS[CO.ORE_IDS[fo]].pool; col = CO.hash2(gx * 8 + x, gy * 8 + y, seed + 77) > 0.93 ? pool[1] : pool[0]; }
+        else if (Bo.lake(gx, gy)) col = CO.hash2(gx * 8 + x, gy * 8 + y, seed + 41) > 0.96 ? '#9cc8e4' : '#d4ecfa';
+        else {
+          const pal = CO.vnoise(gx * 0.06, gy * 0.06, seed + 5) > 0.55 ? P.ground[1] : P.ground[0];
+          const base = CO.shade(pal[Math.floor(CO.hash2(gx, gy, seed) * 3)], Bo.level(gx, gy) * 0.22);
+          col = (x & 7) === 0 || (y & 7) === 0 ? CO.shade(base, -0.08) : base;
+        }
+      }
+      list.push([x + y + z, x, y, z, col]);
+      // cliff faces towards the viewer (+x and +y): down to the lower neighbour
+      const ex = (x & 7) === 7 ? floorZ(gx + 1, gy) : z, ey = (y & 7) === 7 ? floorZ(gx, gy + 1) : z;
+      const low = Math.min(ex, ey);
+      for (let k = z - 1; k > low; k--) {
+        const face = crev || k < -1 ? ((k + gx + gy) % 3 === 0 ? '#16263a' : '#1e3048') : (k + gx + gy) % 3 === 0 ? '#4a6078' : '#5a7088';
+        list.push([x + y + k, x, y, k, face]);
+      }
+    }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const gx = tx + i, gy = ty + j;
+      if (gx >= W || gy >= H || Bo.crevasse(gx, gy)) continue;
+      const ore = world.ore[gy * W + gx], z0 = Bo.level(gx, gy) * 4;
+      if (ore && CO.isFluidOre(ore)) continue;
+      if (ore) {
+        const it = ITEMS[CO.ORE_IDS[ore]], k = 2 + Math.floor(CO.hash2(gx, gy, seed + 31) * 3);
+        for (let r = 0; r < k; r++) {
+          const rx = i * 8 + 1 + Math.floor(CO.hash2(gx, gy, seed + r * 3) * 5), ry = j * 8 + 1 + Math.floor(CO.hash2(gx, gy, seed + r * 3 + 1) * 5);
+          const tall = CO.hash2(gx, gy, seed + r * 7 + 2) > 0.6 ? 2 : 1;
+          for (let dz = 0; dz < tall; dz++) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) list.push([rx + dx + ry + dy + z0 + dz, rx + dx, ry + dy, z0 + dz, it.color]);
+          if (CO.hash2(gx, gy, seed + r * 11) > 0.5) list.push([rx + ry + z0 + tall, rx, ry, z0 + tall, it.accent || it.color]);
+        }
+      } else if (!Bo.lake(gx, gy) && CO.hash2(gx, gy, seed + 99) > 0.94) {          // snow drifts and ice blocks
+        const rx = i * 8 + 2 + Math.floor(CO.hash2(gx, gy, seed + 7) * 3), ry = j * 8 + 2 + Math.floor(CO.hash2(gx, gy, seed + 8) * 3);
+        const c = CO.hash2(gx, gy, seed + 9) > 0.5 ? '#eef6fc' : P.boulder;
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 3; dx++) list.push([rx + dx + ry + dy + z0, rx + dx, ry + dy, z0, c]);
+      }
+    }
+    list.sort(function (a, b) { return a[0] - b[0] || a[3] - b[3]; });
+    for (let i = 0; i < list.length; i++) paintVoxel(buf, w, list[i][1], list[i][2], list[i][3], list[i][4], ox, oy);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), id = g.createImageData(w, h);
+    new Uint32Array(id.data.buffer).set(buf);
+    g.putImageData(id, 0, 0);
+    return { c: c, ox: ox, oy: oy, w: w, h: h };
+  }
   V.clear = function () { cache.clear(); };
 })(window.CO = window.CO || {});

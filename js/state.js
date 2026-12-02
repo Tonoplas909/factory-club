@@ -173,7 +173,9 @@
   /** How many crafts of `rec` one machine runs at once: a crucible's batch, a crystalliser's pods, else 1. */
   CO.machineMult = function (rec) { const d = CO.BUILDINGS[rec.machine]; return d.mode === 'kiln' ? d.batch : d.mode === 'grower' ? d.slots : 1; };
   /** `item` per second made by one machine running `rec` without a break (a crystalliser: at night). */
-  CO.machineRate = function (rec, item) { return rec.out[item] * CO.machineMult(rec) / CO.craftTime(rec); };
+  CO.machineRate = function (rec, item) { return (rec.out[item] || (rec.fout && rec.fout[item]) || 0) * CO.machineMult(rec) / CO.craftTime(rec); };
+  /** Main product of a recipe: its first item, or its first fluid (Borée's boiler only makes steam). */
+  CO.recOut = function (rec) { return Object.keys(rec.out)[0] || Object.keys(rec.fout || {})[0] || rec.id; };
   /** Short French note on how a machine of `rec` works, or ''. */
   CO.machineNote = function (rec) {
     const d = CO.BUILDINGS[rec.machine];

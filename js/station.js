@@ -300,6 +300,55 @@
     R(s, '#2a4a2a', 0, 80, 60, 12); R(s, '#3a5a32', 10, 76, 30, 6);
     disc(s, '#f0e8d0', 160, 18, 7); disc(s, '#c8c0e0', 176, 30, 3);
   }
+  // ---- Borée: a drilling camp on the ice shelf, seen in cross-section down to the hidden ocean (192×128)
+  const IW = '#e8f4fc', IL = '#b8d4e8', IM = '#8aa8c4', ID = '#5a7a98', SHELF = 72, SEA = 112;
+  function bCamp(g) {
+    [[18, 0], [36, 2]].forEach(function (q) { disc(g, IM, q[0] + 8, SHELF - 2, 9); disc(g, IW, q[0] + 8, SHELF - 2, 8); R(g, '#c8d8e8', q[0], SHELF - 2, 17, 3); R(g, '#3a4a5c', q[0] + 6 + q[1], SHELF - 6, 4, 5); });
+    R(g, '#5a6e84', 12, SHELF - 22, 1, 20); R(g, '#e55454', 13, SHELF - 22, 7, 4);
+  }
+  function bPlant(g) {
+    R(g, '#3a4a5c', 56, SHELF - 18, 30, 18); R(g, '#5a6e84', 57, SHELF - 17, 28, 3); R(g, '#ff9d5c', 60, SHELF - 10, 6, 4);
+    R(g, '#4a4a50', 76, SHELF - 30, 4, 12); R(g, '#4a4a50', 68, SHELF - 26, 4, 8); disc(g, IW, 78, SHELF - 34, 3); disc(g, IW, 81, SHELF - 38, 2);
+  }
+  function bFoundry(g) {
+    line(g, '#c0c8d8', 92, SHELF, 100, 18, 2); line(g, '#c0c8d8', 108, SHELF, 100, 18, 2);
+    for (let y = 26; y < SHELF; y += 9) { const w = (y - 18) * 8 / 54; line(g, '#8a96aa', 100 - w, y, 100 + w, y, 1); }
+    R(g, '#8a96aa', 96, 16, 9, 3); R(g, '#7fe8ff', 99, 13, 3, 3);
+  }
+  function bCarbide(g) {
+    R(g, '#22303e', 99, SHELF, 3, 26); R(g, '#3a3e4a', 97, SHELF + 26, 7, 4); R(g, '#ffd37f', 98, SHELF + 30, 5, 2);
+  }
+  function bBeyond(g, solid, t) {
+    R(g, ID, 176, 40, 16, SHELF - 40); R(g, IM, 176, 40, 16, 3);
+    line(g, '#4a5060', 100, 20, 184, 40, 1);
+    const k = solid ? ((t || 0) * 0.15) % 1 : 0.5, x = Math.round(100 + 84 * k), y = Math.round(20 + 20 * k);
+    R(g, '#22303e', x, y, 1, 3); R(g, '#e55454', x - 3, y + 3, 7, 5);
+  }
+  function bCryo(g, solid, t) {
+    const glow = solid ? (Math.floor((t || 0) * 2) % 2 ? '#7fe8ff' : '#5ac8f0') : '#7fe8ff';
+    [124, 140].forEach(function (x) { R(g, '#3a5a8a', x, SHELF - 24, 12, 24); R(g, IW, x, SHELF - 24, 12, 3); R(g, glow, x + 3, SHELF - 16, 6, 10); });
+    R(g, '#5a6e84', 108, SHELF - 6, 16, 2);
+  }
+  function bProbe(g, solid, t) {
+    R(g, '#22303e', 99, SHELF + 30, 3, SEA - SHELF - 30);
+    const y = SEA + 4 + (solid ? Math.round(Math.sin((t || 0) * 2) * 2) : 0);
+    R(g, '#c8d4e4', 96, y, 9, 6); R(g, '#ff8a4a', 98, y + 6, 5, 2);
+    if (solid) { g.globalAlpha = 0.35; disc(g, '#7fe8ff', 100, y + 3, 8); g.globalAlpha = 1; }
+  }
+  const B_SPOTS = [[40, 118], [150, 120], [70, 122], [126, 116]];
+  function bExtension(g, n) {                  // more probes lighting up the ocean
+    const s = B_SPOTS[(n - 1) % B_SPOTS.length];
+    R(g, '#c8d4e4', s[0], s[1], 5, 3); R(g, '#7fe8ff', s[0] + 1, s[1] + 3, 3, 1);
+  }
+  function boreeBackground(s) {                // a polar night with an aurora over the ice shelf, the ocean far below
+    for (let y = 0; y < SHELF; y++) R(s, y < 24 ? '#0e1630' : y < 50 ? '#16224a' : '#24345e', 0, y, W, 1);
+    for (let k = 0; k < 40; k++) R(s, '#ffffff', (k * 53) % W, (k * 29) % 50, 1, 1);
+    for (let x = 0; x < W; x++) { const y = 18 + Math.round(Math.sin(x * 0.05) * 6); s.globalAlpha = 0.35; R(s, '#5affb0', x, y, 1, 7); s.globalAlpha = 0.18; R(s, '#7fe8ff', x, y + 7, 1, 6); }
+    s.globalAlpha = 1;
+    R(s, IL, 0, SHELF, W, SEA - SHELF); R(s, IW, 0, SHELF, W, 2);
+    for (let y = SHELF + 6; y < SEA; y += 7) R(s, '#a8c8e0', 0, y, W, 1);
+    R(s, '#123a6a', 0, SEA, W, H - SEA); for (let k = 0; k < 20; k++) R(s, '#2a5a9a', (k * 41) % W, SEA + 3 + (k * 7) % 12, 5, 1);
+  }
   const SETS = [
     { funcs: [partFrame, partHabitat, partPower, partHull, partDock, partSolar, partLab, partRing,
       partAntenna, partRadiator, partEngines, partCargo, partReactor, partShield, partGarden, partLaunch],
@@ -307,7 +356,9 @@
     { funcs: [kAnchor, kDorms, kGrid, kFrame, kMirrors, kDomes, kQuarter, kIring, kEngines, kBrain, kCore, kOpen],
       order: [4, 11, 3, 7, 2, 0, 1, 5, 6, 8, 9, 10], ext: kExtension, spots: K_SPOTS.length, bg: keoraBackground, bob: false },
     { funcs: [sQuay, sDock, sKeel, sHull, sHold, sMasts, sSails, sCabins, sCharts, sPantry, sCrew, sLaunch],
-      order: [0, 1, 2, 3, 4, 7, 8, 9, 10, 5, 6, 11], ext: sExtension, spots: S_SPOTS.length, bg: sylveBackground, bob: true }
+      order: [0, 1, 2, 3, 4, 7, 8, 9, 10, 5, 6, 11], ext: sExtension, spots: S_SPOTS.length, bg: sylveBackground, bob: true },
+    { funcs: [bCamp, bPlant, bFoundry, bCarbide, bBeyond, bCryo, bProbe],
+      order: [3, 6, 0, 1, 2, 5, 4], ext: bExtension, spots: B_SPOTS.length, bg: boreeBackground, bob: false }
   ];
   let tmp = null;
   const backs = [];

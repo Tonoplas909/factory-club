@@ -46,12 +46,14 @@
   Rn.ledColor = function (b) {
     if (b.paused) return '#7a7a80';
     if (b.kind === 'lab') return !CO.state.research ? '#ffb347' : b.pw > 0 ? '#84f491' : NOPOWER;
-    if (b.kind === 'generator') return b.status === 'work' ? '#84f491' : b.status === 'nofuel' ? '#e55454' : '#ffb347';
+    if (b.kind === 'generator') return b.status === 'work' ? '#84f491' : b.status === 'nofuel' || b.status === 'nosteam' ? '#e55454' : '#ffb347';
+    if (b.noheat || b.toowarm) return '#ff7a3a';
+    if (b.status === 'storm' || b.status === 'nogas' || b.status === 'hotpath') return '#ffb347';
     return b.status === 'work' ? '#84f491' : b.status === 'blocked' ? '#e55454' : b.status === 'nopower' ? NOPOWER : '#ffb347';
   };
   /** Does `b` stand still for lack of power? (gets the blinking bolt badge) */
   Rn.noPower = function (b) {
-    if (!b.def.power || b.site) return false;
+    if (!b.def.power || b.site || b.noheat || b.toowarm) return false;
     if (b.kind === 'lab') return !!CO.state.research && !(b.pw > 0);
     return b.status === 'nopower';
   };
@@ -157,6 +159,47 @@
     let m = 0;
     for (let d = 0; d < 4; d++) { const o = world.at(b.x + DX[d], b.y + DY[d]); if (o && o.kind === 's_road') m |= 1 << d; }
     return m || 5;
+  };
+  /** Borée: sides where a rail (or a heat pipe) meets another of its kind, or a building it serves. */
+  Rn.railMask = function (b) {
+    let m = 0;
+    for (let d = 0; d < 4; d++) { const o = world.at(b.x + DX[d], b.y + DY[d]); if (o && (o.kind === 'rail' || (o.kind === 'driver' && o.def.rail))) m |= 1 << d; }
+    return m || 5;
+  };
+  Rn.heatMask = function (b) {
+    let m = 0;
+    for (let d = 0; d < 4; d++) { const o = world.at(b.x + DX[d], b.y + DY[d]); if (o && !o.site && (o.kind === 'heatpipe' || o.kind === 'heat_src' || o.def.heat)) m |= 1 << d; }
+    return m || 5;
+  };
+  /** Show where the heat melts slides? (placing a slide, a hot or a cold building, or inspecting one) */
+  Rn.showHeat = function (ov) {
+    if (!CO.planet(world.planet).relief) return false;
+    const I = CO.input.get(), heat = function (d) { return !!(d && (d.slide || d.hot || d.cold || d.coldOnly)); };
+    if (I.tool === 'build' && heat(CO.BUILDINGS[I.buildType])) return true;
+    const ins = I.inspected;
+    return !!(ins && !ins.dead && heat(ins.def)) || !!(ov && ov.hover && heat(ov.hover.def));
+  };
+  /** Blinking badge on a Borée machine: a flame (no heat) or a red thermometer (too warm for a cold machine). */
+  Rn.heatBadge = function (x, y, s, time, warm) {
+    if (Math.floor(time * 2.5) % 3 === 2) return;
+    x = Math.round(x); y = Math.round(y); s = Math.round(s);
+    ctx.fillStyle = OUT; ctx.fillRect(x - s / 2 - 1, y - s / 2 - 1, s + 2, s + 2);
+    ctx.fillStyle = warm ? '#5a1f1f' : '#2a3a5a'; ctx.fillRect(x - s / 2, y - s / 2, s, s);
+    if (warm) { ctx.fillStyle = '#ff5a3a'; ctx.fillRect(x - s * 0.1, y - s * 0.38, s * 0.2, s * 0.56); ctx.beginPath(); ctx.arc(x, y + s * 0.22, s * 0.18, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.fillStyle = '#ff9d5c'; ctx.beginPath(); ctx.moveTo(x, y - s * 0.4); ctx.quadraticCurveTo(x + s * 0.35, y, x, y + s * 0.38); ctx.quadraticCurveTo(x - s * 0.35, y, x, y - s * 0.4); ctx.fill(); }
+  };
+  /** Borée: falling snow over the whole screen while a storm blows (and a few flakes just before). */
+  const flakes = [];
+  Rn.drawStorm = function (time) {
+    const B = CO.boree, info = B.stormInfo(), k = B.storm ? Math.min(1, (B.STORM_LEN - info.left) / 4, info.left / 4) : 0;
+    if (k <= 0) return;
+    if (!flakes.length) { const rnd = CO.rng(91); for (let i = 0; i < 260; i++) flakes.push({ x: rnd(), y: rnd(), v: 0.4 + rnd() * 0.8, s: 1 + Math.floor(rnd() * 3) }); }
+    ctx.fillStyle = 'rgba(190,212,236,' + (0.28 * k).toFixed(3) + ')'; ctx.fillRect(0, 0, cw, ch);
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i], x = ((f.x + time * 0.25 * f.v) % 1) * cw, y = ((f.y + time * 0.45 * f.v) % 1) * ch, sz = (f.s + 1) * dpr;
+      ctx.fillStyle = 'rgba(40,60,90,' + (0.35 * k).toFixed(3) + ')'; ctx.fillRect(Math.round(x) + 1, Math.round(y) + 1, sz, sz);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * k).toFixed(3) + ')'; ctx.fillRect(Math.round(x), Math.round(y), sz, sz);
+    }
   };
   /** Sides a pipe connects to: 1 E, 2 S, 4 W, 8 N. */
   Rn.pipeMask = function (b) {
@@ -328,7 +371,11 @@
         spr = sprites.pipe(Rn.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null);
       } else if (b.kind === 'ktube') {
         spr = sprites.tube(Rn.tubeMask(b), Rn.tubeGlow(b));
-      } else if (b.kind === 'driver') {
+      } else if (b.kind === 'rail') {
+        spr = sprites.rail(Rn.railMask(b));
+      } else if (b.kind === 'heatpipe') {
+        spr = sprites.heatpipe(Rn.heatMask(b), !!(b.hnet && b.hnet.supply > 0));
+      } else if (b.kind === 'driver' && !CO.sim.lineKind(b)) {
         spr = sprites.building(b.type, b.dir, 1);         // base only: the barrel is drawn aimed at the target
       } else {
         const nf = sprites.frames[b.type] || 1;
@@ -344,7 +391,9 @@
         continue;
       }
       ctx.drawImage(spr, 0, 0, spr.width, spr.height, px, py, b.w * ts, b.h * ts);
+      if (b.melted) { ctx.fillStyle = 'rgba(63,143,224,0.55)'; ctx.fillRect(px + ts * 0.1, py + ts * 0.1, ts * 0.8, ts * 0.8); }
     }
+    if (CO.planet(world.planet).relief) drawCablesTop();
 
     // tunnel links
     ctx.save(); ctx.setLineDash([ts * 0.12, ts * 0.12]); ctx.strokeStyle = 'rgba(255,211,127,0.6)'; ctx.lineWidth = Math.max(1, ts / 14);
@@ -421,6 +470,22 @@
           const need = CO.TECHS[CO.state.research].cost; let n = 0;
           for (const id in need) if ((CO.state.researchProg[id] || 0) < need[id]) drawIcon(id, px + ts * (0.5 + n++ * 0.45), py + b.h * ts - ts * 0.4, ts * 0.38);
         }
+      } else if (k === 'driver' && CO.sim.lineKind(b)) {           // Borée: stations, masts and tubes (no barrel)
+        if (!CO.sim.driverTarget(b)) drawArrowOut(b);
+        const f = b.q.length / b.def.capacity, s = Math.max(3, Math.round(ts * 0.16));
+        ctx.fillStyle = OUT; ctx.fillRect(px + ts * 0.3, py + b.h * ts - ts * 0.2, b.w * ts - ts * 0.6, Math.max(2, ts * 0.09));
+        ctx.fillStyle = f > 0.9 ? '#e55454' : '#7fe8ff'; ctx.fillRect(px + ts * 0.3, py + b.h * ts - ts * 0.2, (b.w * ts - ts * 0.6) * f, Math.max(2, ts * 0.09));
+        ctx.fillStyle = OUT; ctx.fillRect(px + ts * 0.12 - 1, py + ts * 0.12 - 1, s + 2, s + 2);
+        ctx.fillStyle = Rn.ledColor(b); ctx.fillRect(px + ts * 0.12, py + ts * 0.12, s, s);
+      } else if (k === 'heat_src') {
+        const s = Math.max(3, Math.round(ts * 0.16));
+        ctx.fillStyle = OUT; ctx.fillRect(px + ts * 0.12 - 1, py + ts * 0.12 - 1, s + 2, s + 2);
+        ctx.fillStyle = b.status === 'work' ? '#84f491' : b.status === 'nofuel' ? '#e55454' : '#ffb347'; ctx.fillRect(px + ts * 0.12, py + ts * 0.12, s, s);
+        if (b.def.fuel) {
+          const f = b.fuel / CO.boree.FUEL_CAP;
+          ctx.fillStyle = OUT; ctx.fillRect(px + ts * 0.3, py + b.h * ts - ts * 0.2, b.w * ts - ts * 0.6, Math.max(2, ts * 0.09));
+          ctx.fillStyle = '#ff9d5c'; ctx.fillRect(px + ts * 0.3, py + b.h * ts - ts * 0.2, (b.w * ts - ts * 0.6) * f, Math.max(2, ts * 0.09));
+        }
       } else if (k === 'driver') {
         const tg = CO.sim.driverTarget(b);
         if (!tg) drawArrowOut(b);                    // receivers unload through their front
@@ -464,6 +529,7 @@
         }
       }
       if (Rn.noPower(b)) Rn.bolt(cx, cy, Math.max(8, ts * 0.5), time);
+      if (b.noheat || b.toowarm) Rn.heatBadge(cx, cy, Math.max(8, ts * 0.5), time, b.toowarm);
       if (b.lvl > 1) Rn.levelBadge(px + ts * 0.08, py + b.h * ts - ts * 0.08, b.lvl, ts);
     }
     drawWiresTop();
@@ -492,6 +558,7 @@
     }
 
     if (ov) drawOverlay(ov, time);
+    if (CO.planet(world.planet).relief) Rn.drawStorm(time);
   };
 
   // ------------------------------------------------------------ builders
@@ -603,6 +670,14 @@
       const d = ds[i], cx = ox + d.x * ts, cy = oy + d.y * ts - ts * 0.4 + Math.sin(time * 6 + i) * u;
       if (cx < -ts || cy < -ts || cx > cw + ts || cy > ch + ts) continue;
       if (d.idle) continue;                            // parked drones sit inside the hub
+      if (d.ground) {                                  // Borée's crawlers: a tracked cart on the ground
+        const gx = ox + d.x * ts, gy = oy + d.y * ts;
+        ctx.fillStyle = OUT; ctx.fillRect(gx - u * 4, gy - u * 3, u * 8, u * 6);
+        ctx.fillStyle = '#3a3e48'; ctx.fillRect(gx - u * 4, gy - u * 3, u * 8, u * 1.5); ctx.fillRect(gx - u * 4, gy + u * 1.5, u * 8, u * 1.5);
+        ctx.fillStyle = '#e8a040'; ctx.fillRect(gx - u * 3, gy - u * 1.5, u * 6, u * 3);
+        if (d.item) drawIcon(d.item, gx, gy, ts * 0.3);
+        continue;
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(cx - u * 3, oy + d.y * ts + u * 2, u * 6, u * 1.5);
       if (d.item) drawIcon(d.item, cx, cy + u * 4, ts * 0.32);
       ctx.fillStyle = OUT; ctx.fillRect(cx - u * 3, cy - u * 1.5, u * 6, u * 3);
@@ -740,6 +815,8 @@
       if ((b.kind !== 'driver' && b.kind !== 'krelay') || !b.target) continue;
       const tg = b.kind === 'krelay' ? CO.tubes.relayTarget(b) : CO.sim.driverTarget(b);
       if (!tg) continue;
+      const line = b.kind === 'driver' ? CO.sim.lineKind(b) : null;
+      if (line === 'cable' || line === 'rail') continue;
       const hot = ov && (ov.hover === b || ov.hover === tg || ov.selected.indexOf(b) >= 0 || ov.selected.indexOf(tg) >= 0);
       const a = centre(b), c = centre(tg);
       ctx.strokeStyle = b.kind === 'krelay' ? (hot ? 'rgba(94,240,255,0.85)' : 'rgba(94,240,255,0.35)') : hot ? 'rgba(255,211,127,0.75)' : 'rgba(255,211,127,0.22)';
@@ -747,10 +824,43 @@
     }
     ctx.restore();
   }
+  /** Borée: cables between cable car stations, seen from above. */
+  function drawCablesTop() {
+    const list = world.list;
+    ctx.save(); ctx.lineWidth = Math.max(1, ts / 16);
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (b.kind !== 'driver' || !b.def.cable || !b.target) continue;
+      const tg = CO.sim.driverTarget(b);
+      if (!tg) continue;
+      const a = centre(b), c = centre(tg);
+      ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(2, ts / 9); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+      ctx.strokeStyle = '#9aa4b8'; ctx.lineWidth = Math.max(1, ts / 16); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  /** Borée's lines seen from above: wagon, cable car, airship, capsule. */
+  function drawLineShotTop(s) {
+    const k = Math.min(1, s.t / s.dur), u = Math.max(1, ts / 16);
+    let x, y;
+    if (s.line === 'rail' && s.path) { const q = CO.boree.pathPoint(s.path, k); x = ox + q.x * ts; y = oy + q.y * ts; }
+    else { const a = centre(s.from), c = centre(s.to); x = a[0] + (c[0] - a[0]) * k; y = a[1] + (c[1] - a[1]) * k; }
+    if (s.line === 'air') {
+      ctx.fillStyle = OUT; ctx.beginPath(); ctx.ellipse(x, y, ts * 0.9 + u, ts * 0.35 + u, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = s.from.def.gas && s.from.def.gas.helium ? '#c8b8f0' : '#e8dcc8'; ctx.beginPath(); ctx.ellipse(x, y, ts * 0.9, ts * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (s.line === 'pneu') {
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#7fe8ff'; ctx.fillRect(Math.round(x - u * 2), Math.round(y - u * 2), u * 4, u * 4); ctx.globalAlpha = 1; return;
+    } else {
+      ctx.fillStyle = OUT; ctx.fillRect(Math.round(x - u * 5), Math.round(y - u * 4), u * 10, u * 8);
+      ctx.fillStyle = s.line === 'cable' ? '#e55454' : '#8a6a4a'; ctx.fillRect(Math.round(x - u * 4), Math.round(y - u * 3), u * 8, u * 6);
+    }
+    drawIcon(s.items[0], x, y, ts * 0.3);
+  }
   /** Volleys in flight: a glowing slug with a short trail, carrying the icon of its first item. */
   function drawShots(time) {
     const shots = CO.sim.shots;
     for (let i = 0; i < shots.length; i++) {
+      if (shots[i].line) { drawLineShotTop(shots[i]); continue; }
       const s = shots[i], a = centre(s.from), c = centre(s.to), k = Math.min(1, s.t / s.dur);
       const arc = Math.sin(k * Math.PI) * ts * 0.6;                 // slight ballistic lift
       for (let j = 3; j >= 0; j--) {
@@ -782,6 +892,20 @@
 
   function drawOverlay(ov, time) {
     const lw = Math.max(2, Math.round(ts / 12));
+    if (Rn.showHeat(ov)) {                            // Borée: where slides melt (red) and cold machines stop (orange)
+      const ins = CO.input.get().inspected, c = ov.cursorCell || (ov.ghosts[0] ? { x: ov.ghosts[0].x, y: ov.ghosts[0].y } : null) || (ov.hover ? { x: ov.hover.x, y: ov.hover.y } : null) || (ins && !ins.dead ? { x: ins.x, y: ins.y } : null);
+      if (c) {
+        CO.boree.warm(c.x, c.y);
+        const f = CO.boree.field, R = 16;
+        for (let y = c.y - R; y <= c.y + R; y++) for (let x = c.x - R; x <= c.x + R; x++) {
+          if (x < 0 || y < 0 || x >= world.W || y >= world.H) continue;
+          const v = f[y * world.W + x];
+          if (!v) continue;
+          ctx.fillStyle = v === 2 ? 'rgba(255,90,60,0.25)' : 'rgba(255,170,60,0.13)';
+          ctx.fillRect(ox + x * ts, oy + y * ts, ts, ts);
+        }
+      }
+    }
     drawZonesTop(ov);
     const hr = Rn.hubRange(ov);
     if (hr) {
