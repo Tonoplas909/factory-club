@@ -299,11 +299,15 @@
       }
       return (b.down ? 2.5 : 1) * (B.storm && !d.covered ? 0.5 : 1);
     }
-    if (d.lift) {
-      if (!b.items.length) { b.nosteam = false; return 1; }
-      const need = d.steam * dt, got = CO.fluid.take(b, 'steam', need);
-      b.nosteam = got < need * 0.5;
-      return need > 0 ? got / need : 1;
+    if (d.lift) {                                   // steam only to climb; without it, by hand at a quarter of the speed
+      if (b.slopeVer !== world.version) {
+        b.slopeVer = world.version;
+        b.climb = B.level(b.x + DX[b.dir], b.y + DY[b.dir]) > B.level(b.x, b.y);
+      }
+      if (!b.items.length || !b.climb) { b.nosteam = false; return 1; }
+      const need = d.steam * dt, got = CO.fluid.take(b, 'steam', need), f = need > 0 ? got / need : 1;
+      b.nosteam = f < 0.5;
+      return 0.25 + 0.75 * f;
     }
     return 1;
   };

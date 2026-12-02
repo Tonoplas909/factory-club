@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 28, date: '2 décembre 2026', title: 'Borée : un début de partie jouable', items: [
+      'Les machines chaudes (fours, évaporateurs, chaudières) et les captages ne font plus fondre que les glissières qui les longent, collées à elles (2 cases pour le four à arc, au lieu de 2 et 4). Les glissières qui y entrent ou partent de leur sortie ne fondent toujours pas.',
+      'Les machines froides doivent être à plus de 2 cases d’une machine chaude (au lieu de 3).',
+      'Les monte-charges et les norias ne consomment plus rien à plat. Pour monter, la vapeur les fait aller quatre fois plus vite, mais sans vapeur ils montent quand même, à la manivelle.'
+    ] },
     { v: 27, date: '2 décembre 2026', title: 'Borée : plus de gel, tout testé de bout en bout, et les pièges du début corrigés', items: [
       'Le jeu ne gèle plus : avant, une seule erreur arrêtait l’image pour de bon. Maintenant le jeu continue, et un message montre l’erreur (à m’envoyer si elle revient). Dézoomer ne fait plus ramer non plus : le sol se dessine petit à petit, au plus 10 ms par image.',
       'Les glissières qui entrent dans une machine chaude, ou qui partent de sa sortie, ne fondent plus : seules celles qui passent à côté fondent. Avant, on ne pouvait ni alimenter ni vider un four sans glissière isolée.',
