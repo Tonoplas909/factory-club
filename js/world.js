@@ -291,7 +291,7 @@
       } else if (def.kind === 'drill' && this.countOre(x, y, def.w, def.h).n === 0) return { ok: false, reason: 'Doit couvrir un gisement' };
       if (def.kind === 'pump' && this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n === 0)
         return { ok: false, reason: 'Doit couvrir ' + CO.ITEMS[def.fluid].where };
-      if (CO.boree && def.planet === 3) { const why = CO.boree.check(def, x, y, dir); if (why) return { ok: false, reason: why }; }
+      if (CO.boree && def.planet === 3 && !this.restoring) { const why = CO.boree.check(def, x, y, dir); if (why) return { ok: false, reason: why }; }
       const replace = replaces[0] || null;
       if (replaces.length === 1 && def.w === 1 && def.h === 1 && replace.type === type && (replace.dir === dir || def.nodir)) return { ok: false, same: true, reason: 'Déjà posé' };
       return { ok: true, replace: replace, replaces: replaces };
@@ -448,7 +448,10 @@
       if (b.kind === 'launch_pad' && (b.parts || b.payload)) { o.rp = b.parts; o.pl = b.payload; o.ph = b.phase; o.pt = Math.round(b.t * 100) / 100; }
       if (b.site) o.s = Math.round(b.site.p * 100) / 100;          // seconds of work already spent on the site
       if (b.site && !b.site.paid) o.g = 1;                          // ghost: not paid yet
-      if (b.items && b.items.length) o.i = b.items.map(function (it) { return [it.t, Math.round(it.p * 100) / 100, it.f]; });
+      if (b.items && b.items.length) o.i = b.items.map(function (it) { return it.a > 0 ? [it.t, Math.round(it.p * 100) / 100, it.f, Math.round(it.a)] : [it.t, Math.round(it.p * 100) / 100, it.f]; });
+      if ((b.kind === 'router' || b.kind === 'unloader') && b.slot !== null) o.sl = [b.slot, Math.round(b.slotA || 0)];
+      if (b.kind === 'junction' && b.slots.some(function (t) { return t !== null; })) o.sl = b.slots.slice();
+      if (b.release) o.rl = 1;
       if (b.q && b.q.length) o.q = b.q.slice();
       if (b.kind === 'drone_requester' && CO.drones) {   // what drones are carrying to it is saved into it
         const fly = CO.drones.inFlightTo(b);
@@ -471,6 +474,7 @@
         if (b.def.mode === 'kiln') { o.ht = Math.round(b.heat); if (b.crafting) { o.kb = b.batchN; o.kp = Math.round(b.prog * 100) / 100; } }
         if (b.slots && b.slots.length) o.gs = b.slots.map(function (sl) { return [sl.r, Math.round(sl.p * 100) / 100]; });
         if (b.wear > 0) o.wr = b.wear;
+        if (b.crafting && b.recipe && !b.def.mode) o.cp = Math.round(b.prog * 100) / 100;   // the batch under way
       }
       if (b.kind === 'drill' && b.out.length) o.ob = b.out.slice();
       return o;
@@ -502,7 +506,12 @@
           b.res = Math.max(0, Math.min(b.def.beds, o.hr | 0)); b.water = Math.max(0, o.hw | 0); b.food = {};
           if (o.hf && typeof o.hf === 'object') for (const k in o.hf) if (CO.ITEMS[k] && CO.ITEMS[k].food) b.food[k] = Math.max(0, o.hf[k] | 0);
         }
-        if (o.i && b.items) b.items = o.i.filter(function (a) { return CO.ITEMS[a[0]]; }).map(function (a) { return { t: a[0], p: a[1], f: a[2] }; });
+        if (o.i && b.items) b.items = o.i.filter(function (a) { return CO.ITEMS[a[0]]; }).map(function (a) { return a[3] > 0 ? { t: a[0], p: a[1], f: a[2], a: a[3] } : { t: a[0], p: a[1], f: a[2] }; });
+        if (Array.isArray(o.sl)) {                                    // what a router, a grappin or a crossing holds
+          if ((b.kind === 'router' || b.kind === 'unloader') && CO.ITEMS[o.sl[0]]) { b.slot = o.sl[0]; if (o.sl[1] > 0) b.slotA = o.sl[1]; }
+          if (b.kind === 'junction') for (let d = 0; d < 4; d++) b.slots[d] = CO.ITEMS[o.sl[d]] ? o.sl[d] : null;
+        }
+        if (o.rl && b.def.batch) b.release = true;
         if (o.q && b.q) b.q = o.q.filter(function (t) { return CO.ITEMS[t]; });
         if (o.q && b.kq) b.kq = o.q.filter(function (t) { return CO.ITEMS[t] && !CO.ITEMS[t].fluid; });
         if (b.kind === 'kaccu') b.charge = CO.clamp(Number(o.ch) || 0, 0, b.def.capacity);
@@ -520,6 +529,7 @@
           if (o.kb > 0 && b.recipe) { b.batchN = Math.min(b.def.batch, o.kb | 0); b.prog = Math.max(0, Number(o.kp) || 0); b.crafting = true; }
         }
         if (b.slots && Array.isArray(o.gs)) b.slots = o.gs.filter(function (a) { return Array.isArray(a) && CO.RECIPES[a[0]]; }).slice(0, b.def.slots).map(function (a) { return { r: a[0], p: Math.max(0, Number(a[1]) || 0) }; });
+        if (b.kind === 'machine' && b.recipe && !b.def.mode && o.cp >= 0) { b.crafting = true; b.prog = Math.min(CO.RECIPES[b.recipe].time, Number(o.cp) || 0); }
         if (b.def.catUses) b.wear = CO.clamp(o.wr | 0, 0, b.def.catUses);
       }
     }

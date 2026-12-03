@@ -178,6 +178,33 @@
    * building has insulated ports: the slides that lead into it, and those that carry its output away, do
    * not melt (followed along the line up to `hot` pieces); a slide that only passes by melts (B.melted).
    */
+  /** Where a slide, a router or a crossing may hand its items on. */
+  function nexts(o) {
+    const at = function (d) { return world.at(o.x + DX[d], o.y + DY[d]); };
+    if (o.kind === 'belt') return [at(o.dir)];
+    if (o.kind === 'router') return [at(o.dir), at((o.dir + 3) & 3), at((o.dir + 1) & 3)];
+    return [at(0), at(1), at(2), at(3)];
+  }
+  function splits(o) { return !!o && !o.site && (o.kind === 'router' || o.kind === 'junction'); }
+  /** Marks in `out` the first `left` slides of an output line starting at `o` (through routers and crossings). */
+  function carry(o, left, out, guard) {
+    if (guard <= 0 || (!isSlide(o) && !splits(o))) return;
+    if (isSlide(o)) { if (left <= 0) return; out.add(o); left--; }
+    const nx = nexts(o);
+    for (let i = 0; i < nx.length; i++) if (nx[i] && nx[i] !== o && !out.has(nx[i])) carry(nx[i], left, out, guard - 1);
+  }
+  /** Does the line from slide `o` lead into `b` within `left` more slides (through routers and crossings)? */
+  function feeds(o, b, left, guard) {
+    const nx = nexts(o);
+    if (nx.indexOf(b) >= 0) return true;
+    if (guard <= 0) return false;
+    for (let i = 0; i < nx.length; i++) {
+      const n = nx[i];
+      if (n === o) continue;
+      if (isSlide(n) ? left > 0 && feeds(n, b, left - 1, guard - 1) : splits(n) && feeds(n, b, left, guard - 1)) return true;
+    }
+    return false;
+  }
   function rebuildField() {
     fieldVer = world.version;
     const f = B.field, list = world.list, melted = B.melted;
@@ -186,15 +213,7 @@
       const b = list[n], hot = b.def.hot;
       if (!hot || b.site) continue;
       const r = hot + 1, out = new Set();
-      if (!b.def.nodir && b.fc) for (let i = 0; i < b.fc.length; i += 2) {          // its output lines
-        let cur = world.at(b.fc[i], b.fc[i + 1]);
-        for (let k = 0; k < hot && isSlide(cur); k++) {
-          out.add(cur);
-          const nx = world.at(cur.x + DX[cur.dir], cur.y + DY[cur.dir]);
-          if (nx === cur) break;
-          cur = nx;
-        }
-      }
+      if (!b.def.nodir && b.fc) for (let i = 0; i < b.fc.length; i += 2) carry(world.at(b.fc[i], b.fc[i + 1]), hot, out, 8);   // its output lines
       for (let y = b.y - r; y < b.y + b.h + r; y++) for (let x = b.x - r; x < b.x + b.w + r; x++) {
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const dx = Math.max(b.x - x, 0, x - (b.x + b.w - 1)), dy = Math.max(b.y - y, 0, y - (b.y + b.h - 1));
@@ -203,14 +222,7 @@
         if (!near) continue;
         const s = world.at(x, y);
         if (!isSlide(s) || s.def.insulated || out.has(s)) continue;
-        let cur = s, feeds = false;                                               // a line leading into it
-        for (let k = 0; k <= hot && cur; k++) {
-          const nx = world.at(cur.x + DX[cur.dir], cur.y + DY[cur.dir]);
-          if (nx === b) { feeds = true; break; }
-          if (!isSlide(nx)) break;
-          cur = nx;
-        }
-        if (!feeds) melted.add(s);
+        if (!feeds(s, b, hot, 8)) melted.add(s);                                  // (a line leading into it does not)
       }
     }
   }

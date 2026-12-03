@@ -1020,6 +1020,7 @@
     if (CO.render.noPower(b)) return pill('off', b.net ? 'Réseau sans puissance' : 'Pas de courant');
     if (b.kind === 'belt' && b.melted) return pill('bad', 'Fondue : trop près d’une machine chaude');
     if (b.kind === 'belt' && b.def.lift && b.nosteam) return pill('warn', 'Sans vapeur : ne monte pas');
+    if (b.kind === 'belt' && b.def.planet === 3 && !b.site && b.items.length && b.items[0].p >= 1 && beltStuck(b)) return pill('warn', 'Arrêtée : ' + itemName(b.items[0].t).toLowerCase() + ' attend au bout');
     if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return CO.fluid.hasNet(b, b.gasFull) ? pill('bad', 'Plein : ' + itemName(b.gasFull).toLowerCase()) : pill('bad', 'Pas de tuyau : ' + itemName(b.gasFull).toLowerCase());
     switch (b.kind) {
       case 'heat_src':
@@ -1108,12 +1109,13 @@
       case 'seller': case 'port': return pill('good', 'Actif');
       case 'chest': return b.def.batch ? pill(b.release ? 'good' : 'info', (b.release ? 'Lâche le lot · ' : 'Remplit le lot · ') + b.q.length + ' / ' + b.def.batch) : pill('info', b.q.length + ' / ' + CO.chestCap(b.def));
       case 'router':
+        if (b.def.planet === 3 && b.slot !== null && b.timer > 2) return pill('bad', 'Bloqué : ' + itemName(b.slot).toLowerCase() + ' ne sort pas');
         if (b.def.route === 'weight') return pill('info', 'Lourds devant, légers sur les côtés');
         switch (b.def.route || (b.type === 'b_split' ? 'splitter' : b.type)) {
           case 'splitter': return pill('info', b.filter ? 'Filtré' : 'Équitable');
           case 'overflow': return pill('info', 'Devant d’abord');
           case 'underflow': return pill('info', 'Côtés d’abord');
-          case 'sorter_inv': case 'sorter_over': return b.filter ? pill('info', 'Trie : ' + itemName(b.filter)) : pill('warn', 'Aucun filtre : tout va tout droit');
+          case 'sorter_inv': return b.filter ? pill('info', 'Trie : ' + itemName(b.filter)) : pill('warn', 'Aucun filtre : tout va tout droit');
           default: return pill('info', 'Fusion');
         }
       case 'junction': return pill('info', 'Croisement');
@@ -1135,7 +1137,8 @@
       : 'Aucune chaleur : relie-le par des caloducs à un captage de fumerolle ou à un brûleur à clathrate, ou colle-le à une machine déjà chauffée.';
     if (b.kind === 'belt' && b.melted) return 'Cette glissière fond : elle longe une machine chaude (collée à elle, ou à 2 cases du four à arc) sans y entrer ni partir de sa sortie. Éloigne-la, fais-la entrer dans la machine, ou pose une glissière isolée.';
     if (b.kind === 'belt' && d.lift && b.nosteam) return 'Il lui faut de la vapeur pour monter (' + fmtNum(d.steam, 1) + '/s, rien à plat) : relie un tuyau rempli par une chaudière à lui, ou à n’importe quel monte-charge ou noria collé à lui (la vapeur passe de l’un à l’autre).';
-    if (b.kind === 'belt' && d.slide && b.items.length && b.items[0].p >= 0.95) {
+    if (b.kind === 'router' && b.slot !== null && b.timer > 2) return routerStuck(b);
+    if (b.kind === 'belt' && (d.slide || d.lift) && b.items.length && b.items[0].p >= 0.95) {
       const t = world().at(b.x + CO.DX[b.dir], b.y + CO.DY[b.dir]);
       if (t && CO.boree.level(t.x, t.y) > CO.boree.level(b.x, b.y)) return 'Les objets ne montent pas tout seuls : pour passer au niveau du dessus, il faut un monte-charge ou une noria.';
       if (t && t.kind === 'belt' && ITEMS[b.items[0].t].heavy && !CO.boree.beltTakes(t, b.items[0].t)) return 'Un objet lourd ne passe pas ici : ' + (t.def.lightOnly ? 'la noria ne prend que les objets légers (prends un monte-charge).' : 'sur un lac gelé, il casserait la glace : pose une glissière renforcée.');
@@ -1150,6 +1153,7 @@
       if (why) return 'Pose une Réception de tremplin devant lui, dans l’axe et tournée dans le même sens, avec 4 cases au plus entre les deux.';
     }
     if (b.kind === 'tunnel_out' && d.jump && !CO.boree.rampInto(b)) return 'Pose un Tremplin derrière elle, dans l’axe et tourné dans le même sens, avec 4 cases au plus entre les deux, au même niveau ou plus haut.';
+    if ((b.kind === 'belt' || b.kind === 'tunnel_out') && b.items.length && b.items[0].p >= 1) { const why = beltStuck(b); if (why) return why; }
     if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
     if (b.kind === 'heat_src' && d.gas && b.status !== 'work' && (b.fnets || []).some(function (n) { return n.only; })) return 'Reliée à l’électrolyseur : elle brûle l’hydrogène de chaque fournée dès qu’elle sort.';
     if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return (b.fnets || []).some(function (n) { return n.amount > 0 && n.fluid !== d.gas; }) ? 'Le tuyau qui la touche contient autre chose que de l’hydrogène : clique sur ce tuyau puis « Vider ce réseau », ou colle la torchère contre l’électrolyseur.'
@@ -1176,6 +1180,37 @@
     if (b.kind === 'drone_hub' && b.status === 'storm') return 'Les chenillettes attendent la fin de la tempête.';
     if (b.kind === 'seller' && d.dump) return 'Tout ce qui arrive ici tombe dans la crevasse, sans rien rapporter.';
     return '';
+  }
+  /** Borée: why the item held by a router does not leave. */
+  function routerStuck(b) {
+    const it = itemName(b.slot), g = CO.sim.routes(b, b.slot), dirs = [].concat.apply([], g), sides = dirs.indexOf(b.dir) < 0, front = dirs.length === 1 && !sides;
+    const open = dirs.some(function (k) { return !!world().at(b.x + CO.DX[k], b.y + CO.DY[k]); });
+    const where = front ? 'tout droit (sa flèche)' : sides ? 'à gauche ou à droite' : 'devant, à gauche ou à droite';
+    return 'Il tient : ' + it + ', qui doit sortir ' + where + ', mais ' + (open ? 'c’est plein, ou ce qui s’y trouve ne le prend pas' : 'il n’y a rien pour le recevoir') + '. Tant qu’il attend, la ligne derrière est arrêtée. '
+      + (sides && b.filter ? 'Relie les deux côtés : l’un à la machine, l’autre au Port ou à un Poste de troc pour le surplus.' : front ? 'Vérifie la ligne devant lui.' : 'Vérifie ses sorties.');
+  }
+  /** Borée: why the first item of a slide that has reached the end does not go on. */
+  function beltStuck(b) {
+    const it = b.items[0].t, t = world().at(b.x + CO.DX[b.dir], b.y + CO.DY[b.dir]), back = ((t ? t.dir : 0) + 2) & 3;
+    if (!t) return 'Il n’y a rien au bout : prolonge la ligne, ou relie-la à un bâtiment.';
+    if (t.site) return 'Ce qui est au bout (' + t.def.name + ') n’est pas encore construit.';
+    if (CO.boree.level(t.x, t.y) > CO.boree.level(b.x, b.y) && !b.def.lift) return 'Les objets ne montent pas tout seuls : ' + t.def.name.toLowerCase() + ' est plus haut. Il faut un monte-charge ou une noria.';
+    if (t.kind === 'belt') return b.dir === back ? 'La case d’après lui fait face : tourne-la.' : null;
+    if (t.kind === 'router') return b.dir !== t.dir ? t.def.name + ' : il n’accepte que par l’arrière (le côté opposé à sa flèche). Tourne-le pour que sa flèche aille dans le sens de la ligne.' : null;
+    if (t.kind === 'tunnel_out') return 'Une réception de tremplin ne prend rien d’une glissière : il faut arriver par un tremplin.';
+    if (t.kind === 'machine') {
+      if (b.dir === back) return 'Elle arrive par la sortie de ' + t.def.name + ' (sa flèche) : entre par un autre côté.';
+      if (!t.recipe) return t.def.name + ' n’a pas de recette : choisis-la dans ses Infos.';
+      const rec = RECIPES[t.recipe];
+      if (!rec.in[it]) return t.def.name + ' ne prend pas : ' + itemName(it) + '. Sa recette demande ' + Object.keys(rec.in).map(itemName).join(' et ') + '. Retire-le de cette ligne avec un Trieur.';
+      return t.def.name + ' a déjà son stock de ' + itemName(it).toLowerCase() + ' : ' + (Object.keys(rec.in).length > 1 ? 'il attend peut-être son autre ingrédient, ou sa sortie est pleine.' : 'sa sortie est pleine, ou il ne tourne pas.');
+    }
+    if (t.kind === 'driver') return !CO.sim.driverTarget(t) ? t.def.name + ' n’a pas de cible : elle ne charge rien. Choisis sa cible dans Infos.' : t.def.lightOnly && ITEMS[it].heavy ? t.def.name + ' ne prend que les objets légers.' : t.def.name + ' est plein.';
+    if (t.kind === 'chest') return b.dir === back ? 'Elle arrive par la sortie de ' + t.def.name + ' (sa flèche) : entre par un autre côté.' : t.def.name + ' est plein.';
+    if (t.kind === 'heat_src') return t.def.fuel === it ? t.def.name + ' a déjà sa réserve.' : t.def.name + ' ne prend pas : ' + itemName(it) + '.';
+    if (t.kind === 'lab') return 'L’Observatoire n’a pas besoin de : ' + itemName(it) + ' (recherche en cours et réserve pleines, ou pas de courant).';
+    if (t.kind === 'seller' || t.kind === 'port' || t.kind === 'tunnel_in' || t.kind === 'junction' || t.kind === 'drone_provider') return null;
+    return t.def.name + ' ne prend rien des glissières.';
   }
   function world() { return CO.world; }
   function statusHelp(b) {
@@ -1359,7 +1394,7 @@
             onclick: function () { set(r.id); } }, itemIcon(out, 3), h('span', { text: itemName(out) }), ok ? null : h('em', { text: '🔒' })));
         });
         body.appendChild(section('Recette des ' + n + ' « ' + def.name + ' »' + (cur === undefined ? ' (mélangées)' : ''), grid));
-      } else if (routeOf(t) === 'splitter' || routeOf(t) === 'sorter_inv' || routeOf(t) === 'sorter_over' || def.kind === 'unloader' || def.kind === 'drone_requester') {
+      } else if (routeOf(t) === 'splitter' || routeOf(t) === 'sorter_inv' || def.kind === 'unloader' || def.kind === 'drone_requester') {
         const cur = same('filter'), grid = h('div', { class: 'grid' });
         grid.appendChild(h('button', { class: 'rec' + (cur === null ? ' active' : ''), onclick: function () { set(null); } }, h('span', { class: 'none', text: '∅' }), h('span', { text: 'Aucun' })));
         CO.ITEM_ORDER.forEach(function (id) {
@@ -1544,14 +1579,14 @@
           body.appendChild(section('Objet demandé (jusqu’à ' + b.def.want + ')', grid));
         }
       }
-    } else if (routeOf(b.type) === 'splitter' || routeOf(b.type) === 'sorter_inv' || routeOf(b.type) === 'sorter_over' || b.kind === 'unloader') {
+    } else if (routeOf(b.type) === 'splitter' || routeOf(b.type) === 'sorter_inv' || b.kind === 'unloader') {
       const grid = h('div', { class: 'grid' });
       grid.appendChild(h('button', { class: 'rec' + (!b.filter ? ' active' : ''), onclick: function () { CO.history.configure(b, null); renderSide(true); } }, h('span', { class: 'none', text: '∅' }), h('span', { text: 'Aucun' })));
       CO.ITEM_ORDER.forEach(function (id) {
         grid.appendChild(h('button', { class: 'rec' + (b.filter === id ? ' active' : ''), 'data-item': id, onclick: function () { CO.history.configure(b, id); renderSide(true); } }, itemIcon(id, 3)));
       });
       const rt = routeOf(b.type);
-      body.appendChild(section(rt === 'splitter' ? 'Filtre (l’objet choisi sort tout droit)' : rt === 'sorter_inv' ? 'Filtre (l’objet choisi sort sur les côtés)' : rt === 'sorter_over' ? 'Filtre (l’objet choisi sort sur les côtés, tout droit s’ils sont pleins)' : 'Filtre (n’extraire que cet objet)', grid));
+      body.appendChild(section(rt === 'splitter' ? 'Filtre (l’objet choisi sort tout droit)' : rt === 'sorter_inv' ? 'Filtre (l’objet choisi sort sur les côtés)' : 'Filtre (n’extraire que cet objet)', grid));
     } else if (b.items && b.items.length) {
       body.appendChild(section('Sur la case', stockChips(countBy(b.items.map(function (i) { return i.t; })))));
     }
@@ -1994,7 +2029,8 @@
         if (!b || b.dead) return 'none' + sel + ':' + CO.input.get().selection.reduce(function (s, x) { return s + (x.lvl || 1) + (x.prio ? 100 : 0) + (x.job ? 1000 * (1 + CO.colony.JOBS.indexOf(x.job)) : 0); }, 0) + ':' + Math.floor(st.money / 100);
         const coSig = CO.colony.active() ? ':' + (b.job || '') + ':' + (b.prio ? 1 : 0) + ':' + (b.assign || 0) + ':' + CO.porters.pinnedTo(b).length + ':' + CO.porters.count('docker') + (b.site ? ':' + CO.porters.buildersOn(b) + ':' + Math.round(CO.porters.workLeft(b) * 4) + ':' + Math.round(b.site.p * 2) : '') + ':' + (b.crew || 0) + ':' + b.tools + ':' + !!b.paused + ':' + (b.res || 0) + ':' + (b.water || 0) + ':' + JSON.stringify(b.food || 0) + ':' + Math.round((b.sat || 0) * 100) + ':' + (b.q ? b.q.length : '') + ':' + (b.site && b.site.got ? JSON.stringify(b.site.got) : '') : '';
         const labSig = coSig + (b.kind === 'lab' ? JSON.stringify(st.researchProg) + JSON.stringify(st.researchBank) + st.researchQueue.join() : '');
-        const drvSig = b.kind === 'driver' ? (b.target || '') + ':' + !!CO.sim.driverTarget(b) : '';
+        const rtSig = b.kind === 'router' ? ':' + (b.slot !== null && b.timer > 2 ? b.slot : '') : b.items && b.items.length && b.items[0].p >= 1 ? ':' + b.items[0].t : '';
+        const drvSig = rtSig + (b.kind === 'driver' ? (b.target || '') + ':' + !!CO.sim.driverTarget(b) : '');
         const fns = b.fnet ? [b.fnet] : b.fnets || [];
         const flSig = fns.map(function (n) { return (n.fluid || '') + Math.round(n.amount); }).join(',');
         const lpSig = b.kind === 'launch_pad' ? b.parts + b.phase + b.payload + JSON.stringify(st.orbit) : '';
@@ -2183,7 +2219,7 @@
       case 'router': {
         const how = { splitter: ' répartis sur 3 sorties', merger: ' fusionnés vers la sortie', overflow: ' : devant, le surplus sur les côtés',
           underflow: ' : sur les côtés, devant quand ils sont pleins', sorter_inv: ' : l’objet filtré sur les côtés, le reste tout droit',
-          sorter_over: ' : l’objet filtré sur les côtés (tout droit s’ils sont pleins), le reste tout droit', weight: ' : les lourds tout droit, les légers sur les côtés' };
+          weight: ' : les lourds tout droit, les légers sur les côtés' };
         out.push('Débit : ' + approx(1 / K.routerDelay, 'objets/s') + (how[routeOf(type)] || '')); break;
       }
       case 'junction': out.push('Débit : ' + approx(1 / K.routerDelay, 'objets/s') + ' dans chaque sens, sans mélange'); break;

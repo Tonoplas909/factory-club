@@ -45,7 +45,10 @@
   function applyOp(op, inv) {
     const st = CO.state, k = flip(op.k, inv);
     if (k === 'add') {
-      if (!world.check(op.t, op.x, op.y, op.d).ok) return;
+      world.restoring = inv;                          // undoing a removal: it stood there, it may come back
+      const fits = world.check(op.t, op.x, op.y, op.d).ok;
+      world.restoring = false;
+      if (!fits) return;
       const cost = CO.fullCost(op.t, op.c.l), paid = !op.g && st.money >= cost;
       if (paid) st.money -= cost;
       const b = world.create(op.t, op.x, op.y, op.d, { recipe: op.c.r, filter: op.c.f, target: op.c.k, lvl: op.c.l });

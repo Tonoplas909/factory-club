@@ -54,6 +54,14 @@
     }
   }
 
+  /** Is there a crevasse between two posts? (remembered until the map changes) */
+  let cuts = new Map(), cutVer = -1;
+  function cut(a, b) {
+    if (cutVer !== world.version) { cutVer = world.version; cuts = new Map(); }
+    const k = a.id + ':' + b.id;
+    if (!cuts.has(k)) cuts.set(k, CO.boree.lineCrevasse(a, b));
+    return cuts.get(k);
+  }
   function newDrone(h) { const c = centre(h); return { x: c.x, y: c.y, state: 'idle', job: null, cargo: 0, wait: 0 }; }
 
   /** Find work for an idle drone of hub `h`. */
@@ -69,6 +77,7 @@
         if (p.dead) continue;
         const avail = count(p.q, r.filter) - ((p.reserved && p.reserved[r.filter]) || 0);
         if (avail <= 0) continue;
+        if (h.def.ground && cut(p, r)) continue;
         const c = centre(p), dist = Math.hypot(c.x - d.x, c.y - d.y);
         if (dist < bd) { bd = dist; best = p; }
       }

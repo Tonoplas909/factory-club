@@ -6,6 +6,15 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 32, date: '3 décembre 2026', title: 'Borée : trieur strict et lignes qui ne se figent plus', items: [
+      'Trieur : l’objet choisi ne sort plus que sur les côtés, jamais tout droit (avant, il passait tout droit quand les côtés étaient pleins). Côtés pleins : la ligne attend. Mène un côté à la machine et l’autre au Port, ou mets un Débordement (disponible dès le début).',
+      'Corrigé : une glissière pouvait se figer pour toujours à côté d’un trieur, d’un répartiteur, d’un croisement, d’une glissière fondue ou d’une noria qui tenait un objet destiné ailleurs.',
+      'Corrigé : quand trois lignes se rejoignaient, la troisième n’avançait jamais. Elles passent maintenant chacune leur tour.',
+      'Corrigé : les glissières partant d’un trieur collé à la sortie d’une machine chaude ne fondent plus.',
+      'Corrigé : recharger la partie perdait les fournées en cours, l’objet tenu par un trieur, un croisement ou un grappin, l’âge des périssables, et les glissières tournées vers le haut.',
+      'Corrigé : les chenillettes ne traversent plus les crevasses entre deux bornes.',
+      'Infos d’une glissière, d’un trieur ou d’un répartiteur arrêtés : pourquoi ça n’avance plus.'
+    ] },
     { v: 31, date: '3 décembre 2026', title: 'Borée : l’électrolyseur ne se bloque plus', items: [
       'Corrigé : selon le côté où étaient posés les tuyaux, l’électrolyseur envoyait le chlore vers la torchère et l’hydrogène vers le neutraliseur, et tout restait bloqué. Chaque gaz va maintenant dans le tuyau qui mène à ce qui s’en sert. Les usines déjà bloquées se débloquent toutes seules en quelques secondes.',
       'La Torchère à hydrogène marche collée contre l’électrolyseur, sans tuyau.',

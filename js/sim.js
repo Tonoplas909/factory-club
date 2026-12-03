@@ -129,30 +129,62 @@
   }
   sim.outputsTo = outputsTo;
 
-  /** Does neighbour `n` currently hold an item it wants to push out? */
-  function waiting(n) {
+  /** The item neighbour `n` is ready to push in direction `d`, or null (what it holds may well want to go elsewhere). */
+  function waiting(n, d) {
+    if (n.site) return null;
     switch (n.kind) {
-      case 'belt': case 'tunnel_out': return n.items.length > 0 && n.items[0].p >= 0.95;
-      case 'router': case 'unloader': return n.slot !== null;
-      case 'junction': return n.slots[0] !== null || n.slots[1] !== null || n.slots[2] !== null || n.slots[3] !== null;
-      case 'chest': case 'drone_requester': return n.q.length > 0;
-      case 'machine': return n.outBuf.length > 0;
-      case 'drill': return n.out.length > 0;
-      case 'driver': return !n.target && n.q.length > 0;
+      case 'belt': case 'tunnel_out': {
+        const it = n.items[0];
+        return it && (it.p >= 1 || (it.p >= 0.95 && !n.melted && !n.nosteam)) ? it.t : null;
+      }
+      case 'router': {
+        if (n.slot === null) return null;
+        const g = routes(n, n.slot);
+        for (let i = 0; i < g.length; i++) if (g[i].indexOf(d) >= 0) return n.slot;
+        return null;
+      }
+      case 'unloader': return n.slot;
+      case 'junction': return n.slots[d];
+      case 'chest': return n.q.length && !(n.def.batch && !n.release) ? n.q[0] : null;
+      case 'drone_requester': return n.q.length ? n.q[0] : null;
+      case 'machine': return n.outBuf.length ? n.outBuf[0] : null;
+      case 'drill': return n.out.length ? n.out[0] : null;
+      case 'driver': return !n.target && n.q.length ? n.q[0] : null;
     }
-    return false;
+    return null;
+  }
+  /** Borée: could `b` ever take `item` from `n`? (not uphill, nothing heavy on a noria or an open lake…) */
+  function couldTake(b, n, item) {
+    if (b.def.planet !== 3) return true;
+    return CO.boree.canPass(n, b) && (!(b.def.slide || b.def.lift) || CO.boree.beltTakes(b, item));
   }
 
   /**
-   * Fairness when several inputs compete for the same building: an input that was served
-   * last time yields if another input is waiting (so merges alternate instead of starving).
+   * Fairness when several inputs compete for the same building: an input yields to any waiting one that was
+   * served longer ago (so two or three lines merging take turns instead of starving). It never yields for ever: after a second without the other one coming, it goes on (and tries again 20 items later).
    */
   function contested(b, dir) {
-    const head = (b.dir + 2) & 3;
+    if (dir < 0 || !rival(b, dir)) { b.yieldN = 0; return false; }
+    if ((b.yieldN = (b.yieldN || 0) + 1) <= 60) return true;
+    if (b.yieldN > 80) b.yieldN = 0;
+    return false;
+  }
+  let serial = 0;
+  function served(b, dir) {
+    if (dir < 0) return;                                     // handed over by a porter, not by a neighbour
+    if (b.lastIn !== dir) b.yieldN = 0;
+    b.lastIn = dir;
+    (b.seen || (b.seen = [0, 0, 0, 0]))[dir] = ++serial;
+  }
+  function rival(b, dir) {
+    const head = (b.dir + 2) & 3, seen = b.seen;
+    if (!seen) return false;
     for (let d = 0; d < 4; d++) {
-      if (d === dir || d === head) continue;
+      if (d === dir || d === head || seen[d] >= seen[dir]) continue;
       const n = world.at(b.x - DX[d], b.y - DY[d]);
-      if (n && n !== b && outputsTo(n, b.x, b.y) === d && waiting(n)) return true;
+      if (!n || n === b || outputsTo(n, b.x, b.y) !== d) continue;
+      const item = waiting(n, d);
+      if (item !== null && couldTake(b, n, item)) return true;
     }
     return false;
   }
@@ -216,11 +248,11 @@
     // tick behind the edge, so the spacing stays exactly GAP instead of being rounded up to whole ticks.
     const slack = carry === 0 ? (b.def.speed || TUNNEL_SPEED) * TICK : 0;
     if (n && its[n - 1].p < carry + GAP - slack) return false;
-    if (b.lastIn === dir && contested(b, dir)) return false; // let the other input go first
+    if (contested(b, dir)) return false;                     // let the other input go first
     const it = { t: item, p: n ? Math.min(carry, its[n - 1].p - GAP) : carry, f: (dir + 2) & 3 };
     if (carryAge > 0 && ITEMS[item].perish) it.a = carryAge;
     its.push(it);
-    b.lastIn = dir;
+    served(b, dir);
     return true;
   }
 
@@ -237,9 +269,10 @@
     if (b.type !== 'merger') { if (dir !== b.dir) return false; }   // splitter, gates, inverted sorter: from the back
     else {
       if (dir === ((b.dir + 2) & 3)) return false;
-      if (b.lastIn === dir && contested(b, dir)) return false;
+      if (contested(b, dir)) return false;
     }
-    b.slot = item; b.timer = 0; b.lastIn = dir; b.slotA = carryAge;
+    served(b, dir);
+    b.slot = item; b.timer = 0; b.slotA = carryAge;
     return true;
   }
 
@@ -341,22 +374,24 @@
     }
   }
 
+  /** Where router `b` may send `item`: groups of directions tried in order of priority; inside a group, round robin. */
+  function routes(b, item) {
+    const F = b.dir, L = (b.dir + 3) & 3, R = (b.dir + 1) & 3;
+    switch (b.def.route || b.type) {
+      case 'merger': return [[F]];
+      case 'weight': return ITEMS[item].heavy ? [[F]] : [[L, R]];   // Borée: heavy straight on, light to the sides
+      case 'overflow': return [[F], [L, R]];                   // front first, the overflow to the sides
+      case 'underflow': return [[L, R], [F]];                  // sides first, the front only when they are full
+      case 'sorter_inv': return b.filter && item === b.filter ? [[L, R]] : [[F]];   // strict: never anywhere else
+      default: return b.filter ? (item === b.filter ? [[F]] : [[L, R]]) : [[F, L, R]];   // splitter
+    }
+  }
+  sim.routes = routes;
   function updateRouter(b, dt) {
     if (b.slot === null) return;
     b.timer += dt;
     if (b.timer < ROUTER_DELAY - EPS) return;
-    const item = b.slot, F = b.dir, L = (b.dir + 3) & 3, R = (b.dir + 1) & 3;
-    // groups of outputs tried in order of priority; inside a group, round robin
-    let groups;
-    switch (b.def.route || b.type) {
-      case 'merger': groups = [[F]]; break;
-      case 'weight': groups = ITEMS[item].heavy ? [[F]] : [[L, R]]; break;   // Borée: heavy straight on, light to the sides
-      case 'overflow': groups = [[F], [L, R]]; break;          // front first, the overflow to the sides
-      case 'underflow': groups = [[L, R], [F]]; break;         // sides first, the front only when they are full
-      case 'sorter_inv': groups = b.filter && item === b.filter ? [[L, R]] : [[F]]; break;
-      case 'sorter_over': groups = b.filter && item === b.filter ? [[L, R], [F]] : [[F]]; break;   // Borée's sorter: straight on when the sides are full
-      default: groups = b.filter ? (item === b.filter ? [[F]] : [[L, R]]) : [[F, L, R]];   // splitter
-    }
+    const item = b.slot, groups = routes(b, item);
     for (let g = 0; g < groups.length; g++) {
       const c = groups[g], n = c.length;
       for (let k = 0; k < n; k++) {
