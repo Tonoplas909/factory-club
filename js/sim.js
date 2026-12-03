@@ -163,7 +163,7 @@
     for (let k = 1; k <= 5; k++) {
       const n = world.at(b.x + DX[b.dir] * k, b.y + DY[b.dir] * k);
       if (!n) continue;
-      if (n.kind === 'tunnel_out' && n.dir === b.dir) { if (!b.def.jump || CO.boree.level(n.x, n.y) < CO.boree.level(b.x, b.y)) b.link = n; break; }
+      if (n.kind === 'tunnel_out' && n.dir === b.dir) { if (!b.def.jump || CO.boree.level(n.x, n.y) <= CO.boree.level(b.x, b.y)) b.link = n; break; }   // Borée's ramps: flat or down, never up
       if (n.kind === 'tunnel_in' && n.dir === b.dir) break;
     }
     return b.link;

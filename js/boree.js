@@ -331,6 +331,26 @@
     }
     return b.lgroup;
   };
+  /** The ramp that throws into landing `b` (null when none). */
+  B.rampInto = function (b) {
+    for (let k = 1; k <= 5; k++) {
+      const n = world.at(b.x - DX[b.dir] * k, b.y - DY[b.dir] * k);
+      if (n && n.kind === 'tunnel_in' && n.dir === b.dir) return CO.sim.findExit(n) === b ? n : null;
+    }
+    return null;
+  };
+  /** Why ramp `b` reaches no landing: 'high' (it is higher), 'dir' (turned another way), 'far', 'mid' (another ramp in between) or 'none'. */
+  B.rampWhy = function (b) {
+    for (let k = 1; k <= 12; k++) {
+      const n = world.at(b.x + DX[b.dir] * k, b.y + DY[b.dir] * k);
+      if (!n) continue;
+      if (n.kind === 'tunnel_in' && n.dir === b.dir) return k <= 5 ? 'mid' : 'none';
+      if (n.kind !== 'tunnel_out') continue;
+      if (n.dir !== b.dir) { if (k <= 5) return 'dir'; continue; }
+      return k > 5 ? 'far' : 'high';
+    }
+    return 'none';
+  };
   /** May `item` enter slide or lift `b`? (no heavy item on a noria, nor on an open frozen lake) */
   B.beltTakes = function (b, item) {
     if (!B.heavy(item)) return true;

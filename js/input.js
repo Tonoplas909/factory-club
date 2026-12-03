@@ -218,8 +218,8 @@
         cells.push({ x: x, y: y });
         if (!n || n.dir !== d) continue;
         if (n.kind === (entry ? 'tunnel_out' : 'tunnel_in')) {
-          const hi = entry ? g : { x: x, y: y }, lo = entry ? { x: x, y: y } : g;   // Borée's ramps: the landing must be lower
-          if (!BUILDINGS[g.type].jump || CO.boree.level(lo.x, lo.y) < CO.boree.level(hi.x, hi.y)) b = { x: x, y: y };
+          const hi = entry ? g : { x: x, y: y }, lo = entry ? { x: x, y: y } : g;   // Borée's ramps: the landing must not be higher
+          if (!BUILDINGS[g.type].jump || CO.boree.level(lo.x, lo.y) <= CO.boree.level(hi.x, hi.y)) b = { x: x, y: y };
           break;
         }
         if (n.kind === (entry ? 'tunnel_in' : 'tunnel_out')) break;   // another piece of the same kind blocks the way

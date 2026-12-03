@@ -205,6 +205,9 @@
     }
     return [x, y];
   }
+  const JUMP_Z = 0.9;                                    // Borée: height of a ramp's throw (tiles)
+  /** Is item `it` of ramp `b` in the air? (past the lip, and not held back by a full landing) */
+  function flies(b, it) { return it.p > 0.5 && b.items[0].p < 1 && !!CO.sim.findExit(b); }
   function drawItem(id, x, y, z) { blit(V.item(id), x, y, z, 1.5, 1.5, 0); }
 
   // ------------------------------------------------------------- frame
@@ -249,7 +252,7 @@
       if (b.items && !b.site) {
         for (let k = b.items.length - 1; k >= 0; k--) {
           const it = b.items[k];
-          if (b.kind === 'tunnel_in' && it.p > 0.5) continue;
+          if (b.kind === 'tunnel_in' && it.p > 0.5 && (!b.def.jump || flies(b, it))) continue;
           const q = itemTile(b, it);
           drawItem(it.t, q[0], q[1], 0.25);
         }
@@ -265,9 +268,23 @@
       const ex = CO.sim.findExit(b);
       if (!ex) continue;
       const a = P(b.x + 0.5, b.y + 0.5, 0.1 + zOf(b)), c = P(ex.x + 0.5, ex.y + 0.5, 0.1 + zOf(ex));
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+      if (b.def.jump) { const m = P((b.x + ex.x + 1) / 2, (b.y + ex.y + 1) / 2, 2 * JUMP_Z + (zOf(b) + zOf(ex)) / 2); ctx.quadraticCurveTo(m[0], m[1], c[0], c[1]); }
+      else ctx.lineTo(c[0], c[1]);
+      ctx.stroke();
     }
     ctx.restore();
+    // Borée: what a ramp has just thrown flies over to its landing
+    for (let i = 0; i < flat.length; i++) {
+      const b = flat[i];
+      if (b.kind !== 'tunnel_in' || !b.def.jump || b.site) continue;
+      for (let k = 0; k < b.items.length; k++) {
+        const it = b.items[k];
+        if (!flies(b, it)) continue;
+        const ex = CO.sim.findExit(b), f = it.p * 2 - 1;
+        drawItem(it.t, b.x + 0.5 + (ex.x - b.x) * f, b.y + 0.5 + (ex.y - b.y) * f, 0.25 + 4 * JUMP_Z * f * (1 - f) + zOf(b) + (zOf(ex) - zOf(b)) * f);
+      }
+    }
 
     // 2. everything standing, back to front (a body hiding the pointer turns see-through)
     for (let i = 0; i < tall.length; i++) {
@@ -751,7 +768,7 @@
       const t = ov.tunnels[i];
       ctx.save();
       if (t.b) {
-        const a = P(t.a.x + 0.5, t.a.y + 0.5, 0.15), e = P(t.b.x + 0.5, t.b.y + 0.5, 0.15);
+        const a = P(t.a.x + 0.5, t.a.y + 0.5, 0.15 + zAt(t.a.x, t.a.y)), e = P(t.b.x + 0.5, t.b.y + 0.5, 0.15 + zAt(t.b.x, t.b.y));
         ctx.setLineDash([ts * 0.2, ts * 0.15]); ctx.lineDashOffset = -time * ts;
         ctx.strokeStyle = ACC; ctx.lineWidth = lw;
         ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(e[0], e[1]); ctx.stroke();

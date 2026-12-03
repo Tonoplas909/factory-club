@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 30, date: '3 décembre 2026', title: 'Borée : les tremplins marchent', items: [
+      'Le Tremplin saute maintenant aussi à plat : sa Réception peut être au même niveau ou plus bas (avant, il fallait un niveau de moins, et sur du plat il se bloquait sans rien dire). Il ne monte toujours pas.',
+      'Infos d’un tremplin et d’une réception : reliés ou non, et pourquoi (trop loin, tournée dans un autre sens, plus haute, pleine).',
+      'Les objets lancés volent à l’écran jusqu’à la réception.'
+    ] },
     { v: 29, date: '2 décembre 2026', title: 'Borée : un tuyau de vapeur pour tous les monte-charges, et des glissières améliorables', items: [
       'Pour monter, les monte-charges et les norias ont de nouveau besoin de vapeur (plus de manivelle), mais un seul tuyau suffit : ceux qui se touchent se passent la vapeur de l’un à l’autre. À plat, ils ne consomment toujours rien.',
       'Infos d’un monte-charge : la taille de son groupe et la vapeur disponible.',

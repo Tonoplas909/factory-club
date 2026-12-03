@@ -415,8 +415,10 @@
       if (b.items) {
         for (let k = b.items.length - 1; k >= 0; k--) {
           const it = b.items[k];
-          if (b.kind === 'tunnel_in' && it.p > 0.5) continue;
+          if (b.kind === 'tunnel_in' && it.p > 0.5 && !b.def.jump) continue;
+          const ex = b.kind === 'tunnel_in' && it.p > 0.5 && b.items[0].p < 1 ? CO.sim.findExit(b) : null;
           const pos = itemTile(b, it);
+          if (ex) { const f = it.p * 2 - 1; pos[0] = b.x + 0.5 + (ex.x - b.x) * f; pos[1] = b.y + 0.5 + (ex.y - b.y) * f; }   // Borée: thrown by a ramp
           drawIcon(it.t, ox + pos[0] * ts, oy + pos[1] * ts, isz);
         }
       } else if ((b.kind === 'router' || b.kind === 'unloader') && b.slot !== null) {

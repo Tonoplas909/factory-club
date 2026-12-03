@@ -1032,6 +1032,12 @@
         return !n ? pill('info', 'Isolé') : pill(n.sat >= 1 ? 'good' : n.sat > 0 ? 'warn' : 'bad', 'Chaleur ' + Math.round(n.demand) + ' / ' + Math.round(n.supply));
       }
       case 'rail': return pill('info', 'Voie');
+      case 'tunnel_in': case 'tunnel_out':
+        if (!b.def.jump) break;
+        if (b.kind === 'tunnel_out') return CO.boree.rampInto(b) ? pill('good', 'Reliée à un tremplin') : pill('bad', 'Aucun tremplin');
+        if (!CO.sim.findExit(b)) return pill('bad', 'Aucune réception');
+        return CO.sim.findExit(b).site ? pill('warn', 'Réception en construction')
+          : b.items.length && b.items[0].p >= 1 ? pill('bad', 'Réception pleine') : pill('good', 'Relié');
       case 'generator':
         if (b.def.light && CO.daylight() <= 0) return pill('info', 'Nuit : à l’arrêt');
         if (b.def.steam && b.status === 'nosteam') return pill('bad', 'Plus de vapeur');
@@ -1134,6 +1140,16 @@
       if (t && CO.boree.level(t.x, t.y) > CO.boree.level(b.x, b.y)) return 'Les objets ne montent pas tout seuls : pour passer au niveau du dessus, il faut un monte-charge ou une noria.';
       if (t && t.kind === 'belt' && ITEMS[b.items[0].t].heavy && !CO.boree.beltTakes(t, b.items[0].t)) return 'Un objet lourd ne passe pas ici : ' + (t.def.lightOnly ? 'la noria ne prend que les objets légers (prends un monte-charge).' : 'sur un lac gelé, il casserait la glace : pose une glissière renforcée.');
     }
+    if (b.kind === 'tunnel_in' && d.jump) {
+      const ex = CO.sim.findExit(b), why = ex ? '' : CO.boree.rampWhy(b);
+      if (ex && !ex.site && b.items.length && b.items[0].p >= 1) return 'La réception est pleine : relie sa flèche à une glissière, au même niveau ou plus bas.';
+      if (why === 'high') return 'Sa réception est plus haute que lui : un tremplin saute à plat ou en descendant, jamais en montant (pour monter : monte-charge ou noria).';
+      if (why === 'dir') return 'La réception devant lui n’est pas tournée dans le même sens : donne-lui la même flèche que le tremplin (touche R).';
+      if (why === 'far') return 'Sa réception est trop loin : 4 cases au plus entre les deux.';
+      if (why === 'mid') return 'Un autre tremplin est sur son chemin : la réception doit être le premier tremplin ou la première réception devant lui.';
+      if (why) return 'Pose une Réception de tremplin devant lui, dans l’axe et tournée dans le même sens, avec 4 cases au plus entre les deux.';
+    }
+    if (b.kind === 'tunnel_out' && d.jump && !CO.boree.rampInto(b)) return 'Pose un Tremplin derrière elle, dans l’axe et tourné dans le même sens, avec 4 cases au plus entre les deux, au même niveau ou plus haut.';
     if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
     if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return 'Relie-la par un tuyau au réseau d’hydrogène de l’électrolyseur : elle le brûle (6/s) pour qu’il ne s’accumule pas.';
     if (b.kind === 'heat_src' && b.status === 'nofuel') return 'Amène du clathrate par glissière, sur n’importe quel côté (Foreuse à glace sur un gisement de clathrate).';
@@ -1162,6 +1178,7 @@
   /** The Terre's help texts speak of conveyors and poles: on Borée they are slides and line relays. */
   function boreeWords(t) {
     return t.replace(/convoyeurs/g, 'glissières').replace(/convoyeur/g, 'glissière').replace(/un glissière/g, 'une glissière').replace(/Un glissière/g, 'Une glissière')
+      .replace(/un coffre/g, 'un caveau')
       .replace(/Poteau électrique/g, 'Relais de ligne').replace(/poteaux/g, 'relais de ligne').replace(/Poteaux/g, 'Relais de ligne');
   }
   function statusHelpRaw(b) {
@@ -2145,7 +2162,7 @@
       case 'belt':
         out.push('Débit : ' + approx(def.speed / K.gap, 'objets/s') + ' · vitesse ' + fmtNum(def.speed, 2) + ' cases/s'); break;
       case 'tunnel_in': case 'tunnel_out':
-        out.push('Débit : ' + approx(K.tunnelSpeed / K.gap, 'objets/s') + ' · jusqu’à ' + K.tunnelRange + ' cases sous terre'); break;
+        out.push('Débit : ' + approx(K.tunnelSpeed / K.gap, 'objets/s') + ' · jusqu’à ' + K.tunnelRange + (def.jump ? ' cases sautées, à plat ou en descendant' : ' cases sous terre')); break;
       case 'router': {
         const how = { splitter: ' répartis sur 3 sorties', merger: ' fusionnés vers la sortie', overflow: ' : devant, le surplus sur les côtés',
           underflow: ' : sur les côtés, devant quand ils sont pleins', sorter_inv: ' : l’objet filtré sur les côtés, le reste tout droit',
