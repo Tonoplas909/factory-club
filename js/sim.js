@@ -533,9 +533,8 @@
       if (b.prog >= rec.time) {
         if (!room) { b.prog = rec.time; b.status = 'blocked'; b.wants = false; return; }
         if (rec.fout) {                                      // Borée: gases and steam go into the pipes, which must have room
-          const full = CO.fluid.noRoomFor(b, rec.fout);
-          if (full) { b.prog = rec.time; b.status = 'blocked'; b.gasFull = full; b.wants = false; return; }
-          for (const k in rec.fout) CO.fluid.give(b, k, rec.fout[k]);
+          const full = CO.fluid.giveAll(b, rec.fout);
+          if (full) { b.prog = rec.time; b.status = 'blocked'; b.gasFull = full; b.wants = false; CO.fluid.sortOut(b, rec.fout, dt); return; }
           b.gasFull = null;
         }
         b.crafting = false; b.prog = 0;

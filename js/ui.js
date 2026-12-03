@@ -1020,11 +1020,11 @@
     if (CO.render.noPower(b)) return pill('off', b.net ? 'Réseau sans puissance' : 'Pas de courant');
     if (b.kind === 'belt' && b.melted) return pill('bad', 'Fondue : trop près d’une machine chaude');
     if (b.kind === 'belt' && b.def.lift && b.nosteam) return pill('warn', 'Sans vapeur : ne monte pas');
-    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return pill('bad', 'Tuyau de ' + itemName(b.gasFull).toLowerCase() + ' plein');
+    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return CO.fluid.hasNet(b, b.gasFull) ? pill('bad', 'Plein : ' + itemName(b.gasFull).toLowerCase()) : pill('bad', 'Pas de tuyau : ' + itemName(b.gasFull).toLowerCase());
     switch (b.kind) {
       case 'heat_src':
         if (b.def.vent && !b.n) return pill('bad', 'Hors fumerolle');
-        if (b.def.gas) return b.status === 'work' ? pill('good', 'Brûle l’hydrogène · ' + b.def.heatGen + ' unités') : pill('warn', 'Pas d’hydrogène');
+        if (b.def.gas) return b.status === 'work' ? pill('good', 'Brûle l’hydrogène · ' + b.def.heatGen + ' unités') : pill('warn', (b.fnets || []).some(function (n) { return n.only || n.last === b.def.gas; }) ? 'Attend de l’hydrogène' : 'Pas d’hydrogène');
         if (b.status === 'nofuel') return pill('bad', 'Plus de ' + itemName(b.def.fuel).toLowerCase());
         return b.status === 'work' ? pill('good', 'Chauffe · ' + Math.round(CO.boree.heatOf(b)) + ' unités') : pill('info', 'Prêt (aucune demande)');
       case 'heatpipe': {
@@ -1151,12 +1151,19 @@
     }
     if (b.kind === 'tunnel_out' && d.jump && !CO.boree.rampInto(b)) return 'Pose un Tremplin derrière elle, dans l’axe et tourné dans le même sens, avec 4 cases au plus entre les deux, au même niveau ou plus haut.';
     if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
-    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return 'Relie-la par un tuyau au réseau d’hydrogène de l’électrolyseur : elle le brûle (6/s) pour qu’il ne s’accumule pas.';
+    if (b.kind === 'heat_src' && d.gas && b.status !== 'work' && (b.fnets || []).some(function (n) { return n.only; })) return 'Reliée à l’électrolyseur : elle brûle l’hydrogène de chaque fournée dès qu’elle sort.';
+    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return (b.fnets || []).some(function (n) { return n.amount > 0 && n.fluid !== d.gas; }) ? 'Le tuyau qui la touche contient autre chose que de l’hydrogène : clique sur ce tuyau puis « Vider ce réseau », ou colle la torchère contre l’électrolyseur.'
+      : 'Colle-la contre l’électrolyseur (sans tuyau), ou relie-la à lui par un tuyau qui ne touche pas celui du chlore : elle brûle l’hydrogène (6/s) pour qu’il ne s’accumule pas.';
     if (b.kind === 'heat_src' && b.status === 'nofuel') return 'Amène du clathrate par glissière, sur n’importe quel côté (Foreuse à glace sur un gisement de clathrate).';
     if (b.kind === 'heat_src' && b.hnet && !b.hnet.cons.length) return 'Personne ne prend sa chaleur : colle-lui une machine chaude, ou mène des caloducs jusqu’à elles.';
     if (b.kind === 'heatpipe' && !b.hnet) return 'Relie ce caloduc à un captage de fumerolle ou à un brûleur.';
     if (b.kind === 'generator' && b.status === 'nosteam') return 'Il lui faut de la vapeur par tuyau : une chaudière (chauffée) fond la glace en vapeur. Attention, la vapeur se perd dans les longs tuyaux ordinaires.';
-    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return 'Le ' + itemName(b.gasFull).toLowerCase() + ' qu’il rejette n’a plus de place : relie un tuyau à ce qui le consomme (ou à une citerne, ou un neutraliseur pour le chlore). Chaque gaz a besoin de son propre réseau de tuyaux.';
+    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') {
+      const gaz = b.gasFull === 'hydrogen' ? 'l’hydrogène' : b.gasFull === 'chlorine' ? 'le chlore' : 'la vapeur', two = Object.keys(RECIPES[b.recipe].fout).length > 1;
+      const how = b.gasFull === 'hydrogen' ? 'colle une Torchère à hydrogène contre lui (sans tuyau), ou mène un tuyau à ce qui s’en sert' : b.gasFull === 'chlorine' ? 'mène le tuyau à une Citerne (2 000 unités), un Neutraliseur ou un Purificateur' : 'mène le tuyau à ce qui s’en sert, ou à une Citerne';
+      if (CO.fluid.hasNet(b, b.gasFull)) return 'Il n’y a plus de place pour ' + gaz + ' : ' + how + '.';
+      return 'Aucun tuyau libre pour ' + gaz + (two ? '. Un tuyau ne transporte qu’un seul gaz : pose un 2e tuyau contre un autre côté de la machine, sans qu’il touche le premier. Ou bien ' : ' : ') + how + '.';
+    }
     if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin && RECIPES[b.recipe].fin.brine && CO.fluid.amount(b, 'brine') <= 0 && (b.fnets || []).some(function (n) { return n.fluid === 'brine'; }))
       return 'La saumure ne monte pas toute seule : ce bâtiment est plus haut que les puits de son réseau. Pose une vis d’Archimède (un niveau de plus par vis).';
     if (b.kind === 'driver' && CO.sim.lineKind(b)) {
@@ -1718,13 +1725,23 @@
     if (!nets || (!b.fnet && !b.def.fluidIO)) return;
     if (!nets.length) { body.appendChild(section('Fluides', h('div', { class: 'small', text: 'Aucun tuyau ne le touche.' }))); return; }
     const box = h('div', { class: 'icard flat' });
+    const fout = b.kind === 'machine' && b.recipe && RECIPES[b.recipe].fout;
+    if (fout) Object.keys(fout).forEach(function (k) {           // Borée: where each gas of the machine goes
+      const to = nets.filter(function (n) { return n.amount > 0 ? n.fluid === k : n.only === k; });
+      const free = !to.length && CO.fluid.hasNet(b, k);
+      box.appendChild(kv('Rejette : ' + itemName(k), to.length ? (to.every(function (n) { return n.only; }) ? 'torchère collée' : to.every(function (n) { return n.amount >= n.cap - 0.5; }) ? 'tuyau plein' : 'tuyau relié') : free ? 'tuyau prêt' : 'aucun tuyau libre'));
+    });
     nets.forEach(function (n) {
+      if (n.only) { if (b === n.flare) box.appendChild(kv('Collée à', n.users[1].def.name + ' : pas besoin de tuyau')); return; }
       const f = n.amount / n.cap;
       box.appendChild(kv(n.amount > 0 ? itemName(n.fluid) : 'Réseau vide', CO.fmt(Math.round(n.amount)) + ' / ' + CO.fmt(n.cap)));
       box.appendChild(h('div', { class: 'bar' }, h('i', { style: 'width:' + (f * 100) + '%' + (n.amount > 0 ? ';background:' + ITEMS[n.fluid].color : '') })));
       box.appendChild(h('div', { class: 'small', text: n.parts.length + ' tuyau(x) / cuve(s) · ' + n.users.length + ' bâtiment(s) relié(s)' }));
     });
-    body.appendChild(section(nets.length > 1 ? 'Fluides (' + nets.length + ' réseaux)' : 'Fluides', box));
+    if (b.fnet && b.fnet.amount > 0) box.appendChild(h('button', { class: 'btn', text: 'Vider ce réseau (perd ' + CO.fmt(Math.round(b.fnet.amount)) + ' ' + itemName(b.fnet.fluid).toLowerCase() + ')',
+      onclick: function () { CO.fluid.purge(b); CO.emit('inspect'); } }));
+    const pipes = nets.filter(function (n) { return !n.only; }).length;
+    body.appendChild(section(pipes > 1 ? 'Fluides (' + pipes + ' réseaux)' : 'Fluides', box));
   }
 
   /** Sylve: crew, tools and pause of a building; residents and stocks of a house; contents of a warehouse. */

@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 31, date: '3 décembre 2026', title: 'Borée : l’électrolyseur ne se bloque plus', items: [
+      'Corrigé : selon le côté où étaient posés les tuyaux, l’électrolyseur envoyait le chlore vers la torchère et l’hydrogène vers le neutraliseur, et tout restait bloqué. Chaque gaz va maintenant dans le tuyau qui mène à ce qui s’en sert. Les usines déjà bloquées se débloquent toutes seules en quelques secondes.',
+      'La Torchère à hydrogène marche collée contre l’électrolyseur, sans tuyau.',
+      'Infos de l’électrolyseur : où va chaque gaz, et quoi faire s’il n’a pas de tuyau. Infos d’un tuyau ou d’une citerne : « Vider ce réseau ».'
+    ] },
     { v: 30, date: '3 décembre 2026', title: 'Borée : les tremplins marchent', items: [
       'Le Tremplin saute maintenant aussi à plat : sa Réception peut être au même niveau ou plus bas (avant, il fallait un niveau de moins, et sur du plat il se bloquait sans rien dire). Il ne monte toujours pas.',
       'Infos d’un tremplin et d’une réception : reliés ou non, et pourquoi (trop loin, tournée dans un autre sens, plus haute, pleine).',
