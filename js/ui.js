@@ -1281,7 +1281,8 @@
     if (b.kind === 'pump' && b.status === 'nopipe') return 'Pose un tuyau qui touche la pompe, et mène-le jusqu’aux machines qui consomment.';
     if (b.kind === 'pump' && b.status === 'blocked') return 'Les tuyaux sont pleins : relie-les à ce qui consomme (centrale à vapeur, raffinerie) ou ajoute une cuve.';
     if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin) {
-      const fin = RECIPES[b.recipe].fin;
+      const fin = RECIPES[b.recipe].fin, rs = RECIPES[b.recipe];
+      if (rs.spare) for (const k in fin) if (CO.fluid.amount(b, k) > 0 && !CO.fluid.leavesEnough(b, k, fin[k])) return 'Il attend qu’il y ait assez de ' + itemName(k).toLowerCase() + ' en trop (' + fin[k] + ' par fournée, en plus de ce que les autres machines du tuyau vont prendre).';
       for (const k in fin) if (CO.fluid.amount(b, k) < fin[k]) return 'Il manque ' + itemName(k).toLowerCase() + ' : relie un tuyau qui en contient à n’importe quel côté.';
     }
     if (b.def.power && b.pw > 0 && b.pw < 1) return 'Le réseau manque de puissance : cette machine tourne à ' + Math.round(b.pw * 100) + ' % de sa vitesse. Ajoute des générateurs.';

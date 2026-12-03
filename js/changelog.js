@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 33, date: '3 décembre 2026', title: 'Borée : le chlore se détruit sans y passer toute la soude', items: [
+      'Neutraliseur : une soude détruit maintenant 60 chlores (au lieu de 20). Un seul suffit pour 6 électrolyseurs et avale le quart de leur soude, au lieu des trois quarts.',
+      'Sur un même tuyau, le Purificateur et le Lixiviateur se servent vraiment avant le Neutraliseur.',
+      'Chaudière : 1 glace donne 20 vapeur au lieu de 40 (10/s). Une chaudière tient une turbine à pleine charge, ou 6 monte-charges : ajoute des chaudières si l’électricité baisse.',
+      'Mélangeur sous gaz : 10 hélium par fournée au lieu de 5.'
+    ] },
     { v: 32, date: '3 décembre 2026', title: 'Borée : trieur strict et lignes qui ne se figent plus', items: [
       'Trieur : l’objet choisi ne sort plus que sur les côtés, jamais tout droit (avant, il passait tout droit quand les côtés étaient pleins). Côtés pleins : la ligne attend. Mène un côté à la machine et l’autre au Port, ou mets un Débordement (disponible dès le début).',
       'Corrigé : une glissière pouvait se figer pour toujours à côté d’un trieur, d’un répartiteur, d’un croisement, d’une glissière fondue ou d’une noria qui tenait un objet destiné ailleurs.',

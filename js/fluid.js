@@ -139,6 +139,24 @@
     }
     return got;
   };
+  /**
+   * May `b` start its batch of `n` of `fluid`, or must it leave some to the others? A machine whose recipe is marked
+   * `spare` (the neutraliser) takes only what is left once each other user of the gas can make one batch.
+   */
+  F.leavesEnough = function (b, fluid, n) {
+    const ns = b.fnets || [];
+    let keep = 0, have = 0, cap = 0;
+    for (let i = 0; i < ns.length; i++) {
+      const net = ns[i];
+      if (net.fluid !== fluid) continue;
+      have += net.amount; cap += net.cap;
+      for (let k = 0; k < net.users.length; k++) {
+        const u = net.users[k], r = u !== b && u.kind === 'machine' && u.recipe && CO.RECIPES[u.recipe];
+        if (r && !r.spare && r.fin && r.fin[fluid]) keep += r.fin[fluid];
+      }
+    }
+    return have >= n + Math.max(0, Math.min(keep, cap - n - 20)) - 1e-6;   // never more than the pipes can hold
+  };
   // ---- Borée: which gas goes into which network
   /** Fluids the buildings on `net` consume, and those its pumps and one-gas machines (other than `self`) bring. */
   function wants(net) {

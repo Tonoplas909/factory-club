@@ -580,6 +580,7 @@
     let can = true;
     for (const k in rec.in) if ((b.inBuf[k] || 0) < rec.in[k]) { can = false; break; }
     if (can && rec.fin) for (const k in rec.fin) if (CO.fluid.amount(b, k) < rec.fin[k] - 1e-6) { can = false; break; }
+    if (can && rec.spare) for (const k in rec.fin) if (!CO.fluid.leavesEnough(b, k, rec.fin[k])) { can = false; break; }
     if (can && rec.cat && !(b.wear > 0) && !((b.inBuf[rec.cat] || 0) >= 1)) can = false;   // no catalyst left
     if (can && room) {
       b.wants = true;
