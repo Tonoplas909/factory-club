@@ -1040,7 +1040,7 @@
         if (b.kind === 'tunnel_out') return CO.boree.rampInto(b) ? pill('good', 'Reliée à un tremplin') : pill('bad', 'Aucun tremplin');
         if (!CO.sim.findExit(b)) return pill('bad', 'Aucune réception');
         return CO.sim.findExit(b).site ? pill('warn', 'Réception en construction')
-          : b.items.length && b.items[0].p >= 1 ? pill('bad', 'Réception pleine') : pill('good', 'Relié');
+          : b.items.length && b.items[0].p >= 1 && CO.sim.findExit(b).items.length && CO.sim.findExit(b).items[0].p >= 1 ? pill('bad', 'Réception pleine') : pill('good', 'Relié');
       case 'generator':
         if (b.def.light && CO.daylight() <= 0) return pill('info', 'Nuit : à l’arrêt');
         if (b.def.steam && b.status === 'nosteam') return pill('bad', 'Plus de vapeur');
@@ -1149,7 +1149,7 @@
     }
     if (b.kind === 'tunnel_in' && d.jump) {
       const ex = CO.sim.findExit(b), why = ex ? '' : CO.boree.rampWhy(b);
-      if (ex && !ex.site && b.items.length && b.items[0].p >= 1) return 'La réception est pleine : relie sa flèche à une glissière, au même niveau ou plus bas.';
+      if (ex && !ex.site && b.items.length && b.items[0].p >= 1 && ex.items.length && ex.items[0].p >= 1) return 'La réception est pleine : relie sa flèche à une glissière, au même niveau ou plus bas.';
       if (why === 'high') return 'Sa réception est plus haute que lui : un tremplin saute à plat ou en descendant, jamais en montant (pour monter : monte-charge ou noria).';
       if (why === 'dir') return 'La réception devant lui n’est pas tournée dans le même sens : donne-lui la même flèche que le tremplin (touche R).';
       if (why === 'far') return 'Sa réception est trop loin : 4 cases au plus entre les deux.';
@@ -1201,7 +1201,7 @@
     if (CO.boree.level(t.x, t.y) > CO.boree.level(b.x, b.y) && !b.def.lift) return 'Les objets ne montent pas tout seuls : ' + t.def.name.toLowerCase() + ' est plus haut. Il faut un monte-charge ou une noria.';
     if (t.kind === 'belt') return b.dir === back ? 'La case d’après lui fait face : tourne-la.' : null;
     if (t.kind === 'router') return b.dir !== t.dir ? t.def.name + ' : il n’accepte que par l’arrière (le côté opposé à sa flèche). Tourne-le pour que sa flèche aille dans le sens de la ligne.' : null;
-    if (t.kind === 'tunnel_out') return 'Une réception de tremplin ne prend rien d’une glissière : il faut arriver par un tremplin.';
+    if (t.kind === 'tunnel_out') return b.dir === back ? 'Elle arrive face à la flèche de la réception : entre par l’arrière ou par un côté.' : null;
     if (t.kind === 'machine') {
       if (b.dir === back) return 'Elle arrive par la sortie de ' + t.def.name + ' (sa flèche) : entre par un autre côté.';
       if (!t.recipe) return t.def.name + ' n’a pas de recette : choisis-la dans ses Infos.';

@@ -22,6 +22,7 @@
   /** Logistics constants, exposed so the UI can show exact throughputs. */
   sim.K = { gap: GAP, tunnelSpeed: TUNNEL_SPEED, routerDelay: ROUTER_DELAY, chestDelay: CHEST_DELAY, unloadDelay: UNLOAD_DELAY, tunnelRange: 4 };
   CO.fx = [];                  // floating "+12" texts, drawn by render.js
+  let tick = 0;                // simulation steps, for the turns between a ramp and the side inputs of its landing
   let carryAge = 0;            // Borée: age of the perishable item being handed over (slides, routers, ramps)
   sim.shots = [];              // mass driver volleys in flight: {from, to, items, t, dur}
 
@@ -207,6 +208,7 @@
     if (src && t.def.planet === 3 && !CO.boree.canPass(src, t)) return false;   // Borée: nothing climbs but on a lift
     switch (t.kind) {
       case 'belt': case 'tunnel_in': return beltIn(t, item, dir, carry);
+      case 'tunnel_out': return t.def.jump ? landingIn(t, item, dir, carry) : false;
       case 'router': return routerIn(t, item, dir);
       case 'junction':
         if (t.slots[dir] !== null) return false;
@@ -236,7 +238,7 @@
         if (t.q.length >= t.def.capacity) return false;
         t.q.push(item); return true;
     }
-    return false; // drills and tunnel exits accept nothing from belts
+    return false; // drills and tunnel exits (but Borée's landings) accept nothing from belts
   }
   sim.insert = insert;
 
@@ -259,8 +261,16 @@
   function exitIn(ex, item, age) {
     if (ex.site) return false;
     const its = ex.items;
-    if (its.length && its[its.length - 1].p < 0.5 + GAP) return false;
+    if (its.length && its[its.length - 1].p < 0.5 + GAP) { ex.jumpTick = tick; return false; }
     its.push(age > 0 ? { t: item, p: 0.5, f: (ex.dir + 2) & 3, a: age } : { t: item, p: 0.5, f: (ex.dir + 2) & 3 });
+    ex.jumpLast = true;
+    return true;
+  }
+  /** Borée: a ramp's landing also takes items from its back and sides, in turn with the ramp when both wait. */
+  function landingIn(t, item, dir, carry) {
+    if (!t.jumpLast && t.jumpTick >= tick - 2) return false;
+    if (!beltIn(t, item, dir, carry)) return false;
+    t.jumpLast = false;
     return true;
   }
 
@@ -762,6 +772,7 @@
   sim.step = function (dt) {
     const st = CO.state;
     st.time += dt;
+    tick++;
     CO.fluid.update();                               // pipe networks (rebuilt when the layout changed)
     sim.walkers = CO.planet(world.planet).transport === 'walkers';
     CO.power.update(dt);                             // network supply / demand → b.pw of every consumer

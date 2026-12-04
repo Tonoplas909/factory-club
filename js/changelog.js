@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 36, date: '4 décembre 2026', title: 'Tremplins : entrées par les côtés', items: [
+      'La Réception de tremplin prend maintenant aussi les objets d’une glissière, d’une machine collée ou d’une autre ligne, par l’arrière ou par ses côtés. Quand le tremplin et une ligne attendent en même temps, ils passent chacun leur tour.',
+      'Rappel : le Tremplin lui-même prend déjà les objets par l’arrière et par ses deux côtés, y compris tout droit sortis d’une machine. Seul le côté de sa flèche est refusé.',
+      'Attention en traçant une glissière : si tu la fais finir sur la case du tremplin, elle le remplace. Arrête-la sur la case juste avant.'
+    ] },
     { v: 35, date: '4 décembre 2026', title: 'Un tuyau porte plusieurs fluides', items: [
       'Un même tuyau peut maintenant porter plusieurs fluides à la fois (par exemple chlore et hydrogène, ou saumure et vapeur). Chaque fluide a toute la place du tuyau pour lui : un fluide ne bloque plus jamais l’autre, et rien n’est perdu quand deux réseaux se rejoignent.',
       'Chaque machine prend dans le tuyau ce dont elle a besoin. L’électrolyseur peut tout envoyer dans un seul tuyau : chaque gaz va d’abord vers ce qui s’en sert, puis vers une citerne. Un fluide n’entre pas dans un tuyau qui ne mène qu’à des machines d’un autre fluide (la vapeur d’une chaudière ne va plus se perdre dans le tuyau de chlore d’un neutraliseur) : la machine l’indique alors par « Sans débouché ».',
