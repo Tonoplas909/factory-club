@@ -140,18 +140,37 @@
     else walk('v', c.y);
     return out;
   }
+  /** Is `o` a pipe whose ends a new pipe may add to? (not an underground one) */
+  function plainPipe(o) { return !!o && o.kind === 'pipe' && !o.def.under; }
   function beltPlacements(path) {
-    const out = [], n = path.length;
+    const out = [], n = path.length, kind = BUILDINGS[buildType].kind;
     for (let i = 0; i < n; i++) {
       let d = rot;
       if (i < n - 1) d = dirTo(path[i], path[i + 1]); else if (n > 1) d = dirTo(path[n - 2], path[n - 1]);
-      if (mods.ctrl && !mods.alt && drag) {                     // Ctrl: go around nothing, just leave buildings alone
-        const o = world.at(path[i].x, path[i].y);
-        if (o && o.kind !== 'belt') continue;
+      const o = world.at(path[i].x, path[i].y);
+      if (mods.ctrl && !mods.alt && drag && o && o.kind !== kind) continue;   // Ctrl: go around nothing, just leave buildings alone
+      const p = { type: buildType, x: path[i].x, y: path[i].y, dir: d };
+      if (kind === 'pipe') {
+        // A pipe opens towards the pieces before and after it on the line; the first one at its back and the
+        // last one ahead, unless they are laid on a pipe already there (the line then joins it, and nothing else).
+        const on = plainPipe(o) && n > 1;
+        let m = 0;
+        if (i > 0) m |= 1 << dirTo(path[i], path[i - 1]); else if (!on) m |= 1 << ((d + 2) & 3);
+        if (i < n - 1) m |= 1 << dirTo(path[i], path[i + 1]); else if (!on) m |= 1 << d;
+        if (plainPipe(o) && o.pm != null) m |= o.pm;          // drawing over a pipe adds to its ends
+        p.cfg = { pm: m };
       }
-      out.push({ type: buildType, x: path[i].x, y: path[i].y, dir: d });
+      out.push(p);
     }
     return out;
+  }
+  /** Underground pipe or heat pipe: dragged from one side to the other, both ends at once, facing each other. */
+  function underPlacements(d) {
+    const a = d.path[0], c = cellOf(cur), dx = c.x - a.x, dy = c.y - a.y;
+    if (!dx && !dy) return [{ type: buildType, x: a.x, y: a.y, dir: rot }];
+    const horiz = Math.abs(dx) >= Math.abs(dy), dir = horiz ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+    const k = Math.min(world.UNDER_REACH, Math.abs(horiz ? dx : dy));
+    return [{ type: buildType, x: a.x, y: a.y, dir: dir }, { type: buildType, x: a.x + DX[dir] * k, y: a.y + DY[dir] * k, dir: (dir + 2) & 3 }];
   }
 
   function linePlacements(def, a, b) {
@@ -175,10 +194,12 @@
     if (!cur) return [];
     const def = BUILDINGS[buildType];
     if (drag && drag.kind === 'build') {
+      if (def.under) return underPlacements(drag);
       if (def.kind === 'belt' || def.path) return beltPlacements(beltPath(drag));
       return linePlacements(def, drag.startAnchor, anchor(def, cur.x, cur.y));
     }
     const a = anchor(def, cur.x, cur.y);
+    if (def.kind === 'pipe' && !def.under) return beltPlacements([a]);    // one pipe, open on both ends along the arrow
     return [{ type: buildType, x: a.x, y: a.y, dir: rot, cfg: recipeCfg(buildType) }];
   }
 
@@ -186,7 +207,7 @@
     if (!cur || !clipboard) return [];
     const bx = Math.round(cur.x - clipboard.w / 2), by = Math.round(cur.y - clipboard.h / 2);
     return clipboard.items.map(function (it) {
-      const cfg = { recipe: it.cfg.recipe, filter: it.cfg.filter, target: it.tr ? (bx + it.tr.rx) + ',' + (by + it.tr.ry) : null, lvl: it.cfg.lvl };
+      const cfg = { recipe: it.cfg.recipe, filter: it.cfg.filter, target: it.tr ? (bx + it.tr.rx) + ',' + (by + it.tr.ry) : null, lvl: it.cfg.lvl, pm: it.cfg.pm };
       return { type: it.type, x: bx + it.rx, y: by + it.ry, dir: it.dir, cfg: cfg };
     });
   }
@@ -208,8 +229,9 @@
       return world.at(x, y);
     };
     for (let i = 0; i < ghosts.length; i++) {
-      const g = ghosts[i];
-      const gk = BUILDINGS[g.type].kind;
+      const g = ghosts[i], gd = BUILDINGS[g.type];
+      if (gd.under) { out.push(underHint(ghosts, g)); continue; }
+      const gk = gd.kind;
       if (gk !== 'tunnel_in' && gk !== 'tunnel_out') continue;
       const entry = gk === 'tunnel_in', s = entry ? 1 : -1, d = g.dir, cells = [];
       let b = null;
@@ -227,6 +249,23 @@
       out.push({ a: { x: g.x, y: g.y }, b: b, dir: d, cells: b ? [] : cells });
     }
     return out;
+  }
+
+  /** Where an underground piece being placed finds its other end (as world.mate does, the batch included). */
+  function underHint(ghosts, g) {
+    const def = BUILDINGS[g.type], d = g.dir, e = (d + 2) & 3, cells = [], cut = CO.boree && CO.boree.active();
+    let b = null;
+    for (let k = 1; k <= world.UNDER_REACH; k++) {
+      const x = g.x + DX[d] * k, y = g.y + DY[d] * k;
+      if (cut && CO.boree.crevasse(x, y)) break;
+      cells.push({ x: x, y: y });
+      let n = world.at(x, y);
+      for (let i = 0; i < ghosts.length; i++) if (ghosts[i].x === x && ghosts[i].y === y) n = { kind: BUILDINGS[ghosts[i].type].kind, def: BUILDINGS[ghosts[i].type], dir: ghosts[i].dir };
+      if (!n || n.kind !== def.kind || !n.def.under) continue;
+      if (n.dir === e) b = { x: x, y: y };
+      if (n.dir === e || n.dir === d) break;
+    }
+    return { a: { x: g.x, y: g.y }, b: b, dir: d, cells: b ? [] : cells };
   }
 
   function validate(pl) {
@@ -268,7 +307,7 @@
         // A driver keeps its link only when its target is copied too (stored relative to the blueprint).
         const t = b.kind === 'driver' ? CO.sim.driverTarget(b) : b.kind === 'krelay' ? CO.tubes.relayTarget(b) : null;
         const tr = t && list.indexOf(t) >= 0 ? { rx: t.x - x0, ry: t.y - y0, w: t.w, h: t.h } : null;
-        return { type: b.type, rx: b.x - x0, ry: b.y - y0, dir: b.dir, cfg: { recipe: b.recipe || null, filter: b.filter || null, lvl: b.lvl > 1 ? b.lvl : undefined }, tr: tr };
+        return { type: b.type, rx: b.x - x0, ry: b.y - y0, dir: b.dir, cfg: { recipe: b.recipe || null, filter: b.filter || null, lvl: b.lvl > 1 ? b.lvl : undefined, pm: b.kind === 'pipe' && !b.def.under && b.pm != null ? b.pm : undefined }, tr: tr };
       })
     };
   }
@@ -277,6 +316,7 @@
     bp.items.forEach(function (it) {
       const d = BUILDINGS[it.type], nx = oh - (it.ry + d.h), ny = it.rx;
       it.rx = nx; it.ry = ny; it.dir = (it.dir + 1) & 3;
+      if (it.cfg && it.cfg.pm != null) it.cfg.pm = CO.turnMask(it.cfg.pm, 1);
       if (it.tr) it.tr = { rx: oh - (it.tr.ry + it.tr.h), ry: it.tr.rx, w: it.tr.h, h: it.tr.w };
     });
     bp.h = bp.w; bp.w = oh;
@@ -287,6 +327,7 @@
       const d = BUILDINGS[it.type];
       it.rx = bp.w - (it.rx + d.w);
       if (it.dir === 0 || it.dir === 2) it.dir = 2 - it.dir;
+      if (it.cfg && it.cfg.pm != null) it.cfg.pm = CO.mirrorMask(it.cfg.pm);
       if (it.tr) it.tr = { rx: bp.w - (it.tr.rx + it.tr.w), ry: it.tr.ry, w: it.tr.w, h: it.tr.h };
     });
   }
@@ -557,7 +598,7 @@
       case 'build': {
         const pl = buildPlacements();
         const n = H.place(pl);
-        if (BUILDINGS[buildType].kind === 'belt' && d.path.length > 1 && pl.length) rot = pl[pl.length - 1].dir;
+        if ((BUILDINGS[buildType].kind === 'belt' || BUILDINGS[buildType].path) && d.path.length > 1 && pl.length) rot = pl[pl.length - 1].dir;
         if (!n && pl.length === 1 && !pl[0].same) {
           const chk = world.check(pl[0].type, pl[0].x, pl[0].y, pl[0].dir);
           if (!chk.ok && !CO.ownsCell(pl[0].x, pl[0].y) && world.inBounds(pl[0].x, pl[0].y)) CO.ui.askBuyPlot(CO.plotOf(pl[0].x, pl[0].y));

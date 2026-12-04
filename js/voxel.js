@@ -836,6 +836,24 @@
     }
     return s;
   };
+  /**
+   * End of an underground pipe (or heat pipe, `heat`): an arm at its back, a hatch sinking into the ground, its
+   * mouth turned towards the other end (`dir`). `tint`: the fluid inside, or the glow of a hot heat pipe.
+   */
+  V.under = function (dir, tint, heat) {
+    const k = 'U' + dir + (tint || '') + (heat ? 'h' : '');
+    let s = cache.get(k);
+    if (!s) {
+      const m = new Model(8), cu = '#a0603a', cuL = '#d08050';
+      if (heat) m.box(0, 3, 1, 3, 2, 2, cu).box(0, 3, 1, 1, 2, 2, cuL);
+      else m.box(0, 2, 1, 3, 4, 3, M2).box(0, 2, 1, 1, 4, 3, M3);
+      m.box(2, 1, 0, 5, 6, 3, heat ? '#7a4a30' : M1).box(2, 1, 2, 5, 6, 1, heat ? cuL : '#6f9fc8').box(2, 1, 3, 5, 6, 1, heat ? cu : M2).box(6, 2, 0, 1, 4, 2, DARK)
+        .box(3, 3, 4, 2, 2, 1, tint ? (ITEMS[tint] ? ITEMS[tint].color : tint) : heat ? '#6a4a3a' : DARK);
+      s = raster(rotated(m, dir));
+      cache.set(k, s);
+    }
+    return s;
+  };
   function shadeHex(c, f) { return CO.shade(c, f); }
   V.frames = { s_mill: 2, s_kiln: 2, s_forge: 2, s_bakery: 2, s_field: 3, s_port: 2, k_grower: 3, k_crusher: 2, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 2,
     k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 2, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 4, refinery: 4, generator: 4, drill: 2, drill_heavy: 2, smelter: 4, assembler: 4, steelmill: 4, fabricator: 4, spaceyard: 2, lab: 4, port: 2,
@@ -844,6 +862,7 @@
 
   const cache = new Map();
   V.building = function (type, dir, frame) {
+    if (BUILDINGS[type].under) return V.under(dir || 0, null, BUILDINGS[type].kind === 'heatpipe');
     if (type === 'pipe' || BUILDINGS[type].kind === 'pipe') return V.pipe(dir & 1 ? 10 : 5, null);
     if (BUILDINGS[type].kind === 'ktube') return V.tube(5, 0);
     if (BUILDINGS[type].kind === 's_road') return V.road(type, 5);

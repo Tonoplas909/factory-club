@@ -247,13 +247,16 @@
     return false;
   };
 
+  /** Calls fn(n, d) for every cell around `b`, `d` being the side of `b` it lies on. */
   function sides(b, fn) {
-    for (let i = 0; i < b.w; i++) { fn(world.at(b.x + i, b.y - 1)); fn(world.at(b.x + i, b.y + b.h)); }
-    for (let j = 0; j < b.h; j++) { fn(world.at(b.x - 1, b.y + j)); fn(world.at(b.x + b.w, b.y + j)); }
+    for (let i = 0; i < b.w; i++) { fn(world.at(b.x + i, b.y - 1), 3); fn(world.at(b.x + i, b.y + b.h), 1); }
+    for (let j = 0; j < b.h; j++) { fn(world.at(b.x - 1, b.y + j), 2); fn(world.at(b.x + b.w, b.y + j), 0); }
   }
   function isNode(b) { return !!b && !b.site && (b.kind === 'heat_src' || b.kind === 'heatpipe'); }
   function isCons(b) { return !!b && !b.site && !!b.def.heat; }
-  /** Heat networks: sources and heat pipes joined by their sides, the heated machines touching them. */
+  /** Does heat leave node `b` by its side `d`? (an underground heat pipe: by its back only) */
+  function hopen(b, d) { return !b.def.under || d === ((b.dir + 2) & 3); }
+  /** Heat networks: sources and heat pipes joined by their sides (an underground pair by its two ends), the heated machines touching them. */
   function rebuildHeat() {
     heatVer = world.version;
     const list = world.list, nets = [];
@@ -266,7 +269,8 @@
       while (stack.length) {
         const b = stack.pop();
         (b.kind === 'heat_src' ? net.srcs : net.pipes).push(b);
-        sides(b, function (n) { if (isNode(n) && !n.hnet) { n.hnet = net; stack.push(n); } });
+        sides(b, function (n, d) { if (isNode(n) && !n.hnet && hopen(b, d) && hopen(n, (d + 2) & 3)) { n.hnet = net; stack.push(n); } });
+        if (b.def.under) { const m = world.mate(b); if (isNode(m) && !m.hnet) { m.hnet = net; stack.push(m); } }
       }
       nets.push(net);
     }
@@ -274,7 +278,7 @@
     for (let i = 0; i < list.length; i++) {
       const c = list[i];
       if (!isCons(c)) continue;
-      sides(c, function (n) { if (!c.hnet && isNode(n)) { c.hnet = n.hnet; c.hnet.cons.push(c); queue.push(c); } });
+      sides(c, function (n, d) { if (!c.hnet && isNode(n) && hopen(n, (d + 2) & 3)) { c.hnet = n.hnet; c.hnet.cons.push(c); queue.push(c); } });
     }
     while (queue.length) {                     // and on along rows of heated machines
       const c = queue.pop();

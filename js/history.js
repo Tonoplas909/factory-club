@@ -7,6 +7,7 @@
  *   {k:'cfg', x, y, a, b}         recipe/filter/target changed (a/b = {r, f, k})
  *   {k:'lvl', x, y, a, b}         upgraded from level a to level b (pays / refunds the difference)
  *   {k:'swap', x, y, a, b}        a belt turned from type a into type b in place (pays / refunds the difference)
+ *   {k:'ends', x, y, a, b}        a pipe's open ends changed from mask a to mask b (null: open everywhere, see world.setEnds)
  * Operations reference buildings by position (not id) because undo re-creates buildings.
  * Placing costs credits; removing refunds 100 % of what was paid (no punishment, in the spirit of the game).
  * When credits run short, a placed piece becomes a ghost (op.g = 1): an unpaid site that a worker pays for
@@ -20,7 +21,12 @@
 
   const H = CO.history = {};
 
-  function cfgOf(b) { const c = { r: b.recipe || null, f: b.filter || null, k: b.target || null }; if (b.lvl > 1) c.l = b.lvl; return c; }
+  function cfgOf(b) {
+    const c = { r: b.recipe || null, f: b.filter || null, k: b.target || null };
+    if (b.lvl > 1) c.l = b.lvl;
+    if (b.kind === 'pipe' && !b.def.under && b.pm != null) c.m = b.pm;
+    return c;
+  }
   function snap(b, k) {
     const o = { k: k, t: b.type, x: b.x, y: b.y, d: b.dir, c: cfgOf(b) };
     if (b.site && !b.site.paid) o.g = 1;
@@ -51,7 +57,7 @@
       if (!fits) return;
       const cost = CO.fullCost(op.t, op.c.l), paid = !op.g && st.money >= cost;
       if (paid) st.money -= cost;
-      const b = world.create(op.t, op.x, op.y, op.d, { recipe: op.c.r, filter: op.c.f, target: op.c.k, lvl: op.c.l });
+      const b = world.create(op.t, op.x, op.y, op.d, { recipe: op.c.r, filter: op.c.f, target: op.c.k, lvl: op.c.l, pm: op.c.m });
       world.makeSite(b, 0, paid);                     // a worker has to come and build it (and pay it, if a ghost)
     } else if (k === 'del') {
       const b = world.at(op.x, op.y);
@@ -70,6 +76,9 @@
       if (diff > st.money) return;
       st.money -= diff; b.lvl = to;
       world.version++;                                           // power demand / speed changed
+    } else if (k === 'ends') {
+      const b = world.at(op.x, op.y);
+      if (b && b.kind === 'pipe' && !b.def.under) { world.setEnds(b, inv ? op.a : op.b); world.version++; }
     } else if (k === 'swap') {
       // A belt keeps its place, direction and the items it carries: only its type (speed, look) changes.
       const b = world.at(op.x, op.y), from = inv ? op.b : op.a, to = inv ? op.a : op.b;
@@ -143,8 +152,18 @@
     const ops = [], st = CO.state;
     let skippedMoney = false, placed = 0, ghosts = 0;
     for (let i = 0; i < placements.length; i++) {
-      const p = placements[i];
+      let p = placements[i];
       if (!CO.isBuildingUnlocked(p.type)) continue;
+      // A pipe laid on a pipe adds to its open ends: in place when it is the same pipe, else replacing it.
+      const on = world.at(p.x, p.y), pd = BUILDINGS[p.type];
+      if (pd.kind === 'pipe' && !pd.under && p.cfg && p.cfg.pm != null && on && on.kind === 'pipe' && !on.def.under) {
+        const m = (p.cfg.pm | (on.pm != null ? on.pm : 0)) & 15;
+        if (on.type === p.type) {
+          if (on.pm !== m) { const op = { k: 'ends', x: p.x, y: p.y, a: on.pm != null ? on.pm : null, b: m }; ops.push(op); applyOp(op, false); placed++; }
+          continue;
+        }
+        p = Object.assign({}, p, { cfg: Object.assign({}, p.cfg, { pm: m }) });
+      }
       const chk = world.check(p.type, p.x, p.y, p.dir);
       if (!chk.ok) continue;
       const cost = CO.fullCost(p.type, p.cfg && p.cfg.lvl);
@@ -155,6 +174,7 @@
       for (let r = 0; r < chk.replaces.length; r++) { const o = snap(chk.replaces[r], 'del'); ops.push(o); applyOp(o, false); }
       const cfg = p.cfg || {};
       const add = { k: 'add', t: p.type, x: p.x, y: p.y, d: p.dir, c: { r: cfg.recipe || null, f: cfg.filter || null, k: cfg.target || null } };
+      if (pd.kind === 'pipe' && !pd.under && cfg.pm != null) add.c.m = cfg.pm & 15;
       if (cfg.lvl > 1 && CO.canUpgradeKind({ kind: BUILDINGS[p.type].kind, def: BUILDINGS[p.type] })) add.c.l = cfg.lvl;
       if (st.money < cost) { add.g = 1; ghosts++; }
       ops.push(add); applyOp(add, false); placed++;

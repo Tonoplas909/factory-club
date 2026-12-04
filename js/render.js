@@ -168,7 +168,7 @@
   };
   Rn.heatMask = function (b) {
     let m = 0;
-    for (let d = 0; d < 4; d++) { const o = world.at(b.x + DX[d], b.y + DY[d]); if (o && !o.site && (o.kind === 'heatpipe' || o.kind === 'heat_src' || o.def.heat)) m |= 1 << d; }
+    for (let d = 0; d < 4; d++) { const o = world.at(b.x + DX[d], b.y + DY[d]); if (o && !o.site && ((o.kind === 'heatpipe' && (!o.def.under || o.dir === d)) || o.kind === 'heat_src' || o.def.heat)) m |= 1 << d; }
     return m || 5;
   };
   /** Show where the heat melts slides? (placing a slide, a hot or a cold building, or inspecting one) */
@@ -202,10 +202,17 @@
     }
   };
   /** Sides a pipe connects to: 1 E, 2 S, 4 W, 8 N. */
-  Rn.pipeMask = function (b) {
-    let m = 0;
-    for (let d = 0; d < 4; d++) if (CO.fluid.links(b, world.at(b.x + DX[d], b.y + DY[d]))) m |= 1 << d;
-    return m;
+  Rn.pipeMask = function (b) { return CO.fluid.mask(b); };
+  /** Underground pipes and heat pipes, for the dashed lines drawn between their two ends: [[a, b]]. */
+  Rn.underPairs = function (list) {
+    const out = [];
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (!b.def.under || (b.dir !== 0 && b.dir !== 1)) continue;   // each pair once, from its west or north end
+      const m = world.mate(b);
+      if (m) out.push([b, m]);
+    }
+    return out;
   };
   /** Building drawn under a screen point (iso: the tall bodies hide the ground behind them), or null. */
   Rn.pick = function (sx, sy) { return Rn.mode === 'iso' && CO.iso ? CO.iso.pick(sx, sy) : null; };
@@ -367,6 +374,10 @@
       if (b.kind === 'belt') {
         const tier = b.def.tier || 0;
         spr = sprites.belt(tier, b.dir, beltShape(b), Math.floor(time * b.def.speed * 16) % 16);
+      } else if (b.kind === 'pipe' && b.def.under) {
+        spr = sprites.under(b.dir, b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null, false);
+      } else if (b.kind === 'heatpipe' && b.def.under) {
+        spr = sprites.under(b.dir, null, true, !!(b.hnet && b.hnet.supply > 0));
       } else if (b.kind === 'pipe') {
         spr = sprites.pipe(Rn.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null);
       } else if (b.kind === 'ktube') {
@@ -404,6 +415,11 @@
       if (!ex) continue;
       ctx.beginPath(); ctx.moveTo(ox + (b.x + 0.5) * ts, oy + (b.y + 0.5) * ts); ctx.lineTo(ox + (ex.x + 0.5) * ts, oy + (ex.y + 0.5) * ts); ctx.stroke();
     }
+    Rn.underPairs(vis).forEach(function (p) {          // underground pipes and heat pipes
+      const a = p[0], e = p[1];
+      ctx.strokeStyle = a.kind === 'heatpipe' ? 'rgba(255,157,92,0.7)' : 'rgba(150,200,255,0.7)';
+      ctx.beginPath(); ctx.moveTo(ox + (a.x + 0.5) * ts, oy + (a.y + 0.5) * ts); ctx.lineTo(ox + (e.x + 0.5) * ts, oy + (e.y + 0.5) * ts); ctx.stroke();
+    });
     ctx.restore();
     drawDriverLinks(ov);
     drawBeamsTop(time);
@@ -945,7 +961,7 @@
       if (Rn.emitsBeam(def) && ov.ghosts.length <= 4) {
         ctx.save(); Rn.ghostBeams(g).forEach(function (s) { beamLine(ox + s.a[0] * ts, oy + s.a[1] * ts, ox + s.b[0] * ts, oy + s.b[1] * ts, '94,240,255', 0, true); }); ctx.restore();
       }
-      const spr = sprites.building(g.type, g.dir, 0);
+      const spr = def.kind === 'pipe' && !def.under && g.cfg && g.cfg.pm != null ? sprites.pipe(g.cfg.pm, null) : sprites.building(g.type, g.dir, 0);
       ctx.globalAlpha = 0.72;
       ctx.drawImage(spr, 0, 0, spr.width, spr.height, px, py, def.w * ts, def.h * ts);
       ctx.globalAlpha = 1;

@@ -237,6 +237,7 @@
       const moving = b.kind === 'belt' && !b.melted && (!b.def.lift || !b.nosteam);
       const spr = b.kind === 'belt'
         ? V.belt(b.def.tier || 0, b.dir, beltShape(b), moving ? Math.floor(time * b.def.speed * V.VT) % 4 : 0)
+        : b.def.under ? V.under(b.dir, b.kind === 'pipe' ? (b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null) : b.hnet && b.hnet.supply > 0 ? '#ff9d5c' : null, b.kind === 'heatpipe')
         : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null)
         : b.kind === 'ktube' ? V.tube(CO.render.tubeMask(b), CO.render.tubeGlow(b))
         : b.kind === 's_road' ? V.road(b.type, CO.render.roadMask(b))
@@ -273,6 +274,11 @@
       else ctx.lineTo(c[0], c[1]);
       ctx.stroke();
     }
+    CO.render.underPairs(flat).forEach(function (p) {   // underground pipes and heat pipes
+      const a = P(p[0].x + 0.5, p[0].y + 0.5, 0.1 + zOf(p[0])), c = P(p[1].x + 0.5, p[1].y + 0.5, 0.1 + zOf(p[1]));
+      ctx.strokeStyle = p[0].kind === 'heatpipe' ? 'rgba(255,157,92,0.7)' : 'rgba(150,200,255,0.7)';
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+    });
     ctx.restore();
     // Borée: what a ramp has just thrown flies over to its landing
     for (let i = 0; i < flat.length; i++) {
@@ -755,7 +761,7 @@
       }
       foot(box, !g.valid ? 'rgba(229,84,84,0.45)' : g.ghost ? 'rgba(110,160,255,0.3)' : 'rgba(255,211,127,0.14)',
         !g.valid ? 'rgba(229,84,84,0.95)' : g.ghost ? 'rgba(150,190,255,0.95)' : 'rgba(255,211,127,0.95)', lw);
-      const spr = def.kind === 'belt' ? V.belt(def.tier || 0, g.dir, 0, 0) : V.building(g.type, g.dir, 0);
+      const spr = def.kind === 'belt' ? V.belt(def.tier || 0, g.dir, 0, 0) : def.kind === 'pipe' && !def.under && g.cfg && g.cfg.pm != null ? V.pipe(g.cfg.pm, null) : V.building(g.type, g.dir, 0);
       ctx.globalAlpha = g.valid ? 0.75 : 0.5;
       zb = zAt(g.x, g.y);
       blit(spr, g.x, g.y, 0, 0, 0, 0);

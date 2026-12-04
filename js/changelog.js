@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 34, date: '4 décembre 2026', title: 'Tuyaux par les bouts, tuyaux et caloducs enterrés', items: [
+      'Les tuyaux se tracent en glissant, comme les glissières (coudes compris, Ctrl : en L). Un tuyau ne se branche plus que par ses deux bouts : deux lignes posées côte à côte ne se mélangent plus, même dans un virage.',
+      'Pour brancher une ligne sur une autre, fais-la finir contre son flanc, ou commence à glisser depuis l’autre ligne. Une machine, une pompe ou une citerne n’est reliée qu’à un bout de tuyau : un tuyau qui la longe passe sans s’y brancher. Repasser sur un tuyau ajoute des bouts, et croiser une ligne la rejoint.',
+      'Nouveau : le Tuyau enterré (Fluides) et le Caloduc enterré (Chaleur), disponibles dès le début. Glisse d’un côté à l’autre pour poser les deux bouts d’un coup : ils passent sous les glissières, les tuyaux, les caloducs et les machines, jusqu’à 8 cases (pas sous une crevasse). Chaque bout se branche par son dos ; la vapeur n’y perd rien.',
+      'Tes tuyaux déjà posés marchent comme avant et se branchent encore de tous les côtés (Infos le dit). Repasse dessus avec l’outil Tuyau, en glissant le long de la ligne, pour qu’ils suivent la nouvelle règle.'
+    ] },
     { v: 33, date: '3 décembre 2026', title: 'Borée : le chlore se détruit sans y passer toute la soude', items: [
       'Neutraliseur : une soude détruit maintenant 60 chlores (au lieu de 20). Un seul suffit pour 6 électrolyseurs et avale le quart de leur soude, au lieu des trois quarts.',
       'Sur un même tuyau, le Purificateur et le Lixiviateur se servent vraiment avant le Neutraliseur.',

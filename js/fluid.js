@@ -1,12 +1,16 @@
 /*
  * fluid.js — water and oil in pipes.
  *
- * Pipes and tanks ("conductors") that touch form a network: one shared tank holding a single fluid,
+ * Pipes and tanks ("conductors") that are joined form a network: one shared tank holding a single fluid,
  * whose capacity is 100 per pipe plus each tank's capacity. There is no pressure or flow speed: what a
- * pump puts in is available at once to every machine touching the network.
- * Other fluid buildings (pumps, steam plants, refineries) do not conduct: they use every network whose
- * pipes touch their footprint. So a refinery may take oil on one side and water on another without
- * mixing them.
+ * pump puts in is available at once to every machine on the network.
+ * A pipe joins through its open ends only (b.pm, set as the line is drawn: see world.setEnds): what an end
+ * touches, and the pipes whose ends touch it. So two lines laid side by side stay apart, while a line
+ * ending against the flank of another joins it. Two tanks that touch are joined. An underground pipe opens
+ * at its back and is joined to its other end (world.mate), whatever lies between them.
+ * Other fluid buildings (pumps, steam plants, refineries) do not conduct: they use every network with a
+ * pipe end (or a tank) touching their footprint. So a refinery may take oil on one side and water on
+ * another without mixing them.
  *
  * Contents survive changes of the pipe layout: before rebuilding, each network's content is shared out
  * between its conductors in proportion to their capacity (b.fa / b.ff), and the new networks add them
@@ -20,8 +24,29 @@
 
   function conducts(b) { return !!b && !b.site && (b.kind === 'pipe' || b.kind === 'fluid_tank'); }
   function capOf(b) { return b.kind === 'fluid_tank' ? b.def.capacity : PIPE_CAP; }
-  /** Does a pipe drawn at `b` connect towards neighbour `n`? (for the pipe sprites) */
-  F.links = function (b, n) { return !!n && !n.site && (n.kind === 'pipe' || n.kind === 'fluid_tank' || !!n.def.fluidIO); };
+  /** Is pipe `b` open on side `d`? (a pipe laid before the rule of the ends is open everywhere) */
+  function opens(b, d) { return b.pm == null || (b.pm >> d & 1) === 1; }
+  F.opens = opens;
+  /** Are conductors `a` and `n` joined, `n` lying on side `d` of `a`? */
+  function joins(a, n, d) {
+    const e = (d + 2) & 3, pa = a.kind === 'pipe', pn = n.kind === 'pipe';
+    if (!pa && !pn) return true;                                  // two tanks
+    if (!pa) return opens(n, e);                                  // a tank and a pipe: through an end of the pipe
+    if (!pn) return opens(a, d);
+    if (a.def.under || n.def.under) return (!a.def.under || opens(a, d)) && (!n.def.under || opens(n, e));   // an underground pipe: through its back only
+    return opens(a, d) || opens(n, e);                            // two pipes: one end against the other is enough
+  }
+  F.joins = joins;
+  /** Sides pipe `b` is drawn towards: its open ends, and whatever it is joined to (1 E, 2 S, 4 W, 8 N). */
+  F.mask = function (b) {
+    let m = b.pm == null || b.def.under ? 0 : b.pm;
+    for (let d = 0; d < 4; d++) {
+      const n = world.at(b.x + DX[d], b.y + DY[d]);
+      if (!n || n.site) continue;
+      if (conducts(n) ? joins(b, n, d) : n.def.fluidIO && opens(b, d)) m |= 1 << d;
+    }
+    return m;
+  };
 
   /** Share the content of every network back into its conductors. */
   function writeBack() {
@@ -42,9 +67,10 @@
     return { f: b.ff, a: b.fa || 0 };
   };
 
+  /** Calls fn(n, d) for every cell around `b`, `d` being the side of `b` it lies on. */
   function neighbours(b, fn) {
-    for (let i = 0; i < b.w; i++) { fn(world.at(b.x + i, b.y - 1)); fn(world.at(b.x + i, b.y + b.h)); }
-    for (let j = 0; j < b.h; j++) { fn(world.at(b.x - 1, b.y + j)); fn(world.at(b.x + b.w, b.y + j)); }
+    for (let i = 0; i < b.w; i++) { fn(world.at(b.x + i, b.y - 1), 3); fn(world.at(b.x + i, b.y + b.h), 1); }
+    for (let j = 0; j < b.h; j++) { fn(world.at(b.x - 1, b.y + j), 2); fn(world.at(b.x + b.w, b.y + j), 0); }
   }
 
   function rebuild() {
@@ -63,7 +89,8 @@
         net.parts.push(b); net.cap += capOf(b);
         if (b.fl && !net.last) net.last = b.fl;
         if (b.fa > 0 && b.ff) byFluid[b.ff] = (byFluid[b.ff] || 0) + b.fa;
-        neighbours(b, function (n) { if (conducts(n) && !n.fnet) { n.fnet = net; stack.push(n); } });
+        neighbours(b, function (n, d) { if (conducts(n) && !n.fnet && joins(b, n, d)) { n.fnet = net; stack.push(n); } });
+        if (b.def.under) { const m = world.mate(b); if (conducts(m) && !m.fnet) { m.fnet = net; stack.push(m); } }
       }
       let best = null;
       for (const f in byFluid) if (!best || byFluid[f] > byFluid[best]) best = f;
@@ -75,7 +102,7 @@
       const b = list[i];
       if (b.site || conducts(b) || !b.def.fluidIO) continue;
       const mine = [];
-      neighbours(b, function (n) { if (conducts(n) && mine.indexOf(n.fnet) < 0) mine.push(n.fnet); });
+      neighbours(b, function (n, d) { if (conducts(n) && (n.kind !== 'pipe' || opens(n, (d + 2) & 3)) && mine.indexOf(n.fnet) < 0) mine.push(n.fnet); });
       b.fnets = mine;
       for (let k = 0; k < mine.length; k++) mine[k].users.push(b);
     }

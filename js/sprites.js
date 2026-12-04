@@ -867,6 +867,18 @@
     R(g, OUT, 4, 4, 8, 8); R(g, cu, 5, 5, 6, 6); R(g, hot ? '#ff9d5c' : '#6a4a3a', 6, 6, 4, 4);
     return (cache[key] = c);
   }
+  /** End of an underground pipe or heat pipe (see voxel.js V.under), its mouth turned towards `dir`. */
+  function underSprite(dir, tint, heat) {
+    const key = 'u' + dir + (tint || '') + (heat ? 'h' : '');
+    if (cache[key]) return cache[key];
+    const c = mk(T, T), g = c.getContext('2d'), cu = '#a0603a', cuL = '#d08050';
+    g.translate(8, 8); g.rotate(dir * Math.PI / 2); g.translate(-8, -8);
+    if (heat) { R(g, OUT, 0, 5, 6, 6); R(g, cu, 0, 6, 6, 4); R(g, cuL, 0, 6, 6, 1); }
+    else { R(g, OUT, 0, 4, 6, 8); R(g, M2, 0, 5, 6, 6); R(g, M3, 0, 5, 6, 1); }
+    R(g, OUT, 4, 2, 11, 12); R(g, heat ? cuL : '#6f9fc8', 5, 3, 9, 10); R(g, heat ? '#7a4a30' : M1, 6, 4, 7, 8); R(g, heat ? cuL : M3, 6, 4, 7, 1); R(g, '#16171c', 12, 5, 2, 6);
+    R(g, tint ? (ITEMS[tint] ? ITEMS[tint].color : tint) : heat ? '#6a4a3a' : '#2a2b31', 7, 6, 3, 4);
+    return (cache[key] = c);
+  }
   // every other Borée building uses the shared drawer above
   Object.keys(BUILDINGS).forEach(function (t) {
     if (BUILDINGS[t].planet === 3 && !BUILDINGS[t].art && BUILDINGS[t].kind !== 'belt' && !SMALL[t] && !BIG[t]) BIG[t] = [BUILDINGS[t].w, function (g, f) { boreeTop(t, g, f); }];
@@ -876,6 +888,7 @@
     const def = BUILDINGS[type];
     if (def.kind === 'belt') return beltSprite(def.tier || 0, dir, 0, f | 0);
     if (def.kind === 'rail') return railSprite(5);
+    if (def.under) return underSprite(dir || 0, null, def.kind === 'heatpipe');
     if (def.kind === 'heatpipe') return heatpipeSprite(5, false);
     if (def.art) {                                                    // Borée: the Terre's art, iced
       const key = 'a' + type + dir + ':' + (f | 0);
@@ -994,7 +1007,7 @@
     return (cache[key] = c);
   }
 
-  CO.sprites = { item: itemIcon, belt: beltSprite, building: buildingSprite, terrainChunk: terrainChunk, barrel: barrelSprite, pipe: pipeSprite, tube: tubeSprite, rail: railSprite, heatpipe: heatpipeSprite,
+  CO.sprites = { item: itemIcon, belt: beltSprite, building: buildingSprite, terrainChunk: terrainChunk, barrel: barrelSprite, pipe: pipeSprite, under: function (dir, fluid, heat, hot) { return underSprite(dir, heat ? (hot ? '#ff9d5c' : null) : fluid, heat); }, tube: tubeSprite, rail: railSprite, heatpipe: heatpipeSprite,
     frames: { k_grower: 4, k_crusher: 4, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 3,
       k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 4, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 3, refinery: 3, generator: 3, drill: 4, drill_heavy: 4, smelter: 3, assembler: 4, steelmill: 3, fabricator: 4, spaceyard: 4, lab: 4, port: 2,
       b_boiler: 3, b_evap: 3, b_mixer: 2, b_calciner: 3, b_digester: 3, b_h2oven: 3, b_press: 3, b_arc: 2, b_liquefier: 2, b_reducer: 3, b_autoclave: 3, b_cascade: 2, b_winder: 2,

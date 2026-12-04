@@ -364,7 +364,9 @@
         case 'pump':
           b.n = this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n; b.status = 'idle'; break;
         case 'pipe': case 'fluid_tank':                // fa / ff: share of the network content kept by this piece
-          b.fa = 0; b.ff = null; break;
+          b.fa = 0; b.ff = null;
+          if (def.kind === 'pipe') this.setEnds(b, cfg && cfg.pm);
+          break;
         default:
           b.pend = 0; b.pendT = 0;
           if (def.kind === 'port' && def.capacity) b.q = [];   // Sylve's Port also stores, like a warehouse
@@ -408,7 +410,41 @@
       CO.emit('built', b);
     },
 
-    setDir: function (b, dir) { b.dir = dir; this.refreshGeometry(b); this.version++; },
+    setDir: function (b, dir) {
+      if (b.kind === 'pipe' && b.pm != null && !b.def.under) b.pm = CO.turnMask(b.pm, (dir - b.dir + 4) & 3);   // its ends turn with it
+      b.dir = dir; this.refreshGeometry(b);
+      if (b.kind === 'pipe') this.setEnds(b, b.pm);
+      this.version++;
+    },
+    /**
+     * Open ends of a pipe (pm: 1 E, 2 S, 4 W, 8 N): a pipe joins what its ends touch, and the pipes whose ends
+     * touch it. An underground pipe opens at its back only. A pipe laid before this rule has none (pm undefined)
+     * and joins everything around it, as it used to.
+     */
+    setEnds: function (b, pm) {
+      if (b.def.under) b.pm = 1 << ((b.dir + 2) & 3);
+      else if (typeof pm === 'number' && pm >= 0 && pm <= 15) b.pm = pm | 0;
+      else delete b.pm;
+    },
+    /** Cells an underground pipe or heat pipe reaches under (its other end may be up to that far). */
+    UNDER_REACH: 9,
+    /**
+     * The other end of underground piece `b`: the first piece of its kind facing it on its axis. A piece turned
+     * the same way stops the search, as does a crevasse (nothing passes under one).
+     */
+    mate: function (b) {
+      if (!b.def.under) return null;
+      const d = b.dir, e = (d + 2) & 3, cut = CO.boree && CO.boree.active();
+      for (let k = 1; k <= this.UNDER_REACH; k++) {
+        const x = b.x + DX[d] * k, y = b.y + DY[d] * k;
+        if (cut && CO.boree.crevasse(x, y)) return null;
+        const n = this.at(x, y);
+        if (!n || n.kind !== b.kind || !n.def.under) continue;
+        if (n.dir === e) return n;
+        if (n.dir === d) return null;
+      }
+      return null;
+    },
 
     /** Mass driver target: "x,y" = top-left cell of the receiving driver (positions survive undo/redo). */
     setTarget: function (b, key) {
@@ -458,6 +494,7 @@
         if (fly.length) o.q = (o.q || []).concat(fly);
       }
       if ((b.kind === 'generator' || b.kind === 'heat_src') && (b.fuel || b.burn > 0)) { o.fu = b.fuel; o.bu = Math.round(b.burn * 100) / 100; }
+      if (b.kind === 'pipe' && b.pm != null && !b.def.under) o.pm = b.pm;
       if ((b.kind === 'pipe' || b.kind === 'fluid_tank') && CO.fluid) {
         const c = CO.fluid.contentOf(b);
         if (c.a > 0) { o.fa = Math.round(c.a * 10) / 10; o.ff = c.f; }
@@ -494,7 +531,7 @@
         const o = arr[i], def = BUILDINGS[o.t];
         if (!def || def.fixed || !(o.d >= 0 && o.d < 4)) continue;
         if (!this.check(o.t, o.x, o.y, o.d).ok) continue;
-        const b = this.create(o.t, o.x, o.y, o.d, { recipe: o.r, filter: o.f, target: o.k, lvl: o.l });
+        const b = this.create(o.t, o.x, o.y, o.d, { recipe: o.r, filter: o.f, target: o.k, lvl: o.l, pm: o.pm });
         if (o.s != null) this.makeSite(b, Number(o.s) || 0, !o.g);
         if (b.site && b.site.got && o.sg && typeof o.sg === 'object') for (const k in o.sg) if (b.site.need[k]) b.site.got[k] = Math.min(b.site.need[k], o.sg[k] | 0);
         if (o.pr) b.prio = true;

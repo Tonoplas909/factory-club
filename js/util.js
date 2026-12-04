@@ -11,6 +11,9 @@
   CO.DX = [1, 0, -1, 0];
   CO.DY = [0, 1, 0, -1];
   CO.DIR_ARROWS = ['→', '↓', '←', '↑'];
+  /** A mask of sides (1 E, 2 S, 4 W, 8 N) turned `k` quarter turns clockwise, or flipped left ↔ right. */
+  CO.turnMask = function (m, k) { k &= 3; return ((m << k) | (m >> (4 - k))) & 15; };
+  CO.mirrorMask = function (m) { return (m & 10) | ((m & 1) << 2) | ((m & 4) >> 2); };
 
   CO.clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
 
