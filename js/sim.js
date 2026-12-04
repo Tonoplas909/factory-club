@@ -569,7 +569,7 @@
         if (!room) { b.prog = rec.time; b.status = 'blocked'; b.wants = false; return; }
         if (rec.fout) {                                      // Borée: gases and steam go into the pipes, which must have room
           const full = CO.fluid.giveAll(b, rec.fout);
-          if (full) { b.prog = rec.time; b.status = 'blocked'; b.gasFull = full; b.wants = false; CO.fluid.sortOut(b, rec.fout, dt); return; }
+          if (full) { b.prog = rec.time; b.status = 'blocked'; b.gasFull = full; b.wants = false; return; }
           b.gasFull = null;
         }
         b.crafting = false; b.prog = 0;
@@ -601,7 +601,7 @@
     const fl = b.def.fluid;
     b.wants = false;
     if (!b.n) { b.status = 'idle'; return; }
-    if (!b.fnets || !b.fnets.length) { b.status = 'nopipe'; return; }
+    if (!CO.fluid.hasNet(b, fl)) { b.status = 'nopipe'; return; }
     if (CO.fluid.room(b, fl) <= 1e-6) { b.status = 'blocked'; return; }
     b.wants = true;
     const pw = b.pw || 0;

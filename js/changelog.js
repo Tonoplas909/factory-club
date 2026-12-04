@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 35, date: '4 décembre 2026', title: 'Un tuyau porte plusieurs fluides', items: [
+      'Un même tuyau peut maintenant porter plusieurs fluides à la fois (par exemple chlore et hydrogène, ou saumure et vapeur). Chaque fluide a toute la place du tuyau pour lui : un fluide ne bloque plus jamais l’autre, et rien n’est perdu quand deux réseaux se rejoignent.',
+      'Chaque machine prend dans le tuyau ce dont elle a besoin. L’électrolyseur peut tout envoyer dans un seul tuyau : chaque gaz va d’abord vers ce qui s’en sert, puis vers une citerne. Un fluide n’entre pas dans un tuyau qui ne mène qu’à des machines d’un autre fluide (la vapeur d’une chaudière ne va plus se perdre dans le tuyau de chlore d’un neutraliseur) : la machine l’indique alors par « Sans débouché ».',
+      'Infos d’un tuyau : la quantité de chaque fluide, et un bouton « Vider » par fluide. Le tuyau prend la couleur du fluide le plus abondant.'
+    ] },
     { v: 34, date: '4 décembre 2026', title: 'Tuyaux par les bouts, tuyaux et caloducs enterrés', items: [
       'Les tuyaux se tracent en glissant, comme les glissières (coudes compris, Ctrl : en L). Un tuyau ne se branche plus que par ses deux bouts : deux lignes posées côte à côte ne se mélangent plus, même dans un virage.',
       'Pour brancher une ligne sur une autre, fais-la finir contre son flanc, ou commence à glisser depuis l’autre ligne. Une machine, une pompe ou une citerne n’est reliée qu’à un bout de tuyau : un tuyau qui la longe passe sans s’y brancher. Repasser sur un tuyau ajoute des bouts, et croiser une ligne la rejoint.',

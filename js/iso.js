@@ -237,8 +237,8 @@
       const moving = b.kind === 'belt' && !b.melted && (!b.def.lift || !b.nosteam);
       const spr = b.kind === 'belt'
         ? V.belt(b.def.tier || 0, b.dir, beltShape(b), moving ? Math.floor(time * b.def.speed * V.VT) % 4 : 0)
-        : b.def.under ? V.under(b.dir, b.kind === 'pipe' ? (b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null) : b.hnet && b.hnet.supply > 0 ? '#ff9d5c' : null, b.kind === 'heatpipe')
-        : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null)
+        : b.def.under ? V.under(b.dir, b.kind === 'pipe' ? CO.fluid.main(b.fnet) : b.hnet && b.hnet.supply > 0 ? '#ff9d5c' : null, b.kind === 'heatpipe')
+        : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), CO.fluid.main(b.fnet))
         : b.kind === 'ktube' ? V.tube(CO.render.tubeMask(b), CO.render.tubeGlow(b))
         : b.kind === 's_road' ? V.road(b.type, CO.render.roadMask(b))
         : b.kind === 'rail' ? V.rail(CO.render.railMask(b))

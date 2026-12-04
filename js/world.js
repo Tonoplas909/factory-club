@@ -363,8 +363,8 @@
         case 's_road': break;
         case 'pump':
           b.n = this.countOre(x, y, def.w, def.h, CO.ORE_IDS.indexOf(def.fluid)).n; b.status = 'idle'; break;
-        case 'pipe': case 'fluid_tank':                // fa / ff: share of the network content kept by this piece
-          b.fa = 0; b.ff = null;
+        case 'pipe': case 'fluid_tank':                // fm: share of the network content kept by this piece, {fluid: amount}
+          b.fm = {};
           if (def.kind === 'pipe') this.setEnds(b, cfg && cfg.pm);
           break;
         default:
@@ -496,8 +496,9 @@
       if ((b.kind === 'generator' || b.kind === 'heat_src') && (b.fuel || b.burn > 0)) { o.fu = b.fuel; o.bu = Math.round(b.burn * 100) / 100; }
       if (b.kind === 'pipe' && b.pm != null && !b.def.under) o.pm = b.pm;
       if ((b.kind === 'pipe' || b.kind === 'fluid_tank') && CO.fluid) {
-        const c = CO.fluid.contentOf(b);
-        if (c.a > 0) { o.fa = Math.round(c.a * 10) / 10; o.ff = c.f; }
+        const c = CO.fluid.contentOf(b), fm = {};
+        for (const k in c) if (c[k] >= 0.05) fm[k] = Math.round(c[k] * 10) / 10;
+        if (Object.keys(fm).length) o.fm = fm;
       }
       if (b.kind === 'ktube' && CO.tubes) { const q = CO.tubes.share(b); if (q.length) o.q = q; }
       if (b.kind === 'kaccu' && b.charge > 0) o.ch = Math.round(b.charge);
@@ -559,7 +560,10 @@
           b.phase = o.ph === 'build' || o.ph === 'flight' ? o.ph : 'load'; b.t = Math.max(0, Number(o.pt) || 0);
         }
         if (b.kind === 'generator' || b.kind === 'heat_src') { b.fuel = Math.max(0, Number(o.fu) || 0); b.burn = Math.max(0, Number(o.bu) || 0); }
-        if ((b.kind === 'pipe' || b.kind === 'fluid_tank') && o.ff && CO.ITEMS[o.ff] && CO.ITEMS[o.ff].fluid) { b.fa = Math.max(0, Number(o.fa) || 0); b.ff = o.ff; }
+        if (b.kind === 'pipe' || b.kind === 'fluid_tank') {                // a save from before several fluids per pipe: o.ff / o.fa
+          const fm = o.fm && typeof o.fm === 'object' ? o.fm : o.ff ? { [o.ff]: o.fa } : {};
+          for (const k in fm) if (CO.ITEMS[k] && CO.ITEMS[k].fluid && Number(fm[k]) > 0) b.fm[k] = Number(fm[k]);
+        }
         if (o.ob) { if (b.outBuf) b.outBuf = o.ob.slice(); else if (b.out) b.out = o.ob.slice(); }
         if (b.def.mode === 'kiln') {
           b.heat = CO.clamp(Number(o.ht) || 20, 20, b.def.maxHeat);

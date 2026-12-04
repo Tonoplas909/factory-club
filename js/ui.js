@@ -165,7 +165,7 @@
       row('Faisceaux d’énergie (Kéora)', 'Pas de poteaux : générateurs, accumulateurs et Spatioport (4 côtés) envoient un faisceau en ligne droite, dans le sens de leur flèche (R pour tourner), sur 24 cases. Tout bâtiment traversé est alimenté, et il alimente à son tour les bâtiments collés à lui. Un Prisme renvoie le faisceau dans le sens de sa flèche, un Diffracteur le divise en trois. Faisceau cyan : assez d’énergie ; orange : pas assez ; rouge : aucune'),
       row('Contrats', 'Après ta première livraison, le Port propose des contrats (onglet Station) : livre une quantité d’un objet avant la fin du temps pour une grosse récompense. Deux à la fois ; les livraisons au Port les remplissent avant la station'),
       row('Améliorations', 'Recherches Améliorations I et II : dans Infos, un bouton fait passer foreuses, machines, pompes et générateurs au niveau II (×1,5, coûte 2× le bâtiment) puis III (×2, 4× le bâtiment). Ils consomment plus de courant. Marche aussi sur toute une sélection'),
-      row('Fluides', 'Recherche Hydraulique : une Pompe à eau posée sur un lac remplit les tuyaux qui la touchent. Les tuyaux qui se touchent partagent leur contenu (un seul fluide par réseau). La Centrale à vapeur (eau + charbon) donne 400 kW ; la Raffinerie transforme le pétrole en plastique et carburant'),
+      row('Fluides', 'Recherche Hydraulique : une Pompe à eau posée sur un lac remplit les tuyaux qui partent d’elle. Les tuyaux se tracent en glissant et ne se branchent que par leurs bouts ; les tuyaux reliés partagent leur contenu, plusieurs fluides à la fois sans se gêner. La Centrale à vapeur (eau + charbon) donne 400 kW ; la Raffinerie transforme le pétrole en plastique et carburant'),
       row('Énergie', 'Foreuses, machines et laboratoires ont besoin de courant. Le Port fournit 150 kW autour de lui ; les Poteaux électriques alimentent ce qui touche leur zone et se relient tout seuls ; un bâtiment alimenté passe le courant aux bâtiments collés à lui (une rangée de machines n’a besoin que d’un branchement) ; les Générateurs thermiques brûlent du charbon. Un réseau trop chargé ralentit toutes ses machines'),
       row('F', 'Pendant un collage ou la pose d’un plan : retourner la disposition (miroir gauche ↔ droite)'),
       row('Plans', 'Onglet Plans : garde une sélection comme plan nommé (commun à toutes tes parties) et repose-la quand tu veux'),
@@ -712,7 +712,7 @@
           h('p', { text: Q.desc }),
           h('p', { class: 'small', text: 'Rien des autres mondes n’existe ici. La glace est en terrasses : vallée, versants et plateaux. Les objets glissent seuls vers le bas sur les Glissières de glace, mais ne montent jamais tout seuls : il faut un Monte-charge ou une Noria, qui brûlent de la vapeur pour monter (un tuyau suffit pour tous ceux qui se touchent). La saumure ne monte pas non plus dans les tuyaux sans Vis d’Archimède. Les crevasses sont infranchissables : la grande crevasse, à 75 cases du Port, garde le platine et la glace lourde.' }),
           h('p', { class: 'small', text: 'La chaleur fait tout marcher : un Captage de fumerolle ou un Brûleur à clathrate chauffe, par des Caloducs, les fours, les chaudières et les évaporateurs. Mais toute machine chaude fait fondre les glissières qui la longent (collées à elle, 2 cases pour le four à arc) ; celles qui entrent dans la machine ou partent de sa sortie ne fondent pas, et empêche les machines froides (malaxeur, liquéfacteur, bobineuse, cascade) de marcher à 2 cases. Sépare ton usine en quartiers chauds et froids ; les Glissières isolées traversent la chaleur.' }),
-          h('p', { class: 'small', text: 'La Chaudière fond la glace en vapeur : elle fait tourner les turbines (électricité), accélère les monte-charges et les norias, et sert aux digesteurs. Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux, chacun dans son réseau. Le cryogel et l’hélium liquide fondent sur les glissières ordinaires ; les objets lourds ne prennent pas la noria et cassent la glace des lacs gelés.' }),
+          h('p', { class: 'small', text: 'La Chaudière fond la glace en vapeur : elle fait tourner les turbines (électricité), accélère les monte-charges et les norias, et sert aux digesteurs. Les gaz (chlore, hydrogène, hélium) voyagent en tuyaux ; un même tuyau peut en porter plusieurs, chacun a sa place. Le cryogel et l’hélium liquide fondent sur les glissières ordinaires ; les objets lourds ne prennent pas la noria et cassent la glace des lacs gelés.' }),
           h('p', { class: 'small', text: 'Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes, et ralentit les glissières à découvert. Pour aller loin : wagonnets sur rails, téléphérique (même au-dessus des crevasses), dirigeables, pneumatique sous la glace.' }),
           h('p', { class: 'small', text: 'Pour commencer : un Captage sur la fumerolle près du Port, un Puits de saumure, un Évaporateur chauffé, une Foreuse à percussion sur la magnésite de la terrasse, un Four de calcination. Objectif : ' + Q.phases.length + ' étapes ' + Q.goalOf + ', puis des agrandissements.' })),
           [{ label: 'C’est parti !', primary: true }]);
@@ -1022,11 +1022,11 @@
     if (b.kind === 'belt' && b.melted) return pill('bad', 'Fondue : trop près d’une machine chaude');
     if (b.kind === 'belt' && b.def.lift && b.nosteam) return pill('warn', 'Sans vapeur : ne monte pas');
     if (b.kind === 'belt' && b.def.planet === 3 && !b.site && b.items.length && b.items[0].p >= 1 && beltStuck(b)) return pill('warn', 'Arrêtée : ' + itemName(b.items[0].t).toLowerCase() + ' attend au bout');
-    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return CO.fluid.hasNet(b, b.gasFull) ? pill('bad', 'Plein : ' + itemName(b.gasFull).toLowerCase()) : pill('bad', 'Pas de tuyau : ' + itemName(b.gasFull).toLowerCase());
+    if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') return CO.fluid.hasNet(b, b.gasFull) ? pill('bad', 'Plein : ' + itemName(b.gasFull).toLowerCase()) : pill('bad', ((b.fnets || []).some(function (n) { return !n.only; }) ? 'Sans débouché : ' : 'Pas de tuyau : ') + itemName(b.gasFull).toLowerCase());
     switch (b.kind) {
       case 'heat_src':
         if (b.def.vent && !b.n) return pill('bad', 'Hors fumerolle');
-        if (b.def.gas) return b.status === 'work' ? pill('good', 'Brûle l’hydrogène · ' + b.def.heatGen + ' unités') : pill('warn', (b.fnets || []).some(function (n) { return n.only || n.last === b.def.gas; }) ? 'Attend de l’hydrogène' : 'Pas d’hydrogène');
+        if (b.def.gas) return b.status === 'work' ? pill('good', 'Brûle l’hydrogène · ' + b.def.heatGen + ' unités') : pill('warn', (b.fnets || []).length ? 'Attend de l’hydrogène' : 'Pas d’hydrogène');
         if (b.status === 'nofuel') return pill('bad', 'Plus de ' + itemName(b.def.fuel).toLowerCase());
         return b.status === 'work' ? pill('good', 'Chauffe · ' + Math.round(CO.boree.heatOf(b)) + ' unités') : pill('info', 'Prêt (aucune demande)');
       case 'heatpipe': {
@@ -1061,11 +1061,12 @@
         return b.filter ? pill('info', 'Demande : ' + itemName(b.filter) + ' (' + b.q.length + ' / ' + b.def.want + ')') : pill('warn', 'Objet à choisir');
       case 'pump':
         if (!b.n) return pill('bad', 'Hors ' + ITEMS[b.def.fluid].place.toLowerCase());
-        return b.status === 'nopipe' ? pill('warn', 'Aucun tuyau') : b.status === 'blocked' ? pill('bad', 'Tuyaux pleins') : pill('good', 'Pompe');
+        return b.status === 'nopipe' ? pill('warn', b.fnets && b.fnets.length ? 'Sans débouché' : 'Aucun tuyau') : b.status === 'blocked' ? pill('bad', 'Tuyaux pleins') : pill('good', 'Pompe');
       case 'pipe': case 'fluid_tank': {
         const n = b.fnet;
         if (b.def.under && !world().mate(b)) return pill('bad', 'Sans autre bout');
-        return n && n.amount > 0 ? pill('info', itemName(n.fluid) + ' · ' + Math.round(n.amount / n.cap * 100) + ' %') : pill('info', 'Vide');
+        const fl = n ? CO.fluid.contents(n) : [];
+        return fl.length ? pill('info', fl.slice(0, 2).map(function (e) { return itemName(e[0]) + ' ' + Math.round(e[1] / n.cap * 100) + ' %'; }).join(' · ') + (fl.length > 2 ? ' · +' + (fl.length - 2) : '')) : pill('info', 'Vide');
       }
       case 'ktube': {
         const n = b.knet;
@@ -1159,19 +1160,19 @@
     if ((b.kind === 'belt' || b.kind === 'tunnel_out') && b.items.length && b.items[0].p >= 1) { const why = beltStuck(b); if (why) return why; }
     if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
     if (b.kind === 'heat_src' && d.gas && b.status !== 'work' && (b.fnets || []).some(function (n) { return n.only; })) return 'Reliée à l’électrolyseur : elle brûle l’hydrogène de chaque fournée dès qu’elle sort.';
-    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return (b.fnets || []).some(function (n) { return n.amount > 0 && n.fluid !== d.gas; }) ? 'Le tuyau qui la touche contient autre chose que de l’hydrogène : clique sur ce tuyau puis « Vider ce réseau », ou colle la torchère contre l’électrolyseur.'
-      : 'Colle-la contre l’électrolyseur (sans tuyau), ou relie-la à lui par son propre tuyau (il peut longer celui du chlore sans s’y mélanger) : elle brûle l’hydrogène (6/s) pour qu’il ne s’accumule pas.';
+    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return 'Colle-la contre l’électrolyseur (sans tuyau), ou mène le bout d’un tuyau qui vient de lui contre elle (le même tuyau peut porter le chlore) : elle brûle l’hydrogène (6/s) pour qu’il ne s’accumule pas.';
     if (b.kind === 'heat_src' && b.status === 'nofuel') return 'Amène du clathrate par glissière, sur n’importe quel côté (Foreuse à glace sur un gisement de clathrate).';
     if (b.kind === 'heat_src' && b.hnet && !b.hnet.cons.length) return 'Personne ne prend sa chaleur : colle-lui une machine chaude, ou mène des caloducs jusqu’à elles.';
     if (b.kind === 'heatpipe' && !b.hnet) return 'Relie ce caloduc à un captage de fumerolle ou à un brûleur.';
     if (b.kind === 'generator' && b.status === 'nosteam') return 'Il lui faut de la vapeur par tuyau : une chaudière (chauffée) fond la glace en vapeur. Attention, la vapeur se perd dans les longs tuyaux ordinaires.';
     if (b.kind === 'machine' && b.gasFull && b.status === 'blocked') {
-      const gaz = b.gasFull === 'hydrogen' ? 'l’hydrogène' : b.gasFull === 'chlorine' ? 'le chlore' : 'la vapeur', two = Object.keys(RECIPES[b.recipe].fout).length > 1;
+      const gaz = b.gasFull === 'hydrogen' ? 'l’hydrogène' : b.gasFull === 'chlorine' ? 'le chlore' : 'la vapeur';
       const how = b.gasFull === 'hydrogen' ? 'colle une Torchère à hydrogène contre lui (sans tuyau), ou mène un tuyau à ce qui s’en sert' : b.gasFull === 'chlorine' ? 'mène le tuyau à une Citerne (2 000 unités), un Neutraliseur ou un Purificateur' : 'mène le tuyau à ce qui s’en sert, ou à une Citerne';
-      if (CO.fluid.hasNet(b, b.gasFull)) return 'Il n’y a plus de place pour ' + gaz + ' : ' + how + '.';
-      return 'Aucun tuyau libre pour ' + gaz + (two ? '. Un tuyau ne transporte qu’un seul gaz : trace un 2e tuyau qui part de la machine (il peut longer le premier, deux lignes côte à côte ne se mélangent pas). Ou bien ' : ' : ') + how + '.';
+      if (CO.fluid.hasNet(b, b.gasFull)) return 'Il n’y a plus de place pour ' + gaz + ' dans ses tuyaux : ' + how + '. Les autres fluides du tuyau ne le gênent pas, chacun a sa place.';
+      if ((b.fnets || []).some(function (n) { return !n.only; })) return 'Ses tuyaux ne mènent ' + gaz + ' à rien qui s’en serve, alors il n’y entre pas (il encombrerait les autres machines) : ' + how + '. Un même tuyau peut porter tous ses gaz.';
+      return 'Aucun tuyau pour ' + gaz + ' : trace un tuyau qui part de la machine (un seul tuyau peut porter tous ses gaz). Ou bien ' + how + '.';
     }
-    if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin && RECIPES[b.recipe].fin.brine && CO.fluid.amount(b, 'brine') <= 0 && (b.fnets || []).some(function (n) { return n.fluid === 'brine'; }))
+    if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin && RECIPES[b.recipe].fin.brine && CO.fluid.amount(b, 'brine') <= 0 && (b.fnets || []).some(function (n) { return CO.fluid.has(n, 'brine') > 0; }))
       return 'La saumure ne monte pas toute seule : ce bâtiment est plus haut que les puits de son réseau. Pose une vis d’Archimède (un niveau de plus par vis).';
     if (b.kind === 'driver' && CO.sim.lineKind(b)) {
       if (b.status === 'storm') return 'Tempête : rien ne part avant qu’elle soit passée' + (d.cable ? ' (les Piliers anti-tempête gardent le téléphérique en marche).' : '.');
@@ -1283,6 +1284,7 @@
     if (b.kind === 'drone_requester' && !b.filter) return 'Choisis ci-dessous l’objet que les drones doivent apporter. Le coffre doit être à portée d’un Port de drones.';
     if (b.kind === 'drone_requester' && !(CO.drones.hubs || []).some(function (hb) { return hb.req && hb.req.indexOf(b) >= 0; })) return 'Aucun Port de drones ne l’atteint (24 cases autour du port).';
     if (b.kind === 'drone_provider' && !(CO.drones.hubs || []).some(function (hb) { return hb.prov && hb.prov.indexOf(b) >= 0; })) return 'Aucun Port de drones ne l’atteint (24 cases autour du port).';
+    if (b.kind === 'pump' && b.status === 'nopipe' && b.fnets && b.fnets.length) return 'Ses tuyaux ne mènent qu’à des machines qui n’en veulent pas : mène-les jusqu’à ce qui consomme ce fluide, ou ajoute une cuve.';
     if (b.kind === 'pump' && b.status === 'nopipe') return 'Trace un tuyau qui part de la pompe (glisse depuis la case collée à elle) et mène-le jusqu’aux machines qui consomment.';
     if (b.kind === 'pump' && b.status === 'blocked') return 'Les tuyaux sont pleins : relie-les à ce qui consomme (centrale à vapeur, raffinerie) ou ajoute une cuve.';
     if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin) {
@@ -1687,7 +1689,7 @@
     if (b.kind === 'belt' && (d.slide || d.lift)) {
       const lv = CO.boree.level(b.x, b.y), rows = [kv('Niveau', ['vallée', 'versant', 'plateau'][lv])];
       if (d.slide) rows.push(kv('Débit', b.melted ? 'fondue : à l’arrêt' : fmtNum(d.speed * CO.lvlSpeed(b) / CO.sim.K.gap * (b.down ? 2.5 : 1) * (CO.boree.storm && !d.covered ? 0.5 : 1), 1) + ' objets/s' + (b.down ? ' (en descente)' : ' (à plat)') + (CO.boree.storm && !d.covered ? ' · tempête' : '')));
-      if (d.lift) { const lg = CO.boree.liftGroup(b), have = lg.fnets.reduce(function (a, n) { return a + (n.fluid === 'steam' ? n.amount : 0); }, 0);
+      if (d.lift) { const lg = CO.boree.liftGroup(b), have = lg.fnets.reduce(function (a, n) { return a + CO.fluid.has(n, 'steam'); }, 0);
         rows.push(kv('Débit', fmtNum(d.speed * CO.lvlSpeed(b) / CO.sim.K.gap, 1) + ' objets/s'));
         rows.push(kv('Vapeur', fmtNum(d.steam * CO.lvlSpeed(b), 1) + '/s quand il monte (rien à plat)' + (b.nosteam ? ' · il en manque' : '')));
         rows.push(kv('Groupe', lg.n + ' monte-charge(s) collé(s) · ' + (lg.fnets.length ? Math.round(have) + ' vapeur dans ' + lg.fnets.length + ' réseau(x)' : 'aucun tuyau'))); }
@@ -1768,19 +1770,24 @@
     const box = h('div', { class: 'icard flat' });
     const fout = b.kind === 'machine' && b.recipe && RECIPES[b.recipe].fout;
     if (fout) Object.keys(fout).forEach(function (k) {           // Borée: where each gas of the machine goes
-      const to = nets.filter(function (n) { return n.amount > 0 ? n.fluid === k : n.only === k; });
-      const free = !to.length && CO.fluid.hasNet(b, k);
-      box.appendChild(kv('Rejette : ' + itemName(k), to.length ? (to.every(function (n) { return n.only; }) ? 'torchère collée' : to.every(function (n) { return n.amount >= n.cap - 0.5; }) ? 'tuyau plein' : 'tuyau relié') : free ? 'tuyau prêt' : 'aucun tuyau libre'));
+      const ok = nets.filter(function (n) { return !n.only || n.only === k; });
+      const room = CO.fluid.room(b, k);
+      box.appendChild(kv('Rejette : ' + itemName(k), !ok.length ? 'aucun tuyau' : ok.every(function (n) { return n.only; }) ? 'torchère collée' : !CO.fluid.hasNet(b, k) ? 'rien ne s’en sert au bout' : room < fout[k] ? 'tuyaux pleins' : 'tuyau relié'));
     });
     nets.forEach(function (n) {
       if (n.only) { if (b === n.flare) box.appendChild(kv('Collée à', n.users[1].def.name + ' : pas besoin de tuyau')); return; }
-      const f = n.amount / n.cap;
-      box.appendChild(kv(n.amount > 0 ? itemName(n.fluid) : 'Réseau vide', CO.fmt(Math.round(n.amount)) + ' / ' + CO.fmt(n.cap)));
-      box.appendChild(h('div', { class: 'bar' }, h('i', { style: 'width:' + (f * 100) + '%' + (n.amount > 0 ? ';background:' + ITEMS[n.fluid].color : '') })));
-      box.appendChild(h('div', { class: 'small', text: n.parts.length + ' tuyau(x) / cuve(s) · ' + n.users.length + ' bâtiment(s) relié(s)' }));
+      const fl = CO.fluid.contents(n);
+      if (!fl.length) box.appendChild(kv('Réseau vide', '0 / ' + CO.fmt(n.cap)));
+      fl.forEach(function (e) {
+        box.appendChild(kv(itemName(e[0]), CO.fmt(Math.round(e[1])) + ' / ' + CO.fmt(n.cap)));
+        box.appendChild(h('div', { class: 'bar' }, h('i', { style: 'width:' + (e[1] / n.cap * 100) + '%;background:' + ITEMS[e[0]].color })));
+      });
+      box.appendChild(h('div', { class: 'small', text: n.parts.length + ' tuyau(x) / cuve(s) · ' + n.users.length + ' bâtiment(s) relié(s)' + (fl.length > 1 ? ' · chaque fluide a sa place, aucun ne gêne l’autre' : '') }));
     });
-    if (b.fnet && b.fnet.amount > 0) box.appendChild(h('button', { class: 'btn', text: 'Vider ce réseau (perd ' + CO.fmt(Math.round(b.fnet.amount)) + ' ' + itemName(b.fnet.fluid).toLowerCase() + ')',
-      onclick: function () { CO.fluid.purge(b); CO.emit('inspect'); } }));
+    if (b.fnet) CO.fluid.contents(b.fnet).forEach(function (e) {
+      box.appendChild(h('button', { class: 'btn', text: 'Vider : ' + itemName(e[0]).toLowerCase() + ' (perd ' + CO.fmt(Math.round(e[1])) + ')',
+        onclick: function () { CO.fluid.purge(b, e[0]); CO.emit('inspect'); } }));
+    });
     const pipes = nets.filter(function (n) { return !n.only; }).length;
     body.appendChild(section(pipes > 1 ? 'Fluides (' + pipes + ' réseaux)' : 'Fluides', box));
   }
@@ -2038,7 +2045,7 @@
         const rtSig = b.kind === 'router' ? ':' + (b.slot !== null && b.timer > 2 ? b.slot : '') : b.items && b.items.length && b.items[0].p >= 1 ? ':' + b.items[0].t : '';
         const drvSig = rtSig + (b.kind === 'driver' ? (b.target || '') + ':' + !!CO.sim.driverTarget(b) : '');
         const fns = b.fnet ? [b.fnet] : b.fnets || [];
-        const flSig = fns.map(function (n) { return (n.fluid || '') + Math.round(n.amount); }).join(',');
+        const flSig = fns.map(function (n) { return CO.fluid.contents(n).map(function (e) { return e[0] + Math.round(e[1]); }).join('+'); }).join(',');
         const lpSig = b.kind === 'launch_pad' ? b.parts + b.phase + b.payload + JSON.stringify(st.orbit) : '';
         const drSig = lpSig + (b.drones ? b.drones.map(function (d) { return d.state[0]; }).join('') : '');
         const pwSig = drSig + flSig + ':' + Math.round((b.pw || 0) * 100) + (b.net ? ':' + Math.round(b.net.supply) + '/' + Math.round(b.net.demand) + '/' + b.net.cons.length + '/' + b.net.nodes.length : '') + (b.fuel != null ? ':' + b.fuel : '');

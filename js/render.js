@@ -375,11 +375,11 @@
         const tier = b.def.tier || 0;
         spr = sprites.belt(tier, b.dir, beltShape(b), Math.floor(time * b.def.speed * 16) % 16);
       } else if (b.kind === 'pipe' && b.def.under) {
-        spr = sprites.under(b.dir, b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null, false);
+        spr = sprites.under(b.dir, CO.fluid.main(b.fnet), false);
       } else if (b.kind === 'heatpipe' && b.def.under) {
         spr = sprites.under(b.dir, null, true, !!(b.hnet && b.hnet.supply > 0));
       } else if (b.kind === 'pipe') {
-        spr = sprites.pipe(Rn.pipeMask(b), b.fnet && b.fnet.amount > 0 ? b.fnet.fluid : null);
+        spr = sprites.pipe(Rn.pipeMask(b), CO.fluid.main(b.fnet));
       } else if (b.kind === 'ktube') {
         spr = sprites.tube(Rn.tubeMask(b), Rn.tubeGlow(b));
       } else if (b.kind === 'rail') {

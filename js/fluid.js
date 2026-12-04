@@ -1,20 +1,21 @@
 /*
- * fluid.js — water and oil in pipes.
+ * fluid.js — fluids in pipes (water and oil on the Terre; brine, steam and gases on Borée).
  *
- * Pipes and tanks ("conductors") that are joined form a network: one shared tank holding a single fluid,
- * whose capacity is 100 per pipe plus each tank's capacity. There is no pressure or flow speed: what a
+ * Pipes and tanks ("conductors") that are joined form a network: a shared store that holds every fluid
+ * put into it side by side. Each fluid has the whole capacity of the network to itself (100 per pipe plus
+ * each tank's capacity), so one fluid never takes the room of another: a pipe carrying chlorine and
+ * hydrogen keeps both, and each machine takes what it uses. There is no pressure or flow speed: what a
  * pump puts in is available at once to every machine on the network.
  * A pipe joins through its open ends only (b.pm, set as the line is drawn: see world.setEnds): what an end
  * touches, and the pipes whose ends touch it. So two lines laid side by side stay apart, while a line
  * ending against the flank of another joins it. Two tanks that touch are joined. An underground pipe opens
  * at its back and is joined to its other end (world.mate), whatever lies between them.
  * Other fluid buildings (pumps, steam plants, refineries) do not conduct: they use every network with a
- * pipe end (or a tank) touching their footprint. So a refinery may take oil on one side and water on
- * another without mixing them.
+ * pipe end (or a tank) touching their footprint.
  *
  * Contents survive changes of the pipe layout: before rebuilding, each network's content is shared out
- * between its conductors in proportion to their capacity (b.fa / b.ff), and the new networks add them
- * back up. When two networks of different fluids are joined, the larger content wins.
+ * between its conductors in proportion to their capacity (b.fm = {fluid: amount}), and the new networks
+ * add them back up.
  */
 (function (CO) {
   'use strict';
@@ -48,23 +49,47 @@
     return m;
   };
 
+  // ---- what a network holds
+  /** Amount of `k` in network `net`. */
+  function has(net, k) { return net.c[k] || 0; }
+  F.has = has;
+  /** Fluids held by `net`, the largest first: [[fluid, amount]]. */
+  F.contents = function (net) {
+    const out = [];
+    for (const k in net.c) if (net.c[k] > 1e-6) out.push([k, net.c[k]]);
+    return out.sort(function (a, b) { return b[1] - a[1]; });
+  };
+  /** The fluid a network shows (the largest share of its room), or null when empty. */
+  F.main = function (net) {
+    if (!net) return null;
+    let best = null, bv = 1e-6;
+    for (const k in net.c) if (net.c[k] > bv) { bv = net.c[k]; best = k; }
+    return best;
+  };
+  function drop(net, k, n) { net.c[k] = has(net, k) - n; if (net.c[k] <= 1e-6) delete net.c[k]; }
+  /** May `net` take fluid `k`? (a flare glued to a machine takes nothing but its gas) */
+  function accepts(net, k) { return !net.only || net.only === k; }
+
   /** Share the content of every network back into its conductors. */
   function writeBack() {
     for (let i = 0; i < F.nets.length; i++) {
       const net = F.nets[i];
       for (let j = 0; j < net.parts.length; j++) {
-        const b = net.parts[j];
-        b.fa = net.cap > 0 ? net.amount * capOf(b) / net.cap : 0;
-        b.ff = b.fa > 0 ? net.fluid : null;
-        b.fl = net.fluid || net.last || null;               // what it held last (Borée: a gas goes back to its own pipes)
+        const b = net.parts[j], f = net.cap > 0 ? capOf(b) / net.cap : 0;
+        b.fm = {};
+        for (const k in net.c) if (net.c[k] * f > 1e-6) b.fm[k] = net.c[k] * f;
       }
     }
   }
-  /** Fluid and amount held by one conductor (for saves). */
+  /** What one conductor holds, {fluid: amount} (for saves). */
   F.contentOf = function (b) {
     const net = b.fnet;
-    if (net && F.ver === world.version) return { f: net.fluid, a: net.cap > 0 ? net.amount * capOf(b) / net.cap : 0 };
-    return { f: b.ff, a: b.fa || 0 };
+    if (net && F.ver === world.version) {
+      const out = {}, f = net.cap > 0 ? capOf(b) / net.cap : 0;
+      for (const k in net.c) if (net.c[k] * f > 1e-6) out[k] = net.c[k] * f;
+      return out;
+    }
+    return b.fm || {};
   };
 
   /** Calls fn(n, d) for every cell around `b`, `d` being the side of `b` it lies on. */
@@ -81,23 +106,19 @@
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
       if (!conducts(s) || s.fnet) continue;
-      const net = { id: nets.length, parts: [], users: [], cap: 0, amount: 0, fluid: null, last: null };
-      const byFluid = {};
+      const net = { id: nets.length, parts: [], users: [], cap: 0, c: {} };
       const stack = [s]; s.fnet = net;
       while (stack.length) {
         const b = stack.pop();
         net.parts.push(b); net.cap += capOf(b);
-        if (b.fl && !net.last) net.last = b.fl;
-        if (b.fa > 0 && b.ff) byFluid[b.ff] = (byFluid[b.ff] || 0) + b.fa;
+        for (const k in b.fm || {}) if (b.fm[k] > 0) net.c[k] = has(net, k) + b.fm[k];
         neighbours(b, function (n, d) { if (conducts(n) && !n.fnet && joins(b, n, d)) { n.fnet = net; stack.push(n); } });
         if (b.def.under) { const m = world.mate(b); if (conducts(m) && !m.fnet) { m.fnet = net; stack.push(m); } }
       }
-      let best = null;
-      for (const f in byFluid) if (!best || byFluid[f] > byFluid[best]) best = f;
-      net.fluid = best; net.amount = best ? Math.min(net.cap, byFluid[best]) : 0;
+      for (const k in net.c) net.c[k] = Math.min(net.cap, net.c[k]);
       nets.push(net);
     }
-    // users: fluid buildings touching the pipes
+    // users: fluid buildings touching an end of a pipe (or a tank)
     for (let i = 0; i < list.length; i++) {
       const b = list[i];
       if (b.site || conducts(b) || !b.def.fluidIO) continue;
@@ -113,7 +134,7 @@
       neighbours(b, function (n) {
         if (!n || n.site || n.kind !== 'machine' || !n.fnets || n.fnets.some(function (o) { return o.flare === b; })) return;
         if (!Object.keys(CO.RECIPES).some(function (id) { const r = CO.RECIPES[id]; return r.machine === n.type && r.fout && r.fout[b.def.gas]; })) return;
-        const net = { id: -1, parts: [], users: [b, n], cap: PIPE_CAP, amount: 0, fluid: null, last: null, only: b.def.gas, flare: b };
+        const net = { id: -1, parts: [], users: [b, n], cap: PIPE_CAP, c: {}, only: b.def.gas, flare: b };
         n.fnets.push(net); b.fnets.push(net);
       });
     }
@@ -133,23 +154,22 @@
   }
   F.update = function () { if (world.version !== F.ver) rebuild(); };
 
+  /** Can `b` draw fluid `k` from network `net`? (a liquid does not climb above its network's top, see boree.js) */
+  function reaches(b, net, k) { return net.top == null || !CO.ITEMS[k].liquid || CO.boree.level(b.x, b.y) <= net.top; }
+  F.reaches = reaches;
   /** Amount of `fluid` within reach of building `b`. */
-  /** Can `b` draw from network `net`? (a liquid does not climb above its network's top, see boree.js) */
-  function reaches(b, net) { return net.top == null || !CO.ITEMS[net.fluid].liquid || CO.boree.level(b.x, b.y) <= net.top; }
-  F.reaches = function (b, net) { return !net.fluid || reaches(b, net); };
   F.amount = function (b, fluid) {
     const ns = b.fnets;
     if (!ns) return 0;
     let a = 0;
-    for (let i = 0; i < ns.length; i++) if (ns[i].fluid === fluid && reaches(b, ns[i])) a += ns[i].amount;
+    for (let i = 0; i < ns.length; i++) if (reaches(b, ns[i], fluid)) a += has(ns[i], fluid);
     return a;
   };
-  /** Free room for `fluid` around `b` (networks holding it, or empty ones). */
+  /** Free room for `fluid` around `b`, in the networks it may go into. */
   F.room = function (b, fluid) {
-    const ns = b.fnets;
-    if (!ns) return 0;
+    const ns = outlets(b, fluid);
     let r = 0;
-    for (let i = 0; i < ns.length; i++) if (ns[i].fluid === fluid || ns[i].amount <= 0) r += ns[i].cap - ns[i].amount;
+    for (let i = 0; i < ns.length; i++) r += Math.max(0, ns[i].cap - has(ns[i], fluid));
     return r;
   };
   /** Take up to `n` of `fluid` from the networks around `b`; returns what was taken. */
@@ -159,24 +179,24 @@
     let got = 0;
     for (let i = 0; i < ns.length && got < n; i++) {
       const net = ns[i];
-      if (net.fluid !== fluid || !reaches(b, net)) continue;
-      const t = Math.min(net.amount, n - got);
-      net.amount -= t; got += t;
-      if (net.amount <= 1e-6) { net.amount = 0; net.fluid = null; }
+      if (!reaches(b, net, fluid)) continue;
+      const t = Math.min(has(net, fluid), n - got);
+      if (t <= 0) continue;
+      drop(net, fluid, t); got += t;
     }
     return got;
   };
   /**
    * May `b` start its batch of `n` of `fluid`, or must it leave some to the others? A machine whose recipe is marked
-   * `spare` (the neutraliser) takes only what is left once each other user of the gas can make one batch.
+   * `spare` (the neutraliser) takes only what is left once each other user of the fluid can make one batch.
    */
   F.leavesEnough = function (b, fluid, n) {
     const ns = b.fnets || [];
     let keep = 0, have = 0, cap = 0;
     for (let i = 0; i < ns.length; i++) {
       const net = ns[i];
-      if (net.fluid !== fluid) continue;
-      have += net.amount; cap += net.cap;
+      if (!has(net, fluid)) continue;
+      have += has(net, fluid); cap += net.cap;
       for (let k = 0; k < net.users.length; k++) {
         const u = net.users[k], r = u !== b && u.kind === 'machine' && u.recipe && CO.RECIPES[u.recipe];
         if (r && !r.spare && r.fin && r.fin[fluid]) keep += r.fin[fluid];
@@ -184,127 +204,73 @@
     }
     return have >= n + Math.max(0, Math.min(keep, cap - n - 20)) - 1e-6;   // never more than the pipes can hold
   };
-  // ---- Borée: which gas goes into which network
-  /** Fluids the buildings on `net` consume, and those its pumps and one-gas machines (other than `self`) bring. */
+  /** Add to set `s` the fluids building `b` consumes. */
+  function uses(b, s) {
+    const d = b.def;
+    if (b.kind === 'machine') {
+      const add = function (r) { for (const k in r.fin || {}) s.add(k); };
+      if (b.recipe) add(CO.RECIPES[b.recipe]);
+      else for (const id in CO.RECIPES) if (CO.RECIPES[id].machine === b.type) add(CO.RECIPES[id]);
+    }
+    if (d.steam) s.add('steam');
+    if (d.water) s.add(d.cool || 'water');
+    if (typeof d.gas === 'string') s.add(d.gas); else if (d.gas) for (const k in d.gas) s.add(k);
+    return s;
+  }
+  /** Fluids the buildings on `net` consume. */
   function wants(net) {
     const s = new Set();
-    for (let i = 0; i < net.users.length; i++) {
-      const b = net.users[i], d = b.def;
-      if (b.kind === 'machine') {
-        const add = function (r) { for (const k in r.fin || {}) s.add(k); };
-        if (b.recipe) add(CO.RECIPES[b.recipe]);
-        else for (const id in CO.RECIPES) if (CO.RECIPES[id].machine === b.type) add(CO.RECIPES[id]);
-      }
-      if (d.steam) s.add('steam');
-      if (typeof d.gas === 'string') s.add(d.gas); else if (d.gas) for (const k in d.gas) s.add(k);
-    }
+    for (let i = 0; i < net.users.length; i++) uses(net.users[i], s);
     return s;
-  }
-  function brings(net, self) {
-    const s = new Set();
-    for (let i = 0; i < net.users.length; i++) {
-      const b = net.users[i];
-      if (b === self) continue;
-      if (b.kind === 'pump') s.add(b.def.fluid);
-      else if (b.kind === 'machine' && b.recipe) { const o = Object.keys(CO.RECIPES[b.recipe].fout || {}); if (o.length === 1) s.add(o[0]); }
-    }
-    return s;
-  }
-  /**
-   * How well gas `k` of machine `b`, rejecting `fout`, suits `net` (0: it must not go there). A network that already
-   * holds it first, then an empty one whose buildings use it, then a glued flare, then one nobody has claimed yet;
-   * 5: an empty one used for something else (a pipe may well run along a lift), only when there is no better.
-   */
-  function suits(b, net, k, fout) {
-    if (net.only) return net.only === k ? 45 : 0;
-    const w = wants(net);
-    if (!w.has(k)) for (const g in fout) if (w.has(g)) return 0;      // its buildings wait for another gas of this machine
-    if (net.amount > 0) return net.fluid === k ? 100 : 0;
-    if (w.has(k)) return 60 - w.size;
-    const m = brings(net, b);
-    if (m.has(k)) return 40;
-    for (let i = 0; i < net.users.length; i++) if (net.users[i].kind === 'pump') return 0;
-    if (w.size || m.size) return 5;
-    return net.last === k ? 30 : net.last ? 10 : 20;
   }
   F.wants = wants;
   /**
-   * Where the gases `fout` ({fluid: amount}) of machine `b` go: a network takes only one of them.
-   * Returns {put: [[net, fluid, amount]], full: the first gas left without room (or null), none: {gas: true} for
-   * the gases that have no network of their own, full or not}.
+   * The networks around `b` that fluid `k` may go into, best first: those whose buildings use it, then those with a
+   * tank to store it, then those already holding some, then free pipes. A pipe leading only to machines that use
+   * other fluids takes none: a boiler's steam does not go and cool down in the chlorine pipe of a neutraliser.
    */
-  F.plan = function (b, fout) {
-    const ns = b.fnets || [], pairs = [], left = {}, none = {}, holds = ns.map(function (n) { return n.amount > 0 ? n.fluid : null; }), room = ns.map(function (n) { return n.cap - n.amount; });
-    for (const k in fout) {
-      const mine = [];
-      left[k] = fout[k]; none[k] = true;
-      for (let i = 0; i < ns.length; i++) { const v = suits(b, ns[i], k, fout); if (v > 0) mine.push({ k: k, i: i, v: v }); }
-      const good = mine.some(function (p) { return p.v > 5; });
-      for (let n = 0; n < mine.length; n++) if (!good || mine[n].v > 5) pairs.push(mine[n]);
-    }
-    pairs.sort(function (p, q) { return q.v - p.v; });
-    const put = [];
-    for (let n = 0; n < pairs.length; n++) {
-      const p = pairs[n];
-      if (holds[p.i] !== null && holds[p.i] !== p.k) continue;
-      none[p.k] = false;
-      const t = Math.min(room[p.i], left[p.k]);
-      if (t <= 1e-9) continue;
-      holds[p.i] = p.k; room[p.i] -= t; left[p.k] -= t;
-      put.push([ns[p.i], p.k, t]);
-    }
-    let full = null;
-    for (const k in fout) if (left[k] > 1e-6 && !full) full = k;
-    return { put: put, full: full, none: none };
-  };
-  F.noRoomFor = function (b, fout) { return F.plan(b, fout).full; };
-  /** Push the gases of a batch into the networks. Returns null, or the gas that has no room (nothing goes in then). */
-  F.giveAll = function (b, fout) {
-    const p = F.plan(b, fout);
-    if (p.full) return p.full;
-    for (let i = 0; i < p.put.length; i++) { const e = p.put[i]; e[0].fluid = e[1]; e[0].amount += e[2]; }
+  function outlets(b, k) {
+    const ns = (b.fnets || []).filter(function (n) { return accepts(n, k); });
+    const tank = function (n) { return n.parts.some(function (q) { return q.kind === 'fluid_tank'; }); };
+    const others = function (n) { return n.users.some(function (u) { return u !== b && uses(u, new Set()).size > 0; }); };
+    const rank = function (n) { return wants(n).has(k) ? 0 : tank(n) ? 1 : has(n, k) > 0 ? 2 : others(n) ? 4 : 3; };
+    return ns.map(function (n, i) { return { n: n, r: rank(n), i: i }; }).filter(function (p) { return p.r < 4; })
+      .sort(function (p, q) { return p.r - q.r || p.i - q.i; }).map(function (p) { return p.n; });
+  }
+  F.outlets = outlets;
+  /** The first fluid of `fout` ({fluid: amount}) that machine `b` has no room for, or null. */
+  F.noRoomFor = function (b, fout) {
+    for (const k in fout) if (F.room(b, k) < fout[k] - 1e-6) return k;
     return null;
   };
-  /** Has gas `k` of machine `b` a network of its own, full or not? */
-  F.hasNet = function (b, k) { const fout = b.recipe && CO.RECIPES[b.recipe].fout; return !!fout && F.plan(b, fout).none[k] === false; };
-  /**
-   * A machine with several gases is stopped: let out what sits in the wrong pipes. A network holding one of its
-   * gases that none of the buildings on it uses, though they wait for another, is emptied; and when a gas has no
-   * network at all, a store of the other one moves to the network whose buildings use it.
-   */
-  const LEAK = 30;
-  F.sortOut = function (b, fout, dt) {
-    const ns = b.fnets || [], gases = Object.keys(fout);
-    if (gases.length < 2) return;
-    const drop = function (net, n) { net.amount -= n; if (net.amount <= 1e-6) { net.amount = 0; net.fluid = null; } };
-    const none = F.plan(b, fout).none, stuck = gases.some(function (k) { return none[k]; });
-    for (let i = 0; i < ns.length; i++) {
-      const net = ns[i];
-      if (net.only || net.amount <= 0 || gases.indexOf(net.fluid) < 0) continue;
-      const w = wants(net), f = net.fluid, n = Math.min(net.amount, LEAK * dt);
-      if (w.has(f)) continue;
-      if (gases.some(function (k) { return w.has(k); })) { drop(net, n); continue; }
-      if (!stuck) continue;
-      const to = ns.find(function (o) { return o !== net && (o.only === f || ((o.amount <= 0 || o.fluid === f) && wants(o).has(f))); });
-      if (!to) continue;
-      const t = Math.min(n, to.cap - to.amount);
-      if (t > 0) { to.fluid = f; to.amount += t; }
-      drop(net, n);
+  /** Push the fluids of a batch into the networks. Returns null, or the fluid that has no room (nothing goes in then). */
+  F.giveAll = function (b, fout) {
+    const full = F.noRoomFor(b, fout);
+    if (full) return full;
+    for (const k in fout) {
+      let left = fout[k];
+      const ns = outlets(b, k);
+      for (let i = 0; i < ns.length && left > 1e-9; i++) {
+        const t = Math.min(left, ns[i].cap - has(ns[i], k));
+        if (t <= 0) continue;
+        ns[i].c[k] = has(ns[i], k) + t; left -= t;
+      }
     }
+    return null;
   };
-  /** Empty the network of a pipe or a tank (the player asks for it in Infos). */
-  F.purge = function (b) { if (b.fnet) { b.fnet.amount = 0; b.fnet.fluid = null; b.fnet.last = null; } };
+  /** Has fluid `k` of machine `b` a pipe to go into, full or not? */
+  F.hasNet = function (b, k) { return outlets(b, k).length > 0; };
+  /** Empty the network of a pipe or a tank of fluid `k`, or of everything (the player asks for it in Infos). */
+  F.purge = function (b, k) { if (b.fnet) { if (k) delete b.fnet.c[k]; else b.fnet.c = {}; } };
   /** Put up to `n` of `fluid` into the networks around `b`; returns what went in. */
   F.give = function (b, fluid, n) {
-    const ns = b.fnets;
-    if (!ns || n <= 0) return 0;
+    if (n <= 0) return 0;
+    const ns = outlets(b, fluid);
     let put = 0;
     for (let i = 0; i < ns.length && put < n; i++) {
-      const net = ns[i];
-      if (net.fluid !== fluid && net.amount > 0) continue;
-      const t = Math.min(net.cap - net.amount, n - put);
+      const t = Math.min(ns[i].cap - has(ns[i], fluid), n - put);
       if (t <= 0) continue;
-      net.fluid = fluid; net.amount += t; put += t;
+      ns[i].c[fluid] = has(ns[i], fluid) + t; put += t;
     }
     return put;
   };

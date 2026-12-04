@@ -476,11 +476,11 @@
     const F = CO.fluid.nets;
     for (let n = 0; n < F.length; n++) {
       const net = F[n];
-      if (net.fluid !== 'steam' || net.amount <= 0) continue;
+      if (!(net.c.steam > 0)) continue;
       let open = 0;
       for (let i = 0; i < net.parts.length; i++) if (net.parts[i].kind === 'pipe' && !net.parts[i].def.insulated) open++;
-      net.amount = Math.max(0, net.amount - open * B.STEAM_LOSS * dt);
-      if (net.amount <= 1e-6) { net.amount = 0; net.fluid = null; }
+      net.c.steam -= open * B.STEAM_LOSS * dt;
+      if (net.c.steam <= 1e-6) delete net.c.steam;
     }
   };
   CO.on('loaded', function () { fieldVer = -1; heatVer = -1; B.storm = false; warned = false; });
