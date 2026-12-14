@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 37, date: '14 décembre 2026', title: 'Borée : plus d’hydrogène', items: [
+      'Électrolyseur : une deuxième recette, glace → hydrogène seul (5/s, deux fois plus qu’avec le sel), sans soude ni chlore à évacuer. Un électrolyseur neuf prend la recette de ce qu’on lui apporte en premier (sel ou glace) ; ceux déjà posés ne changent pas.',
+      'Nouvelle machine, le Reformeur (recherche Reformage) : clathrate + vapeur → 10 hydrogène/s, à la chaleur.',
+      'La Torchère ne prend plus l’hydrogène des autres : si des machines de son tuyau s’en servent, elle leur en laisse toujours 300 (ou la moitié du tuyau) et ne brûle que le reste.',
+      'Guide (I) et infobulles : toutes les façons d’obtenir de l’hydrogène, avec leur débit. Une machine qui en manque dit ce qui en fait.'
+    ] },
     { v: 36, date: '4 décembre 2026', title: 'Tremplins : entrées par les côtés', items: [
       'La Réception de tremplin prend maintenant aussi les objets d’une glissière, d’une machine collée ou d’une autre ligne, par l’arrière ou par ses côtés. Quand le tremplin et une ligne attendent en même temps, ils passent chacun leur tour.',
       'Rappel : le Tremplin lui-même prend déjà les objets par l’arrière et par ses deux côtés, y compris tout droit sortis d’une machine. Seul le côté de sa flèche est refusé.',

@@ -452,7 +452,7 @@
       const k = b.kind;
       if (k === 'machine' || k === 'drill') {
         drawArrowOut(b);
-        const id = k === 'drill' ? b.ore : b.recipe;
+        const id = k === 'drill' ? b.ore : b.recipe && CO.recOut(CO.RECIPES[b.recipe]);
         if (id) {                                    // recipe / ore badge in the top-right corner (keeps the machine art visible)
           const bs = Math.max(6, Math.round(ts * 0.5)), bx = px + b.w * ts - bs - ts * 0.1, by = py + ts * 0.1;
           ctx.fillStyle = OUT; ctx.fillRect(bx - 2, by - 2, bs + 4, bs + 4);

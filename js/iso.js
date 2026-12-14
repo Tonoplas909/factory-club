@@ -381,7 +381,7 @@
     const led = function (col, x, y) { ctx.fillStyle = OUT; ctx.fillRect(x - 1, y - 1, s + 2, s + 2); ctx.fillStyle = col; ctx.fillRect(x, y, s, s); };
     if (k === 'machine' || k === 'drill') {
       arrowOut(b);
-      const id = k === 'drill' ? b.ore : b.recipe, bs = Math.max(6, Math.round(ts * 0.5));
+      const id = k === 'drill' ? b.ore : b.recipe && CO.recOut(CO.RECIPES[b.recipe]), bs = Math.max(6, Math.round(ts * 0.5));
       const bx = Math.round(c[0] - bs / 2), by = Math.round(c[1] - bs - ts * 0.3);
       if (id) {
         ctx.fillStyle = OUT; ctx.fillRect(bx - 2, by - 2, bs + 4, bs + 4);

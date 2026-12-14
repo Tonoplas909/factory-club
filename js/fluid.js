@@ -204,6 +204,31 @@
     }
     return have >= n + Math.max(0, Math.min(keep, cap - n - 20)) - 1e-6;   // never more than the pipes can hold
   };
+  /** Gas a flare leaves in its pipes for the machines and lines that need it: never more than this, nor than half the pipes. */
+  F.FLARE_KEEP = 300;
+  function needsGas(u, gas) {
+    if (u.site || u.kind === 'heat_src') return false;
+    if (u.kind === 'machine') { const r = u.recipe && CO.RECIPES[u.recipe]; return !!(r && r.fin && r.fin[gas]); }
+    return !!(u.def.gas && u.def.gas[gas]);
+  }
+  function spare(net, gas) {
+    const have = has(net, gas);
+    if (have <= 0) return 0;
+    return Math.max(0, have - (net.users.some(function (u) { return needsGas(u, gas); }) ? Math.min(F.FLARE_KEEP, net.cap / 2) : 0));
+  }
+  /** What flare `b` may burn now: all the gas of its pipes, less what it leaves to the others on them. */
+  F.spareGas = function (b) { return (b.fnets || []).reduce(function (n, net) { return n + spare(net, b.def.gas); }, 0); };
+  /** Flare `b` burns up to `n` of its gas; returns what burned. */
+  F.burnGas = function (b, n) {
+    const ns = b.fnets || [], gas = b.def.gas;
+    let got = 0;
+    for (let i = 0; i < ns.length && got < n; i++) {
+      const t = Math.min(spare(ns[i], gas), n - got);
+      if (t <= 0) continue;
+      drop(ns[i], gas, t); got += t;
+    }
+    return got;
+  };
   /** Add to set `s` the fluids building `b` consumes. */
   function uses(b, s) {
     const d = b.def;

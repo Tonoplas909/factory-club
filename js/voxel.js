@@ -665,7 +665,7 @@
   function iced(m) { const r = new Model(m.nx, m.ny); m.m.forEach(function (c, k) { r.m.set(k, ICE_MAP[c] || c); }); return r; }
   const B_SPEC = {
     b_boiler: ['furnace', '#8a6a5a'], b_evap: ['basin', '#6a8aa0'], b_mixer: ['cold', '#c8e8f8'], b_calciner: ['furnace', '#a88a6a'],
-    b_electro: ['tanks', '#5a7aa8'], b_cell: ['tanks', '#4a6a90'], b_neutral: ['tanks', '#8aa060'], b_crusher: ['shop', '#7a7a88'], b_digester: ['furnace', '#9a6a5a'],
+    b_electro: ['tanks', '#5a7aa8'], b_reformer: ['furnace', '#4f8f8c'], b_cell: ['tanks', '#4a6a90'], b_neutral: ['tanks', '#8aa060'], b_crusher: ['shop', '#7a7a88'], b_digester: ['furnace', '#9a6a5a'],
     b_rolling: ['shop', '#8a96aa'], b_purifier: ['tanks', '#4a4e58'], b_h2oven: ['furnace', '#a07080'], b_press: ['furnace', '#7a8090'], b_arc: ['arc', '#4a5060'],
     b_leach: ['tanks', '#a0a060'], b_wire: ['shop', '#c0c8d8'], b_liquefier: ['cold', '#b8a8e0'], b_gasmix: ['tanks', '#7a6aa0'], b_reducer: ['furnace', '#6a5a4a'],
     b_autoclave: ['furnace', '#b0c0d0'], b_cascade: ['cold', '#6aa8e0'], b_bench: ['shop', '#a0a8b8'], b_hammer: ['shop', '#6a6a70'], b_winder: ['cold', '#4a7ae8'],
@@ -857,7 +857,7 @@
   function shadeHex(c, f) { return CO.shade(c, f); }
   V.frames = { s_mill: 2, s_kiln: 2, s_forge: 2, s_bakery: 2, s_field: 3, s_port: 2, k_grower: 3, k_crusher: 2, k_booster: 2, k_relay: 2, k_accu: 3, k_drill: 4, k_drill_heavy: 4, k_extractor: 2, k_well: 2, k_forge: 3, k_workshop: 4, k_plasma_oven: 2,
     k_synth: 4, k_stellar: 2, k_chem: 3, k_gen: 3, k_turbine: 3, k_lab: 2, k_port: 2, launch_pad: 2, drone_hub: 2, pump: 2, oil_well: 2, steam_plant: 4, refinery: 4, generator: 4, drill: 2, drill_heavy: 2, smelter: 4, assembler: 4, steelmill: 4, fabricator: 4, spaceyard: 2, lab: 4, port: 2,
-    b_boiler: 4, b_evap: 4, b_mixer: 2, b_calciner: 4, b_digester: 4, b_h2oven: 4, b_press: 4, b_arc: 2, b_liquefier: 2, b_reducer: 4, b_autoclave: 4, b_cascade: 2, b_winder: 2,
+    b_boiler: 4, b_evap: 4, b_mixer: 2, b_calciner: 4, b_digester: 4, b_h2oven: 4, b_reformer: 4, b_press: 4, b_arc: 2, b_liquefier: 2, b_reducer: 4, b_autoclave: 4, b_cascade: 2, b_winder: 2,
     b_drill: 4, b_drill_heavy: 4, b_corer: 4, b_vent: 2, b_burner: 2, b_flare: 2, b_port: 2, b_cable: 2, b_airship: 2, b_airship2: 2, b_turbine: 4, b_brinepump: 2, b_geyser: 2, b_crawler_hub: 2 };
 
   const cache = new Map();

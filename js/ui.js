@@ -186,7 +186,7 @@
   // ------------------------------------------------ guide: all resources and recipes
   function showGuide() {
     const used = {}, forStation = {};
-    for (const id in RECIPES) for (const k in RECIPES[id].in) (used[k] = used[k] || []).push(id);
+    for (const id in RECIPES) for (const k in Object.assign({}, RECIPES[id].in, RECIPES[id].fin)) { const o = CO.recOut(RECIPES[id]), u = used[k] = used[k] || []; if (u.indexOf(o) < 0) u.push(o); }
     CO.PHASES.forEach(function (p) { for (const k in p.need) forStation[k] = true; });
 
     const chip = function (id, n) {
@@ -204,18 +204,22 @@
       const left = h('div', { class: 'gleft' }, itemIcon(id, 4),
         h('div', null, h('b', { text: it.name }), h('div', { class: 'small', text: it.price + ' ¢ l’unité' + (forStation[id] ? ' · ★ station' : '') })));
       const right = h('div', { class: 'gright' });
-      if (rec) {
-        const line = h('div', { class: 'gline' });
+      const recipeLine = function (rec) {
+        const line = h('div', { class: 'gline' }), mach = BUILDINGS[rec.machine];
         Object.keys(rec.in).forEach(function (k, i) { if (i) line.appendChild(plus()); line.appendChild(chip(k, rec.in[k])); });
         if (rec.fin) Object.keys(rec.fin).forEach(function (k) { if (line.children.length) line.appendChild(plus()); line.appendChild(chip(k, rec.fin[k])); });
         line.appendChild(h('span', { class: 'garrow', 'data-bld': rec.machine }, thumb(rec.machine, 30), h('small', { text: mach.name })));
         Object.keys(rec.out).forEach(function (k, i) { if (i) line.appendChild(plus()); line.appendChild(chip(k, rec.out[k])); });
         if (rec.fout) Object.keys(rec.fout).forEach(function (k) { if (Object.keys(rec.out).length || k !== Object.keys(rec.fout)[0]) line.appendChild(plus()); line.appendChild(chip(k, rec.fout[k])); });
         right.appendChild(line);
-        const t = CO.craftTime(rec), per = CO.machineRate(rec, id), note = CO.machineNote(rec);
+        const t = CO.craftTime(rec), per = CO.machineRate(rec, id), note = CO.machineNote(rec), recOk = CO.isRecipeUnlocked(rec.id);
         right.appendChild(h('div', { class: 'small', text: 'Cycle ' + fmtTime(t) + ' · ' + fmtRate(per) + ' par machine' + (note ? ' (' + note + ')' : '') }));
         if (!recOk) right.appendChild(h('div', { class: 'lock', text: '🔒 Recherche requise : ' + TECHS[rec.tech].name }));
-        else if (!machOk) right.appendChild(h('div', { class: 'lock', text: '🔒 Machine à débloquer : ' + TECHS[mach.tech].name }));
+        else if (!CO.isBuildingUnlocked(rec.machine)) right.appendChild(h('div', { class: 'lock', text: '🔒 Machine à débloquer : ' + TECHS[mach.tech].name }));
+      };
+      if (rec) {                                        // its own recipe, then the other ways to make it
+        recipeLine(rec);
+        CO.makersOf(id).forEach(function (r) { if (r !== rec) recipeLine(r); });
       } else if (byOf(id).length) {                     // a by-product: it comes out with another item
         const line = h('div', { class: 'gline' }, h('span', { class: 'small', text: 'Sort avec :' }));
         byOf(id).forEach(function (r) { line.appendChild(h('span', { class: 'garrow', 'data-bld': r.machine }, thumb(r.machine, 30), h('small', { text: BUILDINGS[r.machine].name }))); line.appendChild(chip(CO.recOut(r), 0)); });
@@ -238,6 +242,7 @@
     const body = h('div', { class: 'guide' },
       h('p', { class: 'small', text: 'Les ressources de ' + CO.planet().name + ' et leur cycle de transformation. Les cadences tiennent compte de tes recherches. ★ = demandé ' + CO.planet().goalOf + '. Les éléments grisés sont à débloquer.' }));
     const sec = function (title, ids) {
+      if (!ids.length) return;                          // its product is shown with another machine's
       body.appendChild(h('div', { class: 'tier', text: title }));
       ids.forEach(function (id) { body.appendChild(card(id)); });
     };
@@ -773,7 +778,7 @@
   function unlocksText(id) {
     const out = [];
     CO.BUILD_ORDER.forEach(function (b) { if (BUILDINGS[b].tech === id) out.push(BUILDINGS[b].name); });
-    for (const r in RECIPES) if (RECIPES[r].tech === id) out.push('recette : ' + itemName(r));
+    for (const r in RECIPES) if (RECIPES[r].tech === id && itemName(CO.recOut(RECIPES[r]))) out.push('recette : ' + itemName(CO.recOut(RECIPES[r])));
     return out.join(', ');
   }
   /** Lab reserve chips (items delivered ahead for research not started yet). */
@@ -1026,6 +1031,7 @@
     switch (b.kind) {
       case 'heat_src':
         if (b.def.vent && !b.n) return pill('bad', 'Hors fumerolle');
+        if (b.def.gas && b.status === 'spare') return pill('info', 'Laisse l’hydrogène aux machines');
         if (b.def.gas) return b.status === 'work' ? pill('good', 'Brûle l’hydrogène · ' + b.def.heatGen + ' unités') : pill('warn', (b.fnets || []).length ? 'Attend de l’hydrogène' : 'Pas d’hydrogène');
         if (b.status === 'nofuel') return pill('bad', 'Plus de ' + itemName(b.def.fuel).toLowerCase());
         return b.status === 'work' ? pill('good', 'Chauffe · ' + Math.round(CO.boree.heatOf(b)) + ' unités') : pill('info', 'Prêt (aucune demande)');
@@ -1159,8 +1165,9 @@
     if (b.kind === 'tunnel_out' && d.jump && !CO.boree.rampInto(b)) return 'Pose un Tremplin derrière elle, dans l’axe et tourné dans le même sens, avec 4 cases au plus entre les deux, au même niveau ou plus haut.';
     if ((b.kind === 'belt' || b.kind === 'tunnel_out') && b.items.length && b.items[0].p >= 1) { const why = beltStuck(b); if (why) return why; }
     if (b.kind === 'heat_src' && d.vent && !b.n) return 'Il doit couvrir une fumerolle (taches orange sur la glace).';
-    if (b.kind === 'heat_src' && d.gas && b.status !== 'work' && (b.fnets || []).some(function (n) { return n.only; })) return 'Reliée à l’électrolyseur : elle brûle l’hydrogène de chaque fournée dès qu’elle sort.';
-    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return 'Colle-la contre l’électrolyseur (sans tuyau), ou mène le bout d’un tuyau qui vient de lui contre elle (le même tuyau peut porter le chlore) : elle brûle l’hydrogène (6/s) pour qu’il ne s’accumule pas.';
+    if (b.kind === 'heat_src' && d.gas && b.status !== 'work' && (b.fnets || []).some(function (n) { return n.only; })) return 'Reliée à une machine qui rejette de l’hydrogène : elle brûle celui de chaque fournée dès qu’elle sort.';
+    if (b.kind === 'heat_src' && b.status === 'spare') return 'Elle ne brûle que le trop-plein : d’autres machines de son tuyau se servent d’hydrogène, elle leur laisse ' + CO.fluid.FLARE_KEEP + ' unités (ou la moitié du tuyau s’il est court). Elle se rallume au-dessus.';
+    if (b.kind === 'heat_src' && d.gas && b.status !== 'work') return 'Colle-la contre un électrolyseur (sans tuyau), ou mène le bout d’un tuyau qui vient de lui contre elle (le même tuyau peut porter le chlore) : elle brûle l’hydrogène (6/s) pour qu’il ne s’accumule pas.';
     if (b.kind === 'heat_src' && b.status === 'nofuel') return 'Amène du clathrate par glissière, sur n’importe quel côté (Foreuse à glace sur un gisement de clathrate).';
     if (b.kind === 'heat_src' && b.hnet && !b.hnet.cons.length) return 'Personne ne prend sa chaleur : colle-lui une machine chaude, ou mène des caloducs jusqu’à elles.';
     if (b.kind === 'heatpipe' && !b.hnet) return 'Relie ce caloduc à un captage de fumerolle ou à un brûleur.';
@@ -1290,7 +1297,7 @@
     if (b.kind === 'machine' && b.recipe && b.status === 'idle' && RECIPES[b.recipe].fin) {
       const fin = RECIPES[b.recipe].fin, rs = RECIPES[b.recipe];
       if (rs.spare) for (const k in fin) if (CO.fluid.amount(b, k) > 0 && !CO.fluid.leavesEnough(b, k, fin[k])) return 'Il attend qu’il y ait assez de ' + itemName(k).toLowerCase() + ' en trop (' + fin[k] + ' par fournée, en plus de ce que les autres machines du tuyau vont prendre).';
-      for (const k in fin) if (CO.fluid.amount(b, k) < fin[k]) return 'Il manque ' + itemName(k).toLowerCase() + ' : mène le bout d’un tuyau qui en contient contre n’importe quel côté.';
+      for (const k in fin) if (CO.fluid.amount(b, k) < fin[k]) return 'Il manque ' + itemName(k).toLowerCase() + ' : mène le bout d’un tuyau qui en contient contre n’importe quel côté.' + sourcesText(k);
     }
     if (b.def.power && b.pw > 0 && b.pw < 1) return 'Le réseau manque de puissance : cette machine tourne à ' + Math.round(b.pw * 100) + ' % de sa vitesse. Ajoute des générateurs.';
     if ((b.kind === 'machine' || b.kind === 'drill') && b.status === 'blocked') return 'Relie la flèche jaune à un convoyeur (ou à un bâtiment qui accepte la production).';
@@ -2206,13 +2213,29 @@
     lines.forEach(function (l) { if (l) span.appendChild(typeof l === 'string' ? h('small', { text: l }) : l); });
     return [head, span];
   }
+  /** One way to get `id`: « Reformeur (clathrate + vapeur) : 10/s ». */
+  function makerText(r, id) {
+    const main = CO.recOut(r);
+    return BUILDINGS[r.machine].name + ' (' + Object.keys(r.in).concat(Object.keys(r.fin || {})).map(itemName).join(' + ').toLowerCase() + ') : ' + fmtNum(CO.machineRate(r, id), 2) + '/s' + (main === id ? '' : ', avec : ' + itemName(main).toLowerCase())
+      + (CO.isRecipeUnlocked(r.id) ? '' : ' 🔒 ' + TECHS[r.tech].name);
+  }
+  /** Where to find a gas a machine lacks, when several buildings make it. */
+  function sourcesText(id) {
+    const l = CO.makersOf(id);
+    return l.length ? ' Ce qui en fait : ' + l.map(function (r) { return makerText(r, id); }).join(' ; ') + '.' : '';
+  }
   function itemTipContent(id) {
-    const rec = RECIPES[id], it = ITEMS[id], lines = [it.price + ' ¢ l’unité'];
-    if (rec) {
+    const rec = RECIPES[id], it = ITEMS[id], lines = [it.price + ' ¢ l’unité'], ways = it.fluid ? CO.makersOf(id) : [];
+    if (ways.length > 1) ways.forEach(function (r) { lines.push(makerText(r, id)); });
+    else if (rec) {
       const t = CO.craftTime(rec);
       const note = CO.machineNote(rec);
       lines.push('Fabriqué : ' + BUILDINGS[rec.machine].name + ' · ' + fmtRate(CO.machineRate(rec, id)) + ' par machine (cycle ' + fmtTime(t) + (note ? ', ' + note : '') + ')');
       if (!CO.isRecipeUnlocked(id)) lines.push(h('small', { class: 'tip-lock', text: '🔒 Recherche requise : ' + TECHS[rec.tech].name }));
+    } else if (ways.length) lines.push(makerText(ways[0], id));
+    else if (it.fluid) {
+      const pump = CO.BUILD_ORDER.filter(function (t) { return BUILDINGS[t].fluid === id; })[0];
+      lines.push(pump ? 'Pompé par : ' + BUILDINGS[pump].name + ' · ' + fmtRate(BUILDINGS[pump].rate) + ' à pleine couverture' : 'Fluide');
     } else {
       const P = CO.planet(it.planet || 0), r = BUILDINGS[P.drill].rate * CO.mods.drill;
       const ex = Object.keys(BUILDINGS).filter(function (t) { return BUILDINGS[t].yields === id; })[0];
@@ -2256,10 +2279,10 @@
       case 'machine':
         CO.recipesFor(type).forEach(function (rec) {
           const t = CO.craftTime(rec), ok = CO.isRecipeUnlocked(rec.id);
-          const ins = Object.keys(rec.in).map(function (k) { return rec.in[k] + ' ' + itemName(k); }).join(' + ');
+          const ins = Object.keys(rec.in).map(function (k) { return rec.in[k] + ' ' + itemName(k); }).concat(Object.keys(rec.fin || {}).map(function (k) { return rec.fin[k] + ' ' + itemName(k); })).join(' + ');
           const note = CO.machineNote(rec);
-          out.push(h('small', { class: 'tip-rec' + (ok ? '' : ' locked') }, itemIcon(rec.id, 2),
-            h('span', { text: (ok ? '' : '🔒 ') + itemName(rec.id) + ' : ' + fmtRate(CO.machineRate(rec, rec.id)) + ' · cycle ' + fmtTime(t) + ' · ' + ins + (note ? ' · ' + note : '') })));
+          out.push(h('small', { class: 'tip-rec' + (ok ? '' : ' locked') }, itemIcon(CO.recOut(rec), 2),
+            h('span', { text: (ok ? '' : '🔒 ') + itemName(CO.recOut(rec)) + ' : ' + fmtRate(CO.machineRate(rec, CO.recOut(rec))) + ' · cycle ' + fmtTime(t) + ' · ' + ins + (note ? ' · ' + note : '') })));
         });
         break;
       case 'lab': out.push('Consomme sans limite les objets de la recherche active (le surplus utile part en réserve)'); break;

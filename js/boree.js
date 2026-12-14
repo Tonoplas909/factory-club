@@ -289,7 +289,7 @@
   /** Heat a source can give right now. */
   function heatOf(s) {
     if (s.def.vent) return s.def.heatGen * (s.n || 0) / (s.w * s.h);
-    if (s.def.gas) return CO.fluid.amount(s, s.def.gas) > 0 ? s.def.heatGen : 0;   // the hydrogen flare
+    if (s.def.gas) return CO.fluid.spareGas(s) > 0 ? s.def.heatGen : 0;   // the hydrogen flare
     return s.burn > 0 || s.fuel > 0 ? s.def.heatGen : 0;
   }
   B.heatOf = heatOf;
@@ -452,13 +452,13 @@
         g.status = 'work';
       }
     }
-    // hydrogen flares burn what reaches them, heat wanted or not
+    // hydrogen flares burn what reaches them, heat wanted or not, but leave some to the machines on their pipes
     const list0 = world.list;
     for (let i = 0; i < list0.length; i++) {
       const g = list0[i];
       if (g.kind !== 'heat_src' || !g.def.gas || g.site) continue;
-      const got = CO.fluid.take(g, g.def.gas, g.def.gasUse * dt);
-      g.status = got > 0 ? 'work' : 'nofuel';
+      const got = CO.fluid.burnGas(g, g.def.gasUse * dt);
+      g.status = got > 0 ? 'work' : CO.fluid.amount(g, g.def.gas) > 0 ? 'spare' : 'nofuel';
       if (got > 0) CO.sim.countUsed(g.def.gas, got);
     }
     // final speed of every heated or cold building: electricity (power.js) × heat × not too warm

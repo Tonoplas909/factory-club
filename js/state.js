@@ -174,6 +174,16 @@
   CO.machineMult = function (rec) { const d = CO.BUILDINGS[rec.machine]; return d.mode === 'kiln' ? d.batch : d.mode === 'grower' ? d.slots : 1; };
   /** `item` per second made by one machine running `rec` without a break (a crystalliser: at night). */
   CO.machineRate = function (rec, item) { return (rec.out[item] || (rec.fout && rec.fout[item]) || 0) * CO.machineMult(rec) / CO.craftTime(rec); };
+  /** Recipes of the current planet that give `item` (an object or a fluid): those made for it first, then those it is a by-product of. */
+  CO.makersOf = function (item) {
+    const main = [], side = [];
+    for (const id in CO.RECIPES) {
+      const r = CO.RECIPES[id];
+      if (!CO.onPlanet(CO.BUILDINGS[r.machine]) || !(r.out[item] || (r.fout && r.fout[item]))) continue;
+      (CO.recOut(r) === item ? main : side).push(r);
+    }
+    return main.concat(side);
+  };
   /** Main product of a recipe: its first item, or its first fluid (Borée's boiler only makes steam). */
   CO.recOut = function (rec) { return Object.keys(rec.out)[0] || Object.keys(rec.fout || {})[0] || rec.id; };
   /** Short French note on how a machine of `rec` works, or ''. */

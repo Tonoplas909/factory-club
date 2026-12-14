@@ -108,7 +108,7 @@
           if (keep > 0) b.inBuf[k] = keep;
           for (let i = keep; i < n; i++) b.outBuf.push(k);
         }
-        b.recipe = c.r; b.crafting = false; b.prog = 0; b.batchN = 0;
+        b.recipe = c.r; b.crafting = false; b.prog = 0; b.batchN = 0; b.gasFull = null;
       }
     } else if (b.kind === 'router' || b.kind === 'unloader' || b.kind === 'drone_requester') b.filter = c.f;
     else if (b.kind === 'driver' || b.kind === 'krelay') world.setTarget(b, c.k || null);
