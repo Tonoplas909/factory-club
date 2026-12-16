@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 38, date: '16 décembre 2026', title: 'Plus le monde est loin, plus ses objets valent cher', items: [
+      'Les prix de vente montent à chaque monde : 2 fois plus cher qu’avant sur Kéora, 20 fois sur Sylve, au moins 40 fois sur Borée. La Terre ne change pas.',
+      'Borée : l’aluminium, la soude, le bore, les dalles réfractaires et le câble supraconducteur se vendaient au prix de leurs ingrédients, ou moins. Maintenant, chaque étape de fabrication rapporte plus que ce qu’elle consomme, jusqu’aux modules de la sonde.',
+      'Les contrats du Port suivent les nouveaux prix, y compris ceux déjà proposés ou acceptés.'
+    ] },
     { v: 37, date: '14 décembre 2026', title: 'Borée : plus d’hydrogène', items: [
       'Électrolyseur : une deuxième recette, glace → hydrogène seul (5/s, deux fois plus qu’avec le sel), sans soude ni chlore à évacuer. Un électrolyseur neuf prend la recette de ce qu’on lui apporte en premier (sel ou glace) ; ceux déjà posés ne changent pas.',
       'Nouvelle machine, le Reformeur (recherche Reformage) : clathrate + vapeur → 10 hydrogène/s, à la chaleur.',

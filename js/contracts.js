@@ -40,7 +40,7 @@
     let r = Math.random() * sum, k = 0;
     while (k < all.length - 1 && r > w[k]) { r -= w[k]; k++; }
     const it = all[k], minutes = 4 + Math.floor(Math.random() * 7);
-    const perMin = Math.max(it.rate, 60 / Math.max(4, CO.ITEMS[it.id].price));   // something sensible even when idle
+    const perMin = Math.max(it.rate, 60 / Math.max(4, CO.ITEMS[it.id].price / CO.planet().sell));   // something sensible even when idle
     const qty = Math.max(10, sig2(perMin * minutes * (0.35 + Math.random() * 0.4)));
     const reward = sig2(CO.ITEMS[it.id].price * qty * (1.6 + Math.random() * 0.8));
     return { id: S().seq++, item: it.id, qty: qty, have: 0, time: minutes * 60, reward: reward };
@@ -126,6 +126,8 @@
     const ok = function (o) { return o && CO.ITEMS[o.item] && !CO.ITEMS[o.item].fluid && o.qty > 0 && o.reward >= 0; };
     s.offers = (Array.isArray(raw.offers) ? raw.offers : []).filter(ok);
     s.active = (Array.isArray(raw.active) ? raw.active : []).filter(function (o) { return ok(o) && isFinite(o.deadline); }).slice(0, C.MAX_ACTIVE);
+    // prices went up since the save: a contract never pays less than selling the same items
+    s.offers.concat(s.active).forEach(function (o) { const v = CO.ITEMS[o.item].price * o.qty; if (o.reward < v) o.reward = sig2(v * 2); });
     s.next = Number(raw.next) || 0; s.done = raw.done | 0; s.failed = raw.failed | 0; s.seq = Math.max(1, raw.seq | 0); s.earned = Number(raw.earned) || 0;
     return s;
   };

@@ -71,7 +71,7 @@ Aucune étape de build : le site est statique. Les chemins sont relatifs, donc i
 Boucle de jeu :
 
 1. **Foreuse** sur un gisement → **convoyeurs** → **Fonderie** (lingots, briques, verre) → **Atelier** (plaques, engrenages, fils, circuits…).
-2. Vends le surplus au **Comptoir de vente** (prix fixes) pour acheter des machines. Le Port revend aussi tout ce dont la station n'a pas besoin.
+2. Vends le surplus au **Comptoir de vente** (prix fixes) pour acheter des machines. Plus le monde est loin, plus ses objets valent cher : ×2 sur Kéora, ×20 sur Sylve, ×40 sur Borée. Le Port revend aussi tout ce dont la station n'a pas besoin.
 3. Amène des objets à un **Laboratoire** pour terminer des recherches (nouvelles machines, recettes, bonus de vitesse). Les recherches se mettent en **file d'attente**, et les laboratoires gardent en **réserve** tout ce qui servira à une recherche future : un convoyeur mélangé ne bloque plus un laboratoire, et annuler une recherche ne perd rien (ses objets retournent dans la réserve).
 4. Livre les pièces demandées au **Port** : chaque étape termine une partie visible de la station.
 
@@ -226,6 +226,6 @@ js/main.js          démarrage et boucle principale (simulation à pas fixe de 6
 
 ## Notes pour modifier l'équilibrage
 
-Tout est dans `js/config.js` : prix de vente (`ITEMS`), recettes et durées (`RECIPES`), coûts et cadences (`BUILDINGS`), coûts de recherche (`TECHS`), et quantités demandées pour la station (`PHASES`, plus la génération des extensions dans `getPhase`).
+Tout est dans `js/config.js` : prix de vente de base (`ITEMS`, multipliés par le `sell` du monde dans `PLANETS`), recettes et durées (`RECIPES`), coûts et cadences (`BUILDINGS`), coûts de recherche (`TECHS`), et quantités demandées pour la station (`PHASES`, plus la génération des extensions dans `getPhase`).
 
 Convention des directions dans tout le code : `0` Est, `1` Sud, `2` Ouest, `3` Nord.

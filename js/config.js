@@ -31,7 +31,8 @@
   CO.SAVE_KEY = 'chantier-orbital-save-v1';
 
   // ---------------------------------------------------------------- items
-  // shape: icon pattern (see sprites.js); color/accent: icon palette; price: fixed sell price.
+  // shape: icon pattern (see sprites.js); color/accent: icon palette; price: sell price before the
+  // `sell` factor of its planet (see PLANETS): the further the world, the dearer its goods.
   CO.ITEMS = {
     iron_ore:     { name: 'Minerai de fer',    price: 1,   shape: 'rock',    color: '#7d8fb3', accent: '#c4d4f2' },
     copper_ore:   { name: 'Minerai de cuivre', price: 1,   shape: 'rock',    color: '#d9824a', accent: '#ffc79a' },
@@ -154,18 +155,18 @@
     borax:         { name: 'Borax',                 price: 3,   shape: 'k_tile',    color: '#f0e4c8', accent: '#ffffff', planet: 3 },
     cryogel:       { name: 'Cryogel',               price: 6,   shape: 'k_blob',    color: '#7fe8ff', accent: '#e8ffff', planet: 3, perish: 90 },
     magnesia:      { name: 'Magnésie',              price: 4,   shape: 'k_powder',  color: '#f4ecdc', accent: '#ffffff', planet: 3 },
-    refractory:    { name: 'Dalle réfractaire',     price: 10,  shape: 'k_tile',    color: '#d8b890', accent: '#fff0d8', planet: 3, heavy: true },
-    soda:          { name: 'Soude',                 price: 4,   shape: 'k_flask',   color: '#e8f4ff', accent: '#ffffff', planet: 3 },
+    refractory:    { name: 'Dalle réfractaire',     price: 16,  shape: 'k_tile',    color: '#d8b890', accent: '#fff0d8', planet: 3, heavy: true },
+    soda:          { name: 'Soude',                 price: 8,   shape: 'k_flask',   color: '#e8f4ff', accent: '#ffffff', planet: 3 },
     magnesium:     { name: 'Magnésium',             price: 8,   shape: 'k_hexbar',  color: '#c8d0dc', accent: '#ffffff', planet: 3 },
     bleach:        { name: 'Hypochlorite',          price: 6,   shape: 'k_vial',    color: '#e0ec90', accent: '#ffffff', planet: 3 },
-    boron:         { name: 'Bore',                  price: 10,  shape: 'k_powder',  color: '#5a4a3a', accent: '#a08a70', planet: 3 },
+    boron:         { name: 'Bore',                  price: 20,  shape: 'k_powder',  color: '#5a4a3a', accent: '#a08a70', planet: 3 },
     bauxite_c:     { name: 'Bauxite broyée',        price: 3,   shape: 'k_powder',  color: '#c87050', accent: '#f0b090', planet: 3 },
-    alumina:       { name: 'Alumine',               price: 6,   shape: 'k_powder',  color: '#f8f8ff', accent: '#c8d8f0', planet: 3 },
+    alumina:       { name: 'Alumine',               price: 9,   shape: 'k_powder',  color: '#f8f8ff', accent: '#c8d8f0', planet: 3 },
     red_mud:       { name: 'Boue rouge',            price: 1,   shape: 'k_slag',    color: '#a03a2a', accent: '#e07050', planet: 3 },
-    aluminium:     { name: 'Aluminium',             price: 12,  shape: 'bar',       color: '#d0d6e2', accent: '#ffffff', planet: 3 },
-    al_sheet:      { name: 'Tôle d’aluminium',      price: 8,   shape: 'plate',     color: '#dce4ee', accent: '#ffffff', planet: 3 },
+    aluminium:     { name: 'Aluminium',             price: 34,  shape: 'bar',       color: '#d0d6e2', accent: '#ffffff', planet: 3 },
+    al_sheet:      { name: 'Tôle d’aluminium',      price: 22,  shape: 'plate',     color: '#dce4ee', accent: '#ffffff', planet: 3 },
     graphite_p:    { name: 'Graphite purifié',      price: 6,   shape: 'k_hexbar',  color: '#2e323c', accent: '#8090b0', planet: 3 },
-    w_conc:        { name: 'Concentré de tungstène', price: 6,  shape: 'k_powder',  color: '#6a7080', accent: '#c0c8d8', planet: 3 },
+    w_conc:        { name: 'Concentré de tungstène', price: 8,  shape: 'k_powder',  color: '#6a7080', accent: '#c0c8d8', planet: 3 },
     drill_mud:     { name: 'Boue de forage',        price: 1,   shape: 'k_slag',    color: '#6a6050', accent: '#a09070', planet: 3 },
     w_powder:      { name: 'Poudre de tungstène',   price: 12,  shape: 'k_powder',  color: '#8a90a0', accent: '#d8dce8', planet: 3 },
     filament:      { name: 'Filament de tungstène', price: 10,  shape: 'k_spool',   color: '#c8ccd8', accent: '#ffd37f', planet: 3 },
@@ -175,20 +176,20 @@
     pt_wire:       { name: 'Fil de platine',        price: 12,  shape: 'coil',      color: '#e0e4ec', accent: '#ffffff', planet: 3 },
     pt_grid:       { name: 'Grille de platine',     price: 60,  shape: 'board',     color: '#d0d4e0', accent: '#ffffff', planet: 3 },
     he_liquid:     { name: 'Hélium liquide',        price: 40,  shape: 'k_vial',    color: '#c8a8f0', accent: '#ffffff', planet: 3, perish: 60 },
-    mgb2:          { name: 'Poudre de diborure',    price: 30,  shape: 'k_powder',  color: '#3a3448', accent: '#8a80a8', planet: 3 },
-    supra:         { name: 'Câble supraconducteur', price: 50,  shape: 'k_spool',   color: '#4a7ae8', accent: '#c8e0ff', planet: 3 },
-    aerogel:       { name: 'Aérogel',               price: 24,  shape: 'k_wool',    color: '#d8f0ff', accent: '#ffffff', planet: 3 },
+    mgb2:          { name: 'Poudre de diborure',    price: 62,  shape: 'k_powder',  color: '#3a3448', accent: '#8a80a8', planet: 3 },
+    supra:         { name: 'Câble supraconducteur', price: 190, shape: 'k_spool',   color: '#4a7ae8', accent: '#c8e0ff', planet: 3 },
+    aerogel:       { name: 'Aérogel',               price: 30,  shape: 'k_wool',    color: '#d8f0ff', accent: '#ffffff', planet: 3 },
     deuterium:     { name: 'Deutérium',             price: 60,  shape: 'k_capsule', color: '#5ac8f0', accent: '#e0f8ff', planet: 3 },
-    t_sensor:      { name: 'Capteur thermique',     price: 40,  shape: 'chip',      color: '#a8b0c0', accent: '#ff8a4a', planet: 3 },
-    sonar_mem:     { name: 'Membrane de sonar',     price: 36,  shape: 'k_dome',    color: '#a8b8d0', accent: '#e8f0ff', planet: 3 },
-    drill_bit:     { name: 'Trépan au carbure',     price: 90,  shape: 'gear',      color: '#4a4e5a', accent: '#ffd37f', planet: 3, heavy: true },
-    sc_coil:       { name: 'Bobine supraconductrice', price: 160, shape: 'k_rotor', color: '#3a6ae0', accent: '#c8e0ff', planet: 3 },
-    cryo_cpu:      { name: 'Calculateur cryogénique', price: 260, shape: 'k_qchip', color: '#2a3a8a', accent: '#7fe8ff', planet: 3 },
+    t_sensor:      { name: 'Capteur thermique',     price: 48,  shape: 'chip',      color: '#a8b0c0', accent: '#ff8a4a', planet: 3 },
+    sonar_mem:     { name: 'Membrane de sonar',     price: 72,  shape: 'k_dome',    color: '#a8b8d0', accent: '#e8f0ff', planet: 3 },
+    drill_bit:     { name: 'Trépan au carbure',     price: 110, shape: 'gear',      color: '#4a4e5a', accent: '#ffd37f', planet: 3, heavy: true },
+    sc_coil:       { name: 'Bobine supraconductrice', price: 540, shape: 'k_rotor', color: '#3a6ae0', accent: '#c8e0ff', planet: 3 },
+    cryo_cpu:      { name: 'Calculateur cryogénique', price: 800, shape: 'k_qchip', color: '#2a3a8a', accent: '#7fe8ff', planet: 3 },
     m_head:        { name: 'Tête de forage thermique', price: 700, shape: 'k_engine', color: '#5a6070', accent: '#ff8a4a', planet: 3, heavy: true },
     m_hull:        { name: 'Coque pressurisée',     price: 600, shape: 'hull',      color: '#c8d4e4', accent: '#7fe8ff', planet: 3, heavy: true },
-    m_umbilical:   { name: 'Câble ombilical',       price: 650, shape: 'k_spool',   color: '#3a5ab8', accent: '#ffd37f', planet: 3, heavy: true },
-    m_reactor:     { name: 'Réacteur abyssal',      price: 1200, shape: 'k_star',   color: '#5ac8f0', accent: '#ffffff', planet: 3, heavy: true },
-    m_sonar:       { name: 'Sonar abyssal',         price: 900, shape: 'k_lens',    color: '#4a6ab0', accent: '#a0f8ff', planet: 3, heavy: true },
+    m_umbilical:   { name: 'Câble ombilical',       price: 1700, shape: 'k_spool',   color: '#3a5ab8', accent: '#ffd37f', planet: 3, heavy: true },
+    m_reactor:     { name: 'Réacteur abyssal',      price: 3200, shape: 'k_star',   color: '#5ac8f0', accent: '#ffffff', planet: 3, heavy: true },
+    m_sonar:       { name: 'Sonar abyssal',         price: 1700, shape: 'k_lens',    color: '#4a6ab0', accent: '#a0f8ff', planet: 3, heavy: true },
     brine:         { name: 'Saumure',               price: 0,   shape: 'drop',      color: '#4aa0b0', accent: '#c8f0f8', fluid: true, liquid: true, planet: 3, place: 'Lac de saumure', where: 'un lac de saumure', pool: ['#2a5a6a', '#6ab0c0'] },
     helium:        { name: 'Hélium',                price: 0,   shape: 'drop',      color: '#c8a8f0', accent: '#f0e8ff', fluid: true, planet: 3, place: 'Geyser d’hélium', where: 'un geyser d’hélium', pool: ['#3a3050', '#b898e0'] },
     vent:          { name: 'Fumerolle',             price: 0,   shape: 'drop',      color: '#ff8a4a', accent: '#ffd0a0', fluid: true, vent: true, planet: 3, place: 'Fumerolle', where: 'une fumerolle', pool: ['#3a2622', '#e0703a'] },
@@ -903,6 +904,7 @@
    * port: its Port; grid: how power travels ('poles' and wires, or 'beams' of light); transport: how items travel ('belts', or
    * the 'tubes' of the quantum network); upTech: research for
    * the upgrade levels II and III; day: length of a day in seconds (0: always day).
+   * sell: what the prices of its items (ITEMS) are multiplied by; it must grow from one planet to the next.
    */
   CO.PLANETS = [
     { id: 'terre', name: 'Terre', the: 'la Terre', goal: 'Station', goalOf: 'de la station', done: 'Station terminée', phases: TERRE_PHASES, maxExt: 8,
@@ -918,7 +920,7 @@
       ],
       drill: 'drill', drillHeavy: 'drill_heavy', smelter: 'smelter', gen: 'generator', refRecipe: 'ingot_iron',
       machines: ['smelter', 'assembler', 'steelmill', 'fabricator', 'spaceyard', 'refinery'],
-      ground: [['#34343b', '#313138', '#37373e'], ['#433f3b', '#403c38', '#46423d']], boulder: '#4a4a52', landBase: 400, far: 'Le titane se trouve loin du Port.',
+      ground: [['#34343b', '#313138', '#37373e'], ['#433f3b', '#403c38', '#46423d']], boulder: '#4a4a52', landBase: 400, sell: 1, far: 'Le titane se trouve loin du Port.',
       port: 'port', grid: 'poles', transport: 'belts', upTech: [null, 'upgrades1', 'upgrades2'], day: 0 },
     { id: 'keora', name: 'Kéora', the: 'Kéora', goal: 'Portail', goalOf: 'du portail', done: 'Portail ouvert', phases: KEORA_PHASES, maxExt: 8,
       desc: 'Un monde cristallin aux lacs d’ammoniac : cobalt, lithium, quartz, soufre, roche volcanique et iridium.',
@@ -933,7 +935,7 @@
       ],
       drill: 'k_drill', drillHeavy: 'k_drill_heavy', smelter: 'k_forge', gen: 'k_gen', refRecipe: 'ingot_cobalt',
       machines: ['k_forge', 'k_grower', 'k_workshop', 'k_plasma_oven', 'k_crusher', 'k_synth', 'k_stellar', 'k_chem'],
-      ground: [['#363048', '#332d44', '#39334c'], ['#323d4c', '#2f3a49', '#354150']], boulder: '#544a6e', landBase: 2000,
+      ground: [['#363048', '#332d44', '#39334c'], ['#323d4c', '#2f3a49', '#354150']], boulder: '#544a6e', landBase: 2000, sell: 2,
       far: 'L’iridium se trouve loin du Port.',
       port: 'k_port', grid: 'beams', transport: 'tubes', upTech: [null, 'k_up1', 'k_up2'], day: 300 },
     { id: 'sylve', name: 'Sylve', the: 'Sylve', goal: 'Arche', goalOf: 'de l’arche', done: 'Arche partie', phases: SYLVE_PHASES, maxExt: 8,
@@ -947,7 +949,7 @@
       ],
       drill: 's_lumber', drillHeavy: 's_mine', smelter: 's_sawmill', gen: 's_well', refRecipe: 'planks',
       machines: ['s_sawmill', 's_kiln', 's_field', 's_mill', 's_bakery', 's_smokehouse', 's_kitchen', 's_weaver', 's_forge', 's_goldsmith', 's_shipyard'],
-      ground: [['#2f4a30', '#2c462d', '#324e33'], ['#3a4a2c', '#374629', '#3d4e2f']], boulder: '#5a6a50', landBase: 4000,
+      ground: [['#2f4a30', '#2c462d', '#324e33'], ['#3a4a2c', '#374629', '#3d4e2f']], boulder: '#5a6a50', landBase: 4000, sell: 20,
       far: 'L’or se trouve loin du Port.',
       port: 's_port', grid: 'crew', transport: 'walkers', upTech: [null, 's_up1', 's_up2'], day: 0 },
     { id: 'boree', name: 'Borée', the: 'Borée', goal: 'Sonde', goalOf: 'de la sonde', done: 'La sonde a atteint l’océan', phases: BOREE_PHASES, maxExt: Infinity,
@@ -962,10 +964,11 @@
       drill: 'b_drill', drillHeavy: 'b_drill_heavy', smelter: 'b_calciner', gen: 'b_turbine', refRecipe: 'magnesia',
       machines: ['b_boiler', 'b_evap', 'b_mixer', 'b_calciner', 'b_electro', 'b_reformer', 'b_cell', 'b_neutral', 'b_crusher', 'b_digester', 'b_rolling', 'b_purifier', 'b_h2oven',
         'b_press', 'b_arc', 'b_leach', 'b_wire', 'b_liquefier', 'b_gasmix', 'b_reducer', 'b_autoclave', 'b_cascade', 'b_bench', 'b_hammer', 'b_winder', 'b_assembler'],
-      ground: [['#a8bccf', '#a2b6c9', '#aec2d5'], ['#b8c8d8', '#b2c2d2', '#bec8d8']], boulder: '#7a90a8', landBase: 6000,
+      ground: [['#a8bccf', '#a2b6c9', '#aec2d5'], ['#b8c8d8', '#b2c2d2', '#bec8d8']], boulder: '#7a90a8', landBase: 6000, sell: 40,
       far: 'Le platine et la glace lourde se trouvent au-delà de la grande crevasse.',
       port: 'b_port', grid: 'poles', transport: 'slides', upTech: [null, 'b_up1', 'b_up2'], day: 0, relief: true }
   ];
+  for (const id in CO.ITEMS) CO.ITEMS[id].price *= CO.PLANETS[CO.ITEMS[id].planet || 0].sell;
   /** Index of the planet being played (0 = Terre). */
   CO.planetIndex = function () { return (CO.state && CO.state.planet) || 0; };
   /** Planet `k` (default: the one being played). */

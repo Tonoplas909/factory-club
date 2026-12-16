@@ -202,7 +202,7 @@
       const mach = rec ? BUILDINGS[rec.machine] : null;
       const machOk = !mach || CO.isBuildingUnlocked(rec.machine);
       const left = h('div', { class: 'gleft' }, itemIcon(id, 4),
-        h('div', null, h('b', { text: it.name }), h('div', { class: 'small', text: it.price + ' ¢ l’unité' + (forStation[id] ? ' · ★ station' : '') })));
+        h('div', null, h('b', { text: it.name }), h('div', { class: 'small', text: CO.fmt(it.price) + ' ¢ l’unité' + (forStation[id] ? ' · ★ station' : '') })));
       const right = h('div', { class: 'gright' });
       const recipeLine = function (rec) {
         const line = h('div', { class: 'gline' }), mach = BUILDINGS[rec.machine];
@@ -2225,7 +2225,7 @@
     return l.length ? ' Ce qui en fait : ' + l.map(function (r) { return makerText(r, id); }).join(' ; ') + '.' : '';
   }
   function itemTipContent(id) {
-    const rec = RECIPES[id], it = ITEMS[id], lines = [it.price + ' ¢ l’unité'], ways = it.fluid ? CO.makersOf(id) : [];
+    const rec = RECIPES[id], it = ITEMS[id], lines = [CO.fmt(it.price) + ' ¢ l’unité'], ways = it.fluid ? CO.makersOf(id) : [];
     if (ways.length > 1) ways.forEach(function (r) { lines.push(makerText(r, id)); });
     else if (rec) {
       const t = CO.craftTime(rec);
