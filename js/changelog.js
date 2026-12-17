@@ -6,6 +6,11 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 40, date: '17 décembre 2026', title: 'Borée : du chlore directement', items: [
+      'Électrolyseur : une troisième recette, saumure → chlore seul (5/s, deux fois plus qu’avec le sel), sans soude ni hydrogène à évacuer. Choisis « Chlore » dans Infos, puis amène la saumure par un tuyau. Les électrolyseurs déjà posés ne changent pas.',
+      'Un seul Électrolyseur nourrit 2 purificateurs ou 2 lixiviateurs. Un Puits de saumure bien placé donne de quoi faire 20 chlore/s.',
+      'Guide (I) et infobulles : toutes les façons d’obtenir du chlore, avec leur débit. Une machine qui en manque dit ce qui en fait.'
+    ] },
     { v: 39, date: '17 décembre 2026', title: 'Courant et chaleur : tout ce qui se touche est relié', items: [
       'Corrigé : une machine qui touchait deux réseaux électriques n’en utilisait qu’un, parfois le plus faible. Près du Port, des machines restaient à 15 % alors qu’un relais relié à de grosses turbines les touchait. Maintenant, les deux réseaux n’en font plus qu’un.',
       'Même correction pour la chaleur de Borée : un deuxième captage ou brûleur amené contre une machine (ou contre une machine collée à elle) s’ajoute au premier.',
