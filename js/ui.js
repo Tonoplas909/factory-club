@@ -340,12 +340,14 @@
     const busy = colony ? CO.porters.busy('builder') : CO.sim.busyWorkers(), wait = CO.world.sites.length - busy;
     $('workers-val').textContent = busy + '/' + (colony ? CO.colony.jobs().builder : st.workers);
     const PWR = CO.power, pc = $('power');
+    const weakNets = function (nets) { return nets.filter(function (n) { return n.supply > 0 && n.sat < 0.98; }).length; };
+    const weak = weakNets(PWR.nets), cool = CO.planet().relief ? weakNets(CO.boree.heatNets) : 0;
     const tips = colony ? ['Constructeurs|Au travail / présents|Les habitants constructeurs, et les 4 dockers du Port, bâtissent les chantiers|Plus de constructeurs : onglet Colonie, ou une maison sur Constructeurs',
       'Habitants|Habitants / lits, et bien-être|Le bien-être règle la vitesse de tout le travail ; sous 90 %, plus personne n’arrive|Nourris-les : de l’eau et deux sortes de nourriture dans chaque maison']
-      : CO.planet().grid === 'beams' ? [null, 'Énergie|Production / demande des faisceaux|Un bâtiment qu’aucun faisceau ne traverse s’arrête|Générateurs, accumulateurs, prismes et diffracteurs (catégorie Énergie)']
-      : CO.planet().relief ? [null, 'Électricité|Production / demande des réseaux électriques (la chaleur se voit sur chaque machine)|Turbines à vapeur et relais de ligne (catégorie Énergie)|Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes'] : [null, null];
+      : CO.planet().grid === 'beams' ? [null, 'Énergie|Demande / production des faisceaux|Un bâtiment qu’aucun faisceau ne traverse s’arrête|Générateurs, accumulateurs, prismes et diffracteurs (catégorie Énergie)']
+      : CO.planet().relief ? [null, 'Électricité|Demande / production de tous les réseaux électriques réunis (la chaleur se voit sur chaque machine)|Turbines à vapeur et relais de ligne (catégorie Énergie)|Toutes les 5 minutes, une tempête de 40 s arrête téléphériques, dirigeables et chenillettes'] : [null, null];
     if (!tips[0]) tips[0] = 'Ouvriers|Au travail / dans l’équipe|Chaque bâtiment posé attend qu’un ouvrier vienne le construire|Recrute-en d’autres dans l’onglet Station';
-    if (!tips[1]) tips[1] = 'Énergie|Production / demande de tous les réseaux électriques|Une machine sans courant s’arrête ; un réseau trop chargé ralentit toutes ses machines|Pose des poteaux et des générateurs (catégorie Énergie)';
+    if (!tips[1]) tips[1] = 'Énergie|Demande / production de tous les réseaux électriques réunis|Une machine sans courant s’arrête ; un réseau trop chargé ralentit toutes ses machines|Pose des poteaux et des générateurs (catégorie Énergie)';
     if ($('workers').getAttribute('data-tip') !== tips[0]) $('workers').setAttribute('data-tip', tips[0]);
     if (pc.getAttribute('data-tip') !== tips[1]) pc.setAttribute('data-tip', tips[1]);
     if (colony) {                                    // Sylve: population and well-being instead of power
@@ -358,13 +360,13 @@
     } else {
       $('power').querySelector('.pw-ico').textContent = '⚡';
       $('power-val').textContent = CO.fmt(Math.round(PWR.demand)) + '/' + CO.fmt(Math.round(PWR.supply)) + ' kW';
-      pc.classList.toggle('short', PWR.demand > PWR.supply && PWR.supply > 0);
+      pc.classList.toggle('short', weak > 0 && PWR.supply > 0);
       pc.classList.toggle('dead', PWR.unpowered > 0);
     }
     const light = CO.daylight(), day = CO.planet().day;
     let storm = '';
     if (CO.planet().relief) { const S = CO.boree.stormInfo(); storm = S.on ? '❄ tempête ' + Math.ceil(S.left) + ' s' : S.left < 60 ? '❄ tempête dans ' + Math.ceil(S.left) + ' s' : ''; }
-    if (!colony) $('power-warn').textContent = [PWR.unpowered ? PWR.unpowered + ' sans courant' : '', day ? (light > 0 ? '☀ ' + Math.round(light * 100) + ' %' : '☾ nuit') : '', storm].filter(Boolean).join(' · ');
+    if (!colony) $('power-warn').textContent = [PWR.unpowered ? PWR.unpowered + ' sans courant' : '', weak ? weak + (weak > 1 ? ' réseaux faibles' : ' réseau faible') : '', cool ? 'chaleur faible' : '', day ? (light > 0 ? '☀ ' + Math.round(light * 100) + ' %' : '☾ nuit') : '', storm].filter(Boolean).join(' · ');
     const filter = day ? 'brightness(' + (0.55 + 0.45 * light).toFixed(2) + ')' : '';
     if ($('game').style.filter !== filter) $('game').style.filter = filter;
     const gs = CO.ghostStats(), paidWait = wait - gs.n;
@@ -1234,6 +1236,33 @@
       .replace(/un coffre/g, 'un caveau')
       .replace(/Poteau électrique/g, 'Relais de ligne').replace(/poteaux/g, 'relais de ligne').replace(/Poteaux/g, 'Relais de ligne');
   }
+  /** Why a building runs below its full speed: not enough current, or (Borée) not enough heat, and what to add. */
+  function shortage(b) {
+    if (!(b.pw > 0 && b.pw < 1) || b.wants === false) return '';
+    const net = b.def.power && b.net && b.net.sat < 1 ? b.net : null, heat = b.def.heat && b.hnet && b.hnet.sat < 1 ? b.hnet : null, out = [];
+    const times = function (missing, each, type) { return Math.max(1, Math.ceil(missing / each)) + ' × ' + BUILDINGS[type].name + ' (' + Math.round(each); };
+    if (net) {
+      const P = CO.planet(), beams = P.grid === 'beams', miss = net.demand - net.supply, add = times(miss, BUILDINGS[P.gen].gen * (CO.mods.power || 1), P.gen) + ' kW)';
+      out.push('Il manque du courant : son réseau produit ' + CO.fmt(Math.round(net.supply)) + ' kW pour ' + CO.fmt(Math.round(net.demand)) + ' demandés.');
+      const dry = net.gens.filter(function (g) { return g.status === 'nosteam' || g.status === 'nofuel' || g.status === 'nowater'; }).length;
+      if (dry) out.push(dry + ' de ses générateurs ' + (dry > 1 ? 'sont' : 'est') + ' à l’arrêt, faute de ' + (P.relief ? 'vapeur' : 'combustible ou d’eau') + '.');
+      let rich = null;
+      CO.power.nets.forEach(function (n) { if (n !== net && n.supply - n.demand > (rich ? rich.supply - rich.demand : 0)) rich = n; });
+      if (rich && !beams) {
+        let d = Infinity;
+        rich.nodes.forEach(function (n) { d = Math.min(d, Math.hypot(n.x + n.w / 2 - b.x - b.w / 2, n.y + n.h / 2 - b.y - b.h / 2)); });
+        out.push('Un autre réseau a ' + CO.fmt(Math.round(rich.supply - rich.demand)) + ' kW en trop, à ' + Math.round(d) + ' cases d’ici : relie les deux par des poteaux' + (rich.supply - rich.demand < miss ? '.' : ', ou ajoute ' + add + ' ici.'));
+      }
+      if (!rich || beams || rich.supply - rich.demand < miss) out.push('Ajoute ' + add + ' sur ce réseau.');
+    }
+    if (heat) {
+      const miss = heat.demand - heat.supply, dry = heat.srcs.filter(function (s) { return s.status === 'nofuel'; }).length;
+      out.push('Il manque de la chaleur' + (b.def.power && !net ? ' (le courant, lui, suffit)' : '') + ' : elle en reçoit ' + CO.fmt(Math.round(heat.supply)) + ' unités pour ' + CO.fmt(Math.round(heat.demand)) + ' demandées par les machines de ses caloducs.');
+      if (dry) out.push(dry + ' de ses sources ' + (dry > 1 ? 'sont' : 'est') + ' à l’arrêt, faute de combustible.');
+      out.push('Ajoute ' + times(miss, BUILDINGS.b_vent.heatGen, 'b_vent') + ' unités) ou ' + times(miss, BUILDINGS.b_burner.heatGen, 'b_burner') + ' unités), collé à ses caloducs ou à elle.');
+    }
+    return out.length ? 'Vitesse : ' + Math.round(b.pw * 100) + ' %. ' + out.join(' ') : '';
+  }
   function statusHelpRaw(b) {
     if (CO.colony.active() && b.site) {
       if (!b.site.paid) return 'Posé sans assez de crédits : un constructeur le paiera (' + CO.fmt(CO.fullCost(b.type, b.lvl)) + ' ¢) en s’y mettant, dès que tu les auras.';
@@ -1299,7 +1328,8 @@
       if (rs.spare) for (const k in fin) if (CO.fluid.amount(b, k) > 0 && !CO.fluid.leavesEnough(b, k, fin[k])) return 'Il attend qu’il y ait assez de ' + itemName(k).toLowerCase() + ' en trop (' + fin[k] + ' par fournée, en plus de ce que les autres machines du tuyau vont prendre).';
       for (const k in fin) if (CO.fluid.amount(b, k) < fin[k]) return 'Il manque ' + itemName(k).toLowerCase() + ' : mène le bout d’un tuyau qui en contient contre n’importe quel côté.' + sourcesText(k);
     }
-    if (b.def.power && b.pw > 0 && b.pw < 1) return 'Le réseau manque de puissance : cette machine tourne à ' + Math.round(b.pw * 100) + ' % de sa vitesse. Ajoute des générateurs.';
+    const short = shortage(b);
+    if (short) return short;
     if ((b.kind === 'machine' || b.kind === 'drill') && b.status === 'blocked') return 'Relie la flèche jaune à un convoyeur (ou à un bâtiment qui accepte la production).';
     if (b.kind === 'machine' && b.recipe && b.status === 'idle') return 'Amène les matières par convoyeur sur n’importe quel côté, sauf la sortie.';
     if (b.kind === 'drill' && !b.ore) return 'Déplace la foreuse sur un gisement coloré.';

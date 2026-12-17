@@ -256,7 +256,8 @@
   function isCons(b) { return !!b && !b.site && !!b.def.heat; }
   /** Does heat leave node `b` by its side `d`? (an underground heat pipe: by its back only) */
   function hopen(b, d) { return !b.def.under || d === ((b.dir + 2) & 3); }
-  /** Heat networks: sources and heat pipes joined by their sides (an underground pair by its two ends), the heated machines touching them. */
+  /** Heat networks: sources and heat pipes joined by their sides (an underground pair by its two ends), the heated machines
+   *  touching them. A row of touching heated machines joins the networks it touches. */
   function rebuildHeat() {
     heatVer = world.version;
     const list = world.list, nets = [];
@@ -274,17 +275,23 @@
       }
       nets.push(net);
     }
-    const queue = [];
+    const inRow = new Set(), gone = new Set();
     for (let i = 0; i < list.length; i++) {
-      const c = list[i];
-      if (!isCons(c)) continue;
-      sides(c, function (n, d) { if (!c.hnet && isNode(n) && hopen(n, (d + 2) & 3)) { c.hnet = n.hnet; c.hnet.cons.push(c); queue.push(c); } });
+      if (!isCons(list[i]) || inRow.has(list[i])) continue;
+      const row = [list[i]];
+      let net = null;
+      inRow.add(list[i]);
+      for (let q = 0; q < row.length; q++) sides(row[q], function (n, d) {
+        if (isCons(n)) { if (!inRow.has(n)) { inRow.add(n); row.push(n); } return; }
+        if (!isNode(n) || !hopen(n, (d + 2) & 3) || n.hnet === net) return;
+        if (!net) { net = n.hnet; return; }
+        const other = n.hnet;
+        ['srcs', 'pipes', 'cons'].forEach(function (k) { other[k].forEach(function (b) { b.hnet = net; net[k].push(b); }); });
+        gone.add(other);
+      });
+      if (net) row.forEach(function (c) { c.hnet = net; net.cons.push(c); });
     }
-    while (queue.length) {                     // and on along rows of heated machines
-      const c = queue.pop();
-      sides(c, function (n) { if (isCons(n) && !n.hnet) { n.hnet = c.hnet; n.hnet.cons.push(n); queue.push(n); } });
-    }
-    B.heatNets = nets;
+    B.heatNets = nets.filter(function (n) { return !gone.has(n); });
   }
   /** Heat a source can give right now. */
   function heatOf(s) {

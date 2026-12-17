@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 39, date: '17 décembre 2026', title: 'Courant et chaleur : tout ce qui se touche est relié', items: [
+      'Corrigé : une machine qui touchait deux réseaux électriques n’en utilisait qu’un, parfois le plus faible. Près du Port, des machines restaient à 15 % alors qu’un relais relié à de grosses turbines les touchait. Maintenant, les deux réseaux n’en font plus qu’un.',
+      'Même correction pour la chaleur de Borée : un deuxième captage ou brûleur amené contre une machine (ou contre une machine collée à elle) s’ajoute au premier.',
+      'Une machine ralentie dit ce qui lui manque, courant ou chaleur, combien, et quoi ajouter. Si un autre réseau a du courant en trop, elle te dit de le relier, et à quelle distance il est.',
+      'Compteur ⚡ : il se lit demande / production (l’infobulle disait l’inverse), tous réseaux réunis. Il signale maintenant les réseaux trop faibles et le manque de chaleur.'
+    ] },
     { v: 38, date: '16 décembre 2026', title: 'Plus le monde est loin, plus ses objets valent cher', items: [
       'Les prix de vente montent à chaque monde : 2 fois plus cher qu’avant sur Kéora, 20 fois sur Sylve, au moins 40 fois sur Borée. La Terre ne change pas.',
       'Borée : l’aluminium, la soude, le bore, les dalles réfractaires et le câble supraconducteur se vendaient au prix de leurs ingrédients, ou moins. Maintenant, chaque étape de fabrication rapporte plus que ce qu’elle consomme, jusqu’aux modules de la sonde.',

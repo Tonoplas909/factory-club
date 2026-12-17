@@ -10,8 +10,8 @@
  * Wires are only drawn along a spanning tree of each network (shortest links first), so dense grids of
  * poles stay readable.
  * Consumers pass the current on to the consumers they touch (side by side, not diagonally): a row of
- * machines is powered by powering one of them. They never join two networks together, though: a row
- * touching two networks is shared between them.
+ * machines is powered by powering one of them. A consumer, or a row of them, that touches two networks
+ * joins them into one: bringing a pole to a machine of a starving network is enough to relieve it.
  *
  * Each tick: supply = what the generators can give (a thermal generator needs coal), demand = the
  * nominal power of every consumer that wants to work (`b.wants`, set by the simulation), and every
@@ -224,6 +224,23 @@
       const na = nodes[cand[k][1]], nb = nodes[cand[k][2]];
       if (na.kind === 'pole' || nb.kind === 'pole') links.push([na, nb]);
     }
+    // a row of touching consumers joins the networks it touches
+    const inRow = new Set(), rows = [];
+    for (let i = 0; i < cons.length; i++) {
+      if (inRow.has(cons[i])) continue;
+      const row = [cons[i]];
+      let first = -1;
+      inRow.add(cons[i]);
+      for (let q = 0; q < row.length; q++) {
+        const c = row[q];
+        near(c, function (j) {
+          if (!touches(PW.zone(nodes[j]), c)) return;
+          if (first < 0) first = j; else parent[find(j)] = find(first);
+        });
+        sides(c, function (o) { if (!o.site && PW.isConsumer(o) && !inRow.has(o)) { inRow.add(o); row.push(o); } });
+      }
+      if (first >= 0) rows.push([row, first]);
+    }
     const byRoot = {}, nets = [];
     for (let i = 0; i < nodes.length; i++) {
       const r = find(i);
@@ -232,13 +249,10 @@
       net.nodes.push(nodes[i]); nodes[i].net = net;
       if (nodes[i].def.gen) net.gens.push(nodes[i]);
     }
-    for (let i = 0; i < cons.length; i++) {
-      const c = cons[i];
-      near(c, function (j) { if (!c.net && touches(PW.zone(nodes[j]), c)) { c.net = nodes[j].net; c.net.cons.push(c); } });
-    }
-    // then from consumer to consumer, along rows of machines that touch each other
-    spread(cons.filter(function (c) { return c.net; }), function (o) { return !o.net; },
-      function (o, from) { o.net = from.net; o.net.cons.push(o); });
+    rows.forEach(function (r) {
+      const net = nodes[r[1]].net;
+      r[0].forEach(function (c) { c.net = net; net.cons.push(c); });
+    });
     PW.nets = nets; PW.links = links;
   }
 
