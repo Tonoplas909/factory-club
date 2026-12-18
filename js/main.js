@@ -15,6 +15,8 @@
   CO.minimap.init();
 
   const restored = CO.save.load();
+  CO.save.claim();                          // the last tab opened has the game: any other tab of it stops
+  if (restored) CO.save.autoCopy();         // the game as the last session left it, before anything saves over it
   if (!restored) {
     CO.save.newGame(1 + Math.floor(Math.random() * 99999));
     CO.ui.showHelp();                       // first launch: show the controls once
@@ -55,6 +57,7 @@
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now; acc += dt;
     let n = 0;
+    if (CO.save.stale) acc = 0;             // another tab has the game: this one stands still
     try {
       while (acc >= STEP && n < 8) { CO.sim.step(STEP); acc -= STEP; n++; }
       if (n === 8) acc = 0;                 // too slow: drop the backlog instead of spiralling
@@ -71,7 +74,7 @@
   requestAnimationFrame(frame);
 
   // Autosave: periodically, when the tab is hidden and when it closes.
-  function autosave() { try { CO.save.save(); } catch (e) { report('sauvegarde', e); } }
+  function autosave() { try { if (CO.save.save()) CO.save.autoCopy(); } catch (e) { report('sauvegarde', e); } }
   setInterval(autosave, 15000);
   document.addEventListener('visibilitychange', function () { if (document.hidden) autosave(); });
   window.addEventListener('beforeunload', autosave);

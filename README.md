@@ -189,7 +189,8 @@ L'arche de Sylve terminée (12 étapes et 8 extensions), une flèche **▶** emm
 ## Sauvegarde
 
 - **Automatique** dans le navigateur (`localStorage`) toutes les 15 secondes, au changement d'onglet et à la fermeture.
-- **Sauvegardes de secours** (menu ☰) : une copie de la partie est gardée avant une **nouvelle partie**, un **import** ou une **restauration** (les 4 dernières), et la sauvegarde d'origine est gardée avant chaque mise à jour du format ; un clic en remet une en place (la partie actuelle est gardée en copie à son tour).
+- **Un seul onglet à la fois** : le dernier onglet ouvert prend la partie (clé `chantier-orbital-owner`) ; un autre onglet du jeu s'arrête (plus de simulation ni de sauvegarde) et propose de se recharger pour reprendre la partie. Un onglet rouvert tout seul en arrière-plan par le navigateur laisse la partie à l'onglet où l'on joue. Sans cela, un onglet oublié en arrière-plan enregistrait sa partie figée par-dessus la bonne.
+- **Sauvegardes de secours** (menu ☰) : une **copie automatique** au plus toutes les 30 minutes et à l'ouverture du jeu (les 3 dernières, plus la dernière de chacun des 2 jours précédents) ; une copie avant une **nouvelle partie**, un **import** ou une **restauration** (les 4 dernières) ; la sauvegarde d'origine avant chaque mise à jour du format. Un clic en remet une en place (la partie actuelle est gardée en copie à son tour). Stockage plein : les plus vieilles copies sont effacées d'abord, la partie passe avant.
 - **Exporter / importer** une partie sous forme de fichier `.json` depuis le menu ☰.
 - Format versionné (`rev`, actuellement 4 : réserve des laboratoires et file de recherche) : les parties plus anciennes se chargent toujours, avec une réserve et une file vides.
 

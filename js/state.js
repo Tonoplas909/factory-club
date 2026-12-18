@@ -398,7 +398,71 @@
 
   // --------------------------------------------------------- persistence
   const SAVE_REV = 9;          // 6: 480×320 map (older saves are moved to its centre); 7: electricity; 8: planets; 9: Sylve
-  let warned = false;
+  let warned = false, oldTabWarned = false;
+  // Two tabs of the game each kept their own game and saved it in turn: a tab left in the background, its game
+  // frozen, wrote an old game over the one being played. Only one tab writes now: the last one opened (key
+  // OWNER_KEY: "<tab id>|<time of this claim>|<time this tab first took the game>"). Any other tab stops and
+  // offers to reload.
+  const OWNER_KEY = 'chantier-orbital-owner';
+  const TAB = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const COPY = CO.SAVE_KEY + '-copy-';
+  let since = 0;
+  function ownerNow() { try { return String(localStorage.getItem(OWNER_KEY) || '').split('|')[0]; } catch (e) { return ''; } }
+  function claim() { if (!since) since = Date.now(); put(OWNER_KEY, TAB + '|' + Date.now() + '|' + since, spareAny); }
+  function lose() { if (CO.save.stale) return; CO.save.stale = true; CO.emit('stale'); }
+  window.addEventListener('storage', function (e) {
+    if (CO.save.stale) return;
+    if (e.key === OWNER_KEY) {
+      const v = String(e.newValue || '').split('|');
+      if (!v[0] || v[0] === TAB) return;
+      // a tab that opened by itself in the background (the browser restoring its tabs) while this one is played:
+      // this one keeps the game. Only a fresh claim from a tab opened after this one counts: a tab frozen for a
+      // while must not take the game back, and two tabs never take it from each other in turn.
+      const fresh = Date.now() - (Number(v[1]) || 0) < 5000, later = (Number(v[2]) || 0) > since;
+      if (!document.hidden && document.hasFocus() && fresh && later) {
+        try { claim(); } catch (x) { /* ignore */ }
+        CO.save.save();
+        CO.emit('toast', 'Le jeu s’est aussi ouvert dans un autre onglet, en arrière-plan : cet onglet-ci garde la partie, l’autre s’arrête.', 'warn');
+      } else lose();
+    } else if (e.key === CO.SAVE_KEY && e.newValue && ownerNow() === TAB) {
+      // a page of the game from before this protection, open somewhere else, writes its own game over this one
+      if (!document.hidden) CO.save.save();
+      if (!oldTabWarned) { oldTabWarned = true; CO.emit('toast', 'Une ancienne page du jeu, ouverte dans un autre onglet, enregistre par-dessus ta partie : ferme-la pour ne rien perdre.', 'warn'); }
+    }
+  });
+  function copyTime(k) { const m = /-copy-(\d+)-/.exec(k); return m ? Number(m[1]) : 0; }
+  function isAuto(k) { return /-copy-\d+-auto$/.test(k); }
+  function saveKeys() { return Object.keys(localStorage).filter(function (k) { return k.indexOf(CO.SAVE_KEY + '-') === 0; }); }
+  function oldest(keys, test) { return keys.filter(test).sort(function (a, b) { return copyTime(a) - copyTime(b); })[0]; }
+  /** Write `value` under `key`. When the browser storage is full, remove the copy that `spare` picks and try again. */
+  function put(key, value, spare) {
+    for (;;) {
+      try { localStorage.setItem(key, value); return; }
+      catch (e) {
+        const victim = spare(saveKeys().filter(function (k) { return k !== key; }));
+        if (!victim) throw e;
+        localStorage.removeItem(victim);
+      }
+    }
+  }
+  // the game itself comes first: the oldest automatic copies go, then the other copies, then those kept before a format update
+  function spareAny(keys) {
+    return oldest(keys, isAuto) || oldest(keys, function (k) { return k.indexOf(COPY) === 0; }) || keys.filter(function (k) { return /-backup-rev\d+$/.test(k); }).sort()[0];
+  }
+  function spareAuto(keys) { return oldest(keys, isAuto); }
+  function spareCopy(keys) { return oldest(keys, isAuto) || oldest(keys, function (k) { return k.indexOf(COPY) === 0; }); }
+  /** Automatic copies kept: the AUTO_KEEP newest, then the newest of each earlier day not kept yet (AUTO_DAYS days). */
+  function pruneAuto() {
+    const list = saveKeys().filter(isAuto).sort(function (a, b) { return copyTime(b) - copyTime(a); });
+    const keep = {}, days = {};
+    let extra = 0;
+    list.forEach(function (k, i) {
+      const day = new Date(copyTime(k)).toDateString();
+      if (i < CO.save.AUTO_KEEP) { keep[k] = true; days[day] = true; }
+      else if (!days[day] && extra < CO.save.AUTO_DAYS) { keep[k] = true; days[day] = true; extra++; }
+    });
+    list.forEach(function (k) { if (!keep[k]) localStorage.removeItem(k); });
+  }
   function snapshot() {
     const st = CO.state;
     return {
@@ -510,13 +574,24 @@
   }
 
   CO.save = {
+    /** True once another tab has the game: this one no longer plays nor saves. */
+    stale: false,
     save: function () {
-      try { localStorage.setItem(CO.SAVE_KEY, JSON.stringify(snapshot())); return true; }
-      catch (e) {
-        if (!warned) { warned = true; CO.emit('toast', 'Sauvegarde automatique impossible (stockage du navigateur indisponible). Pense à exporter ta partie.', 'warn'); }
+      if (CO.save.stale) return false;
+      try {
+        const who = ownerNow();
+        if (who && who !== TAB) { lose(); return false; }
+        if (!who) claim();
+        put(CO.SAVE_KEY, JSON.stringify(snapshot()), spareAny);
+        warned = false;
+        return true;
+      } catch (e) {
+        if (!warned) { warned = true; CO.emit('toast', 'Sauvegarde automatique impossible (stockage du navigateur indisponible ou plein). Pense à exporter ta partie.', 'warn'); }
         return false;
       }
     },
+    /** This tab takes the game (at start-up, after loading it): any other tab of the game stops. */
+    claim: function () { try { claim(); return true; } catch (e) { return false; } },
     /** Try to load the autosave. Returns true when a game was restored. */
     load: function () {
       try {
@@ -560,10 +635,25 @@
       try {
         const raw = localStorage.getItem(CO.SAVE_KEY);
         if (!raw) return false;
-        localStorage.setItem(CO.SAVE_KEY + '-copy-' + Date.now() + '-' + (why || 'copy'), raw);
-        const copies = Object.keys(localStorage).filter(function (k) { return k.indexOf(CO.SAVE_KEY + '-copy-') === 0; }).sort();
+        why = why || 'copy';
+        put(COPY + Date.now() + '-' + why, raw, why === 'auto' ? spareAuto : spareCopy);
+        if (why === 'auto') { pruneAuto(); return true; }
+        const copies = saveKeys().filter(function (k) { return k.indexOf(COPY) === 0 && !isAuto(k); }).sort(function (a, b) { return copyTime(a) - copyTime(b); });
         while (copies.length > CO.save.COPIES) localStorage.removeItem(copies.shift());
         return true;
+      } catch (e) { return false; }
+    },
+    /**
+     * Automatic copy of the saved game, at most every AUTO_EVERY ms (at start-up, it keeps the game as the last
+     * session left it). Kept: the AUTO_KEEP newest, and the newest of each of the AUTO_DAYS days before.
+     */
+    AUTO_EVERY: 30 * 60 * 1000, AUTO_KEEP: 3, AUTO_DAYS: 2,
+    autoCopy: function () {
+      if (CO.save.stale) return false;
+      try {
+        const now = Date.now(), last = saveKeys().filter(isAuto).reduce(function (m, k) { return Math.max(m, copyTime(k)); }, 0);
+        if (last <= now && now - last < CO.save.AUTO_EVERY) return false;
+        return CO.save.keepCopy('auto');
       } catch (e) { return false; }
     },
     /** Every backup in the browser: copies kept before a replacement, and the untouched saves kept before a format update. */

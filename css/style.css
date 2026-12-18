@@ -215,6 +215,7 @@ body.side-collapsed #minimap { right: 8px; }
 .toast.good { border-color: var(--good); } .toast.warn { border-color: #ffb347; }
 .toast.out { opacity: 0; transform: translateY(-8px); }
 #modal { position: absolute; inset: 0; background: #050507d9; display: flex; align-items: center; justify-content: center; z-index: 40; padding: 12px; }
+#stale { position: fixed; inset: 0; background: #050507f2; display: flex; align-items: center; justify-content: center; z-index: 60; padding: 12px; }
 .dialog { background: #19191d; border: 1px solid var(--accent); border-radius: 0; padding: 16px 18px; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; user-select: text; }
 .dialog h2 { margin: 0 0 8px; font-size: 18px; }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }

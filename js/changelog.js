@@ -6,6 +6,13 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 41, date: '18 décembre 2026', title: 'Sauvegarde : un seul onglet à la fois, copies automatiques', items: [
+      'Corrigé : avec le jeu ouvert dans deux onglets, celui resté en arrière-plan gardait une partie ancienne et l’enregistrait par-dessus celle que tu jouais, surtout à la fermeture du navigateur. Maintenant, seul le dernier onglet ouvert enregistre : un autre onglet du jeu s’arrête et affiche « Partie ouverte dans un autre onglet », avec un bouton pour reprendre la partie ici.',
+      'Si le navigateur rouvre tout seul un deuxième onglet du jeu en arrière-plan (au démarrage), c’est l’onglet où tu joues qui garde la partie.',
+      'Sauvegardes de secours (menu ☰) : une copie automatique au plus toutes les 30 minutes et à l’ouverture du jeu. Sont gardées les 3 dernières, et la dernière de chacun des 2 jours précédents.',
+      'Si le stockage du navigateur est plein, le jeu efface d’abord ses plus vieilles copies au lieu d’arrêter d’enregistrer ta partie.',
+      'Corrigé : survoler la saumure sur Borée affichait « Un problème est survenu (panneaux…) ».'
+    ] },
     { v: 40, date: '17 décembre 2026', title: 'Borée : du chlore directement', items: [
       'Électrolyseur : une troisième recette, saumure → chlore seul (5/s, deux fois plus qu’avec le sel), sans soude ni hydrogène à évacuer. Choisis « Chlore » dans Infos, puis amène la saumure par un tuyau. Les électrolyseurs déjà posés ne changent pas.',
       'Un seul Électrolyseur nourrit 2 purificateurs ou 2 lixiviateurs. Un Puits de saumure bien placé donne de quoi faire 20 chlore/s.',

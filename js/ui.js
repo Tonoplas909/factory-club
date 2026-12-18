@@ -112,10 +112,21 @@
     });
   }
 
+  // The game was opened in another tab: this one stops (see CO.save.stale) and can only be reloaded.
+  CO.on('stale', function () {
+    if ($('stale')) return;
+    UI.closeMenus();
+    document.body.appendChild(h('div', { id: 'stale' }, h('div', { class: 'dialog' },
+      h('h2', { text: 'Partie ouverte dans un autre onglet' }),
+      h('p', { text: 'Ta partie vient d’être ouverte dans un autre onglet ou une autre fenêtre. Pour ne jamais enregistrer une partie plus ancienne par-dessus, cet onglet s’est arrêté : il ne joue plus et n’enregistre plus rien.' }),
+      h('p', { class: 'small', text: 'Pour jouer ici, recharge cet onglet : il reprend la partie telle que l’autre l’a enregistrée, et c’est l’autre qui s’arrête. Le mieux est de fermer les autres onglets du jeu.' }),
+      h('div', { class: 'dialog-buttons' }, h('button', { class: 'btn primary', text: 'Jouer dans cet onglet', onclick: function () { location.reload(); } })))));
+  });
+
   /** Backups kept in the browser, each with a button to put it back. */
   function showBackups() {
-    const list = CO.save.backups(), WHY = { new: 'avant une nouvelle partie', import: 'avant un import', restore: 'avant une restauration', update: 'avant une mise à jour du jeu', copy: 'copie' };
-    const box = h('div', null, h('p', { class: 'small', text: 'Le jeu garde une copie de ta partie avant une nouvelle partie, un import, une restauration, et avant chaque mise à jour qui change le format des sauvegardes. Restaurer remplace la partie actuelle (elle est gardée en copie à son tour).' }));
+    const list = CO.save.backups(), WHY = { new: 'avant une nouvelle partie', import: 'avant un import', restore: 'avant une restauration', update: 'avant une mise à jour du jeu', copy: 'copie', auto: 'copie automatique' };
+    const box = h('div', null, h('p', { class: 'small', text: 'Le jeu garde une copie automatique de ta partie au plus toutes les 30 minutes, et à l’ouverture du jeu : les 3 dernières, et la dernière de chacun des 2 jours précédents. Il en garde aussi une avant une nouvelle partie, un import, une restauration (les 4 dernières), et avant chaque mise à jour qui change le format des sauvegardes. Restaurer remplace la partie actuelle (elle est gardée en copie à son tour).' }));
     if (!list.length) box.appendChild(h('p', { text: 'Aucune sauvegarde de secours dans ce navigateur.' }));
     list.forEach(function (bk) {
       const P = CO.PLANETS[bk.planet] || CO.PLANETS[0], R = CO.PLANETS[bk.reached] || P;
@@ -2184,6 +2195,8 @@
 
   // ------------------------------------------------- ore tooltip next to the mouse
   let tipEl = null, tipOre = -1;
+  /** ' · recherche X' for a building that needs one (the brine well of Borée is there from the start). */
+  function techNote(def) { return def.tech && TECHS[def.tech] ? ' · recherche ' + TECHS[def.tech].name : ' · dès le début'; }
   function updateOreTip() {
     const hv = CO.input.hoverInfo();
     if (hv && hv.mouse && !hv.b && !UI.modalOpen() && CO.world.inBounds(hv.x, hv.y) && !CO.ownsCell(hv.x, hv.y)) { landTip(hv); return; }
@@ -2197,8 +2210,8 @@
       const P = CO.planet(), pump = CO.BUILD_ORDER.filter(function (t) { return BUILDINGS[t].fluid === id || BUILDINGS[t].fluidOre === id; })[0], pd = pump && BUILDINGS[pump];
       tipEl.appendChild(CO.isFluidOre(hv.ore)
         ? h('span', null, h('b', { text: oreLabel(hv.ore) }), h('small', { text: !pd ? 'Liquide'
-          : pd.yields ? pd.name + ' : ' + fmtRate(pd.rate * CO.mods.drill) + ' ' + itemName(pd.yields).toLowerCase() + ' (pleine couverture) · recherche ' + TECHS[pd.tech].name
-          : pd.name + ' : ' + fmtNum(pd.rate, 0) + ' ' + itemName(id).toLowerCase() + '/s (pleine couverture), à relier par des tuyaux · recherche ' + TECHS[pd.tech].name }))
+          : pd.yields ? pd.name + ' : ' + fmtRate(pd.rate * CO.mods.drill) + ' ' + itemName(pd.yields).toLowerCase() + ' (pleine couverture)' + techNote(pd)
+          : pd.name + ' : ' + fmtNum(pd.rate, 0) + ' ' + itemName(id).toLowerCase() + '/s (pleine couverture), à relier par des tuyaux' + techNote(pd) }))
         : h('span', null, h('b', { text: itemName(id) }), h('small', { text: 'Gisement · ' + BUILDINGS[P.drill].name + ' : ' + fmtRate(BUILDINGS[P.drill].rate * CO.mods.drill) + ', ' + BUILDINGS[P.drillHeavy].name + ' : ' + fmtRate(BUILDINGS[P.drillHeavy].rate * CO.mods.drill) + ' (pleine couverture)' })));
     }
     tipEl.hidden = false;
