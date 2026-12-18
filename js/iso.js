@@ -211,57 +211,37 @@
   function drawItem(id, x, y, z) { blit(V.item(id), x, y, z, 1.5, 1.5, 0); }
 
   // ------------------------------------------------------------- frame
-  ISO.draw = function (time, dt) {
-    geom();
-    ctx.imageSmoothingEnabled = false;
-    CO.render.drawStars();
-    drawGround();
-    drawLand();
-
-    const ov = CO.input ? CO.input.getOverlay() : null;
-    const cur = CO.input ? CO.input.hoverInfo() : null;   // (picks against last frame's bodies)
-    drawn = [];
-    const flat = [], tall = [], list = world.list, m = ts * 3;
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i], c = P(b.x + b.w / 2, b.y + b.h / 2), r = (b.w + b.h) * hw;
-      if (c[0] < -r - m || c[0] > cw + r + m || c[1] < -r - m * 2 || c[1] > ch + r + m) continue;
-      (b.kind === 'belt' || b.kind === 'tunnel_in' || b.kind === 'tunnel_out' || b.kind === 'pipe' || b.kind === 'ktube' || b.kind === 's_road' || b.kind === 'rail' || b.kind === 'heatpipe' ? flat : tall).push(b);
+  function isFlat(b) { const k = b.kind; return k === 'belt' || k === 'tunnel_in' || k === 'tunnel_out' || k === 'pipe' || k === 'ktube' || k === 's_road' || k === 'rail' || k === 'heatpipe'; }
+  function flatOrder(a, b) { return (a.x + a.y) - (b.x + b.y) || a.x - b.x; }
+  function tallOrder(a, b) { return (a.x + a.w + a.y + a.h) - (b.x + b.w + b.y + b.h) || (a.x + a.y) - (b.x + b.y); }
+  /** A flat piece (belt, pipe, tunnel…) and, on Borée, the puddle of a melted slide. */
+  function drawFlat(b, time) {
+    const moving = b.kind === 'belt' && !b.melted && (!b.def.lift || !b.nosteam);
+    const spr = b.kind === 'belt'
+      ? V.belt(b.def.tier || 0, b.dir, beltShape(b), moving ? Math.floor(time * b.def.speed * V.VT) % 4 : 0)
+      : b.def.under ? V.under(b.dir, b.kind === 'pipe' ? CO.fluid.main(b.fnet) : b.hnet && b.hnet.supply > 0 ? '#ff9d5c' : null, b.kind === 'heatpipe')
+      : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), CO.fluid.main(b.fnet))
+      : b.kind === 'ktube' ? V.tube(CO.render.tubeMask(b), CO.render.tubeGlow(b))
+      : b.kind === 's_road' ? V.road(b.type, CO.render.roadMask(b))
+      : b.kind === 'rail' ? V.rail(CO.render.railMask(b))
+      : b.kind === 'heatpipe' ? V.heatpipe(CO.render.heatMask(b), !!(b.hnet && b.hnet.supply > 0))
+      : V.building(b.type, b.dir, 0);
+    drawBody(b, spr, time);
+    if (b.melted && !b.site) {                           // Borée: a melted slide turns into a puddle
+      ctx.globalAlpha = 0.55 + 0.15 * Math.sin(time * 3 + b.x);
+      foot({ x: b.x + 0.08, y: b.y + 0.08, w: 0.84, h: 0.84 }, '#3f8fe0');
+      ctx.globalAlpha = 1;
     }
-    flat.sort(function (a, b) { return (a.x + a.y) - (b.x + b.y) || a.x - b.x; });
-    tall.sort(function (a, b) { return (a.x + a.w + a.y + a.h) - (b.x + b.w + b.y + b.h) || (a.x + a.y) - (b.x + b.y); });
-
-    // 1. flat pieces and the items they carry
-    for (let i = 0; i < flat.length; i++) {
-      const b = flat[i];
-      zb = zOf(b);
-      const moving = b.kind === 'belt' && !b.melted && (!b.def.lift || !b.nosteam);
-      const spr = b.kind === 'belt'
-        ? V.belt(b.def.tier || 0, b.dir, beltShape(b), moving ? Math.floor(time * b.def.speed * V.VT) % 4 : 0)
-        : b.def.under ? V.under(b.dir, b.kind === 'pipe' ? CO.fluid.main(b.fnet) : b.hnet && b.hnet.supply > 0 ? '#ff9d5c' : null, b.kind === 'heatpipe')
-        : b.kind === 'pipe' ? V.pipe(CO.render.pipeMask(b), CO.fluid.main(b.fnet))
-        : b.kind === 'ktube' ? V.tube(CO.render.tubeMask(b), CO.render.tubeGlow(b))
-        : b.kind === 's_road' ? V.road(b.type, CO.render.roadMask(b))
-        : b.kind === 'rail' ? V.rail(CO.render.railMask(b))
-        : b.kind === 'heatpipe' ? V.heatpipe(CO.render.heatMask(b), !!(b.hnet && b.hnet.supply > 0))
-        : V.building(b.type, b.dir, 0);
-      drawBody(b, spr, time);
-      if (b.melted && !b.site) {                         // Borée: a melted slide turns into a puddle
-        ctx.globalAlpha = 0.55 + 0.15 * Math.sin(time * 3 + b.x);
-        foot({ x: b.x + 0.08, y: b.y + 0.08, w: 0.84, h: 0.84 }, '#3f8fe0');
-        ctx.globalAlpha = 1;
-      }
-      if (b.items && !b.site) {
-        for (let k = b.items.length - 1; k >= 0; k--) {
-          const it = b.items[k];
-          if (b.kind === 'tunnel_in' && it.p > 0.5 && (!b.def.jump || flies(b, it))) continue;
-          const q = itemTile(b, it);
-          drawItem(it.t, q[0], q[1], 0.25);
-        }
-      }
-      if (b.lvl > 1 && !b.site && ts >= 20) { const q = P(b.x + 0.15, b.y + 0.85, 0.15); CO.render.levelBadge(q[0], q[1], b.lvl, ts * 0.6); }   // upgraded slide or lift
-      zb = 0;
-    }
-    // tunnel links
+  }
+  /** Sprite of a standing building (animated while it works). */
+  function tallSprite(b, time) {
+    if (b.kind === 'driver') return V.building(b.type, b.dir, 0);
+    const nf = V.frames[b.type] || 1;
+    const busy = b.status === 'work' || b.kind === 'port' || (b.kind === 'lab' && CO.state.research);
+    return V.building(b.type, b.dir, busy && !b.site ? Math.floor(time * (b.kind === 'port' ? 1.5 : 6)) % nf : 0);
+  }
+  /** Dashed links of the tunnels and ramps, lines of the underground pipes and heat pipes. */
+  function drawLinks(flat) {
     ctx.save(); ctx.setLineDash([ts * 0.12, ts * 0.12]); ctx.strokeStyle = 'rgba(255,211,127,0.6)'; ctx.lineWidth = Math.max(1, ts / 14);
     for (let i = 0; i < flat.length; i++) {
       const b = flat[i];
@@ -280,52 +260,152 @@
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
     });
     ctx.restore();
-    // Borée: what a ramp has just thrown flies over to its landing
-    for (let i = 0; i < flat.length; i++) {
-      const b = flat[i];
-      if (b.kind !== 'tunnel_in' || !b.def.jump || b.site) continue;
-      for (let k = 0; k < b.items.length; k++) {
-        const it = b.items[k];
-        if (!flies(b, it)) continue;
-        const ex = CO.sim.findExit(b), f = it.p * 2 - 1;
-        drawItem(it.t, b.x + 0.5 + (ex.x - b.x) * f, b.y + 0.5 + (ex.y - b.y) * f, 0.25 + 4 * JUMP_Z * f * (1 - f) + zOf(b) + (zOf(ex) - zOf(b)) * f);
+  }
+
+  // ---------------------------------------------------------- zoomed out
+  // Zoomed out, every building is a few pixels wide and drawing ~3000 of them one by one is what makes the game
+  // lag. They are drawn once into a picture of the whole factory, shown in one go and moved with the camera, while
+  // a second picture is redrawn behind it, FAR_STEP bodies a frame, and takes its place when complete.
+  const FAR_STEP = 300;
+  let farFront = null, farBack = null, farSpare = null, farLast = -1, frameNo = 0, pickX = 0, pickY = 0;
+  function farStart(key) {
+    const flat = [], tall = [], list = world.list;
+    for (let i = 0; i < list.length; i++) (isFlat(list[i]) ? flat : tall).push(list[i]);
+    flat.sort(flatOrder); tall.sort(tallOrder);
+    let u0 = 0, u1 = 0, v0 = 0, v1 = 0;
+    if (list.length) { u0 = v0 = Infinity; u1 = v1 = -Infinity; }
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      u0 = Math.min(u0, (b.x - b.y - b.h) * hw); u1 = Math.max(u1, (b.x + b.w - b.y) * hw);
+      v0 = Math.min(v0, (b.x + b.y) * hh); v1 = Math.max(v1, (b.x + b.w + b.y + b.h) * hh);
+    }
+    const mx = 2 * ts, top = 8 * ts, bot = 2 * ts;       // room for tall bodies, plateaus and frames
+    const w = Math.ceil(u1 - u0 + 2 * mx), h = Math.ceil(v1 - v0 + top + bot);
+    let L = farSpare; farSpare = null;
+    if (!L) { const c = document.createElement('canvas'); L = { c: c, g: c.getContext('2d') }; }
+    if (L.c.width < w || L.c.height < h) { L.c.width = Math.max(L.c.width, w); L.c.height = Math.max(L.c.height, h); }
+    else L.g.clearRect(0, 0, L.c.width, L.c.height);
+    L.g.imageSmoothingEnabled = false;
+    L.ox = Math.ceil(mx - u0); L.oy = Math.ceil(top - v0);
+    L.key = key; L.flat = flat; L.tall = tall; L.i = 0; L.drawn = [];
+    return L;
+  }
+  /** Draw up to `n` more bodies into picture `L`; true once it is complete. */
+  function farPaint(L, n, time) {
+    const c0 = ctx, x0 = cx0, y0 = cy0, d0 = drawn, nf = L.flat.length, all = nf + 1 + L.tall.length;
+    ctx = L.g; cx0 = L.ox; cy0 = L.oy; drawn = L.drawn;
+    try {
+      for (const end = Math.min(all, L.i + n); L.i < end; L.i++) {
+        const i = L.i;
+        if (i < nf) { zb = zOf(L.flat[i]); drawFlat(L.flat[i], time); }
+        else if (i === nf) drawLinks(L.flat);
+        else { const b = L.tall[i - nf - 1]; zb = zOf(b); drawBody(b, tallSprite(b, time), time); }
+        zb = 0;
+      }
+    } finally { ctx = c0; cx0 = x0; cy0 = y0; drawn = d0; zb = 0; }
+    return L.i >= all;
+  }
+  function drawFar(time) {
+    const key = ts + ':' + world.planet;
+    if (!farFront || farFront.key !== key || farLast !== frameNo - 1) {   // just zoomed out (or in another step): all at once
+      if (farBack) { farSpare = farBack; farBack = null; }
+      const L = farStart(key);
+      farPaint(L, Infinity, time);
+      farSpare = farFront; farFront = L;
+    } else {
+      if (!farBack) farBack = farStart(key);
+      if (farPaint(farBack, FAR_STEP, time)) { farSpare = farFront; farFront = farBack; farBack = null; }
+    }
+    farLast = frameNo;
+    pickX = cx0 - farFront.ox; pickY = cy0 - farFront.oy;
+    ctx.drawImage(farFront.c, pickX, pickY);
+    drawn = farFront.drawn;
+  }
+
+  ISO.draw = function (time, dt) {
+    geom();
+    ctx.imageSmoothingEnabled = false;
+    CO.render.drawStars();
+    drawGround();
+    drawLand();
+    const far = ts < CO.render.FAR_TS;                   // zoomed out: no items nor badges, one status dot per machine
+
+    const ov = CO.input ? CO.input.getOverlay() : null;
+    const cur = far ? null : CO.input ? CO.input.hoverInfo() : null;   // (picks against last frame's bodies)
+    drawn = []; pickX = pickY = 0; frameNo++;
+    const flat = [], tall = [], list = world.list, m = ts * 3;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], c = P(b.x + b.w / 2, b.y + b.h / 2), r = (b.w + b.h) * hw;
+      if (c[0] < -r - m || c[0] > cw + r + m || c[1] < -r - m * 2 || c[1] > ch + r + m) continue;
+      (isFlat(b) ? flat : tall).push(b);
+    }
+    flat.sort(flatOrder);
+    tall.sort(tallOrder);
+
+    if (far) drawFar(time);
+    else {
+      // 1. flat pieces and the items they carry
+      for (let i = 0; i < flat.length; i++) {
+        const b = flat[i];
+        zb = zOf(b);
+        drawFlat(b, time);
+        if (b.items && !b.site) {
+          for (let k = b.items.length - 1; k >= 0; k--) {
+            const it = b.items[k];
+            if (b.kind === 'tunnel_in' && it.p > 0.5 && (!b.def.jump || flies(b, it))) continue;
+            const q = itemTile(b, it);
+            drawItem(it.t, q[0], q[1], 0.25);
+          }
+        }
+        if (b.lvl > 1 && !b.site && ts >= 20) { const q = P(b.x + 0.15, b.y + 0.85, 0.15); CO.render.levelBadge(q[0], q[1], b.lvl, ts * 0.6); }   // upgraded slide or lift
+        zb = 0;
+      }
+      drawLinks(flat);
+      // Borée: what a ramp has just thrown flies over to its landing
+      for (let i = 0; i < flat.length; i++) {
+        const b = flat[i];
+        if (b.kind !== 'tunnel_in' || !b.def.jump || b.site) continue;
+        for (let k = 0; k < b.items.length; k++) {
+          const it = b.items[k];
+          if (!flies(b, it)) continue;
+          const ex = CO.sim.findExit(b), f = it.p * 2 - 1;
+          drawItem(it.t, b.x + 0.5 + (ex.x - b.x) * f, b.y + 0.5 + (ex.y - b.y) * f, 0.25 + 4 * JUMP_Z * f * (1 - f) + zOf(b) + (zOf(ex) - zOf(b)) * f);
+        }
       }
     }
 
     // 2. everything standing, back to front (a body hiding the pointer turns see-through)
     for (let i = 0; i < tall.length; i++) {
       const b = tall[i];
-      let spr;
-      if (b.kind === 'driver') spr = V.building(b.type, b.dir, 0);
-      else {
-        const nf = V.frames[b.type] || 1;
-        const busy = b.status === 'work' || b.kind === 'port' || (b.kind === 'lab' && CO.state.research);
-        spr = V.building(b.type, b.dir, busy && !b.site ? Math.floor(time * (b.kind === 'port' ? 1.5 : 6)) % nf : 0);
-      }
-      let alpha = 1;
-      if (cur && !b.site && cur.b !== b) {
-        const cx = cur.x, cy = cur.y;
-        const inside = cx >= b.x && cx < b.x + b.w && cy >= b.y && cy < b.y + b.h;
-        if (!inside && cx + cy < b.x + b.w + b.y + b.h - 2) {
-          const q = P(cx + 0.5, cy + 0.5), xy = P(b.x, b.y);
-          const left = xy[0] - spr.ox * sc, top = xy[1] - spr.oy * sc;
-          if (q[0] > left && q[0] < left + spr.w * sc && q[1] > top && q[1] < top + spr.h * sc) alpha = 0.4;
-        }
-      }
-      ctx.globalAlpha = alpha;
       zb = zOf(b);
-      drawBody(b, spr, time);
+      if (!far) {
+        const spr = tallSprite(b, time);
+        let alpha = 1;
+        if (cur && !b.site && cur.b !== b) {
+          const cx = cur.x, cy = cur.y;
+          const inside = cx >= b.x && cx < b.x + b.w && cy >= b.y && cy < b.y + b.h;
+          if (!inside && cx + cy < b.x + b.w + b.y + b.h - 2) {
+            const q = P(cx + 0.5, cy + 0.5), xy = P(b.x, b.y);
+            const left = xy[0] - spr.ox * sc, top = xy[1] - spr.oy * sc;
+            if (q[0] > left && q[0] < left + spr.w * sc && q[1] > top && q[1] < top + spr.h * sc) alpha = 0.4;
+          }
+        }
+        ctx.globalAlpha = alpha;
+        drawBody(b, spr, time);
+      }
       if (b.prio && CO.colony.active()) { const q = P(b.x + 0.3, b.y + 0.3, heightOf(b) * (b.site ? 0.3 : 1) + 0.2); CO.render.prioFlag(q[0], q[1], Math.max(6, ts * 0.6), time); }
       if (b.job && !b.site && CO.colony.active()) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.35); const s = Math.max(5, ts * 0.32); CO.render.jobBadge(q[0] - s / 2, q[1] - s / 2, s, b.job); }
       if (!b.site) {
-        decorate(b, time);
+        if (!far || b.kind === 'port') decorate(b, time);
+        else { const col = CO.render.dotColor(b); if (col) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b)); CO.render.dot(col, q[0], q[1] - ts * 0.5); } }
         if (CO.render.noPower(b)) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.45); CO.render.bolt(q[0], q[1], Math.max(8, ts * 0.5), time); }
-        if (b.lvl > 1) { const q = P(b.x, b.y + b.h, 0.1); CO.render.levelBadge(q[0] + ts * 0.1, q[1] - ts * 0.05, b.lvl, ts); }
+        if (b.lvl > 1 && !far) { const q = P(b.x, b.y + b.h, 0.1); CO.render.levelBadge(q[0] + ts * 0.1, q[1] - ts * 0.05, b.lvl, ts); }
         if (b.noheat || b.toowarm) { const q = P(b.x + b.w / 2, b.y + b.h / 2, heightOf(b) + 0.45); CO.render.heatBadge(q[0], q[1], Math.max(8, ts * 0.5), time, b.toowarm); }
       }
       ctx.globalAlpha = 1;
       zb = 0;
     }
+    CO.render.flushDots(ctx);
 
     drawRockets(time);
     if (relief()) drawCableLines();
@@ -797,7 +877,7 @@
   // ------------------------------------------------------------- picking
   /** Front-most building whose drawn pixels cover the CSS point (sx, sy), from the last frame. */
   ISO.pick = function (sx, sy) {
-    const X = sx * dpr, Y = sy * dpr;
+    const X = sx * dpr - pickX, Y = sy * dpr - pickY;
     for (let i = drawn.length - 1; i >= 0; i--) {
       const d = drawn[i], s = d.s;
       if (d.b.dead || d.b.kind === 'belt') continue;

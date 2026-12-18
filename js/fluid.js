@@ -242,12 +242,25 @@
     if (typeof d.gas === 'string') s.add(d.gas); else if (d.gas) for (const k in d.gas) s.add(k);
     return s;
   }
-  /** Fluids the buildings on `net` consume. */
-  function wants(net) {
-    const s = new Set();
-    for (let i = 0; i < net.users.length; i++) uses(net.users[i], s);
-    return s;
+  /**
+   * What the buildings on `net` consume, its users that consume any fluid and whether it has a tank. Asked many times
+   * a tick, so kept on the network (a new one after every rebuild) until one of its machines changes recipe.
+   */
+  function usage(net) {
+    let u = net.usage;
+    if (u) for (let i = 0; i < u.machines.length; i++) if (u.machines[i].recipe !== u.recipes[i]) { u = null; break; }
+    if (u) return u;
+    u = net.usage = { wants: new Set(), drinkers: [], machines: [], recipes: [], tank: net.parts.some(function (q) { return q.kind === 'fluid_tank'; }) };
+    for (let i = 0; i < net.users.length; i++) {
+      const b = net.users[i], s = uses(b, new Set());
+      if (s.size) u.drinkers.push(b);
+      s.forEach(function (k) { u.wants.add(k); });
+      if (b.kind === 'machine') { u.machines.push(b); u.recipes.push(b.recipe); }
+    }
+    return u;
   }
+  /** Fluids the buildings on `net` consume. */
+  function wants(net) { return new Set(usage(net).wants); }
   F.wants = wants;
   /**
    * The networks around `b` that fluid `k` may go into, best first: those whose buildings use it, then those with a
@@ -255,12 +268,18 @@
    * other fluids takes none: a boiler's steam does not go and cool down in the chlorine pipe of a neutraliser.
    */
   function outlets(b, k) {
-    const ns = (b.fnets || []).filter(function (n) { return accepts(n, k); });
-    const tank = function (n) { return n.parts.some(function (q) { return q.kind === 'fluid_tank'; }); };
-    const others = function (n) { return n.users.some(function (u) { return u !== b && uses(u, new Set()).size > 0; }); };
-    const rank = function (n) { return wants(n).has(k) ? 0 : tank(n) ? 1 : has(n, k) > 0 ? 2 : others(n) ? 4 : 3; };
-    return ns.map(function (n, i) { return { n: n, r: rank(n), i: i }; }).filter(function (p) { return p.r < 4; })
-      .sort(function (p, q) { return p.r - q.r || p.i - q.i; }).map(function (p) { return p.n; });
+    const ns = b.fnets, out = [];
+    if (!ns) return out;
+    const other = function (u) { return u !== b; };
+    for (let i = 0; i < ns.length; i++) {
+      const n = ns[i];
+      if (!accepts(n, k)) continue;
+      const u = usage(n), r = u.wants.has(k) ? 0 : u.tank ? 1 : has(n, k) > 0 ? 2 : u.drinkers.some(other) ? 4 : 3;
+      if (r < 4) out.push({ n: n, r: r, i: i });
+    }
+    if (out.length > 1) out.sort(function (p, q) { return p.r - q.r || p.i - q.i; });
+    for (let i = 0; i < out.length; i++) out[i] = out[i].n;
+    return out;
   }
   F.outlets = outlets;
   /** The first fluid of `fout` ({fluid: amount}) that machine `b` has no room for, or null. */

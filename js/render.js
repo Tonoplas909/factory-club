@@ -51,6 +51,39 @@
     if (b.status === 'storm' || b.status === 'nogas' || b.status === 'hotpath') return '#ffb347';
     return b.status === 'work' ? '#84f491' : b.status === 'blocked' ? '#e55454' : b.status === 'nopower' ? NOPOWER : '#ffb347';
   };
+  // ------------------------------------------------- zoomed out (shared with iso.js)
+  /**
+   * Under this many pixels a tile, the whole factory fits on screen: the items, recipe badges, gauges and level
+   * chevrons are left out (one or two pixels each, thousands of draws a frame) and every machine keeps only its
+   * status light, as a dot drawn with all the others of its colour at once.
+   */
+  Rn.FAR_TS = 12;
+  const FAR_DOT = 3, dots = new Map();
+  /** Status light colour of `b` for its dot, or null when it has none. */
+  Rn.dotColor = function (b) {
+    const k = b.kind;
+    if (k === 'heat_src') return b.status === 'work' ? '#84f491' : b.status === 'nofuel' ? '#e55454' : '#ffb347';
+    return k === 'machine' || k === 'drill' || k === 'lab' || k === 'driver' || k === 'generator' ? Rn.ledColor(b) : null;
+  };
+  /** Queue a status dot centred on (x, y). */
+  Rn.dot = function (col, x, y) {
+    let a = dots.get(col);
+    if (!a) { a = []; dots.set(col, a); }
+    a.push(Math.round(x - FAR_DOT / 2), Math.round(y - FAR_DOT / 2));
+  };
+  /** Draw the queued dots: one dark outline path, then one path per colour. */
+  Rn.flushDots = function (c) {
+    if (!dots.size) return;
+    const out = new Path2D();
+    dots.forEach(function (a) { for (let i = 0; i < a.length; i += 2) out.rect(a[i] - 1, a[i + 1] - 1, FAR_DOT + 2, FAR_DOT + 2); });
+    c.fillStyle = OUT; c.fill(out);
+    dots.forEach(function (a, col) {
+      const p = new Path2D();
+      for (let i = 0; i < a.length; i += 2) p.rect(a[i], a[i + 1], FAR_DOT, FAR_DOT);
+      c.fillStyle = col; c.fill(p);
+    });
+    dots.clear();
+  };
   /** Does `b` stand still for lack of power? (gets the blinking bolt badge) */
   Rn.noPower = function (b) {
     if (!b.def.power || b.site || b.noheat || b.toowarm) return false;
@@ -358,14 +391,17 @@
     }
 
     // 0. soft drop shadows (offset down-right), under everything but belts
-    const so = Math.max(1, Math.round(ts * 0.14));
+    const far = ts < Rn.FAR_TS;                       // zoomed out: no items nor badges, one status dot per machine
+    const so = Math.max(1, Math.round(ts * 0.14)), shade = far ? new Path2D() : null;
     ctx.fillStyle = 'rgba(0,0,0,0.38)';
     for (let i = 0; i < vis.length; i++) {
       const b = vis[i];
       if (b.kind === 'belt' || b.site) continue;
       const inset = b.w === 1 ? ts * 0.06 : 0;
-      ctx.fillRect(ox + b.x * ts + so + inset, oy + b.y * ts + so + inset, b.w * ts - inset * 2, b.h * ts - inset * 2);
+      if (shade) shade.rect(ox + b.x * ts + so + inset, oy + b.y * ts + so + inset, b.w * ts - inset * 2, b.h * ts - inset * 2);
+      else ctx.fillRect(ox + b.x * ts + so + inset, oy + b.y * ts + so + inset, b.w * ts - inset * 2, b.h * ts - inset * 2);
     }
+    if (shade) ctx.fill(shade);
 
     // 1. bodies
     for (let i = 0; i < vis.length; i++) {
@@ -426,7 +462,7 @@
 
     // 2. items carried on belts / held by routers / chest fill
     const isz = ts * 0.42;
-    for (let i = 0; i < vis.length; i++) {
+    for (let i = 0; i < vis.length && !far; i++) {
       const b = vis[i];
       if (b.items) {
         for (let k = b.items.length - 1; k >= 0; k--) {
@@ -450,7 +486,10 @@
       if (vis[i].site) continue;
       const b = vis[i], px = ox + b.x * ts, py = oy + b.y * ts, cx = px + b.w * ts / 2, cy = py + b.h * ts / 2;
       const k = b.kind;
-      if (k === 'machine' || k === 'drill') {
+      if (far) {
+        const col = Rn.dotColor(b);
+        if (col) Rn.dot(col, px + ts * 0.12 + FAR_DOT / 2, py + ts * 0.12 + FAR_DOT / 2);
+      } else if (k === 'machine' || k === 'drill') {
         drawArrowOut(b);
         const id = k === 'drill' ? b.ore : b.recipe && CO.recOut(CO.RECIPES[b.recipe]);
         if (id) {                                    // recipe / ore badge in the top-right corner (keeps the machine art visible)
@@ -548,8 +587,9 @@
       }
       if (Rn.noPower(b)) Rn.bolt(cx, cy, Math.max(8, ts * 0.5), time);
       if (b.noheat || b.toowarm) Rn.heatBadge(cx, cy, Math.max(8, ts * 0.5), time, b.toowarm);
-      if (b.lvl > 1) Rn.levelBadge(px + ts * 0.08, py + b.h * ts - ts * 0.08, b.lvl, ts);
+      if (b.lvl > 1 && !far) Rn.levelBadge(px + ts * 0.08, py + b.h * ts - ts * 0.08, b.lvl, ts);
     }
+    Rn.flushDots(ctx);
     drawWiresTop();
     drawRocketsTop(time);
 

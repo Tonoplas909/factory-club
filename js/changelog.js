@@ -6,6 +6,12 @@
 (function (CO) {
   'use strict';
   CO.CHANGELOG = [
+    { v: 42, date: '18 décembre 2026', title: 'Moins de lag dans les grandes usines', items: [
+      'Vue de loin (dézoomée) : l’usine est dessinée une fois dans une image, mise à jour petit à petit derrière, au lieu de redessiner chaque bâtiment à chaque image. Sur une grande usine de Borée, le jeu passe d’environ 6 à plus de 30 images par seconde, et la simulation ne prend plus de retard.',
+      'De loin, les objets sur les tapis, les badges de recette, les jauges et les chevrons de niveau ne sont plus dessinés (ils faisaient un ou deux pixels). Chaque machine garde son voyant d’état (vert, orange, rouge, violet), et les alertes de courant et de chaleur restent affichées. Tout revient en zoomant.',
+      'Tuyaux : la répartition des fluides entre les réseaux est calculée une fois au lieu de plusieurs fois par seconde et par machine. La simulation va plus vite, avec exactement le même résultat.',
+      'Rien ne change de près ni dans la partie : mêmes machines, mêmes débits.'
+    ] },
     { v: 41, date: '18 décembre 2026', title: 'Sauvegarde : un seul onglet à la fois, copies automatiques', items: [
       'Corrigé : avec le jeu ouvert dans deux onglets, celui resté en arrière-plan gardait une partie ancienne et l’enregistrait par-dessus celle que tu jouais, surtout à la fermeture du navigateur. Maintenant, seul le dernier onglet ouvert enregistre : un autre onglet du jeu s’arrête et affiche « Partie ouverte dans un autre onglet », avec un bouton pour reprendre la partie ici.',
       'Si le navigateur rouvre tout seul un deuxième onglet du jeu en arrière-plan (au démarrage), c’est l’onglet où tu joues qui garde la partie.',
